@@ -1,0 +1,42 @@
+OVERNIGHT 12 FINAL REPORT (branch exp/fanin-and-malformed, HEAD c0802cb, pushed; no source change tonight)
+
+STEP 1  PASS (GPU) - Mistral-7B-Instruct-v0.3 on 2WikiMultihopQA, hidden setting A_nopass, n=100, same indices (first 100 validation questions, idx 0-99) as the Qwen2.5 2Wiki run, 0 skipped
+ Gate (20 questions, before the main run): A_nopass 9/20 = 45% (fluent "The answer is: ...", 0 empty), A_nopass dropped 3/20 = 15%. Not near 0 -> proceeded.
+ Run: 07:19:09 to 09:13:26 = 1 h 54 min (the prompt said about 70 min; the corruption arms are slower, see s/q). No stop rule applied tonight.
+   arm               acc     s/q    vs dropped (25.0%), exact McNemar        vs real (35.0%)
+   real (A_nopass)   35.0%    9.6   +10.0pp p=0.099 (20 vs 10)               -
+   dropped           25.0%    8.8   -                                         -
+   pad10              1.0%   12.6   -24.0pp p=8.1e-7 (1 vs 25)               -34.0pp p=1.2e-10 (0 vs 34)
+   pad10_maskzero    35.0%    9.8   +10.0pp p=0.076 (18 vs 8)                +0.0pp p=1.0 (4 vs 4)
+   fill15             0.0%   18.4   -25.0pp p=6.0e-8 (0 vs 25)               -35.0pp p=5.8e-11 (0 vs 35)
+   fill15_maskzero   26.0%    9.2   +1.0pp p=1.0 (12 vs 11)                 -9.0pp p=0.108 (8 vs 17)
+   (discordant counts: first arm only correct vs second arm only correct.) Masked vs unmasked: pad10 +34.0pp p=1.2e-10 (34 vs 0); fill15 +26.0pp p=3.0e-8 (26 vs 0).
+ Raw text: unmasked pad10/fill15 answers are garbled or abstaining ("not mentioned in the provided context", wrong entities); masked answers are fluent ("The answer is: Moscow, USSR."). 0 empty answers in the arms I read.
+ Reading, no mechanism claimed: pad10 masking restores real exactly; fill15 masking lands at the dropped level (26 vs 25) and 9pp under real, but real is only 10pp over dropped here (p=0.099), so "restores to dropped" and "partly restores toward real" cannot be told apart at n=100.
+ Archive: sendback/s4_v12.tgz (2.4 MB: results/v12_2wiki_mistral, results/v12_m_gate); analysis sendback/s4/v12_2wiki_mistral_analysis.txt; scripts LAKV_runs/v11_analysis.py, s12_gate.sh, s12_main.sh.
+
+STEP 2  PASS (CPU) - claims_table_v4.md
+ Rows 1-45 are byte-identical to claims_table_v3.md (checked by script: same 45 lines); only the title and one intro paragraph were added above row 1. Statuses unchanged. New section H, rows 46-51:
+   46 Qwen2.5 mask replication on 2Wiki (WEAK, NEW DATASET)       47 Mistral mask replication on 2Wiki (WEAK, NEW DATASET)
+   48 2Wiki real-minus-dropped by level +14/+8/+9/+21, not monotone, not a clean dose-response (WEAK, POST-HOC description)
+   49 non-monotone real accuracy on both datasets (OPEN; OBSERVATION + HYPOTHESIS + POST-HOC; uncorrected tests)
+   50 partial fill15 recovery across four model x dataset cells (WEAK, POST-HOC grouping)    51 hide-code port leaves HotpotQA unchanged (SUPPORTED, code regression)
+ Post-hoc analysis tonight: v12_nonmono.py (paired McNemar between hidden levels, both datasets, real and dropped arms): real all-hidden beats 2-gold-hidden on HotpotQA +9pp p=0.035 (12 vs 3) and on 2Wiki +18pp p=1.2e-4 (20 vs 2); 6 pairwise contrasts per arm per dataset, uncorrected; HotpotQA 0.035 would not survive a correction. File sendback/s4/v12_nonmono.txt.
+ Something I found and handled: row 21 (SUPPORTED, "gap grows monotonically with hidden gold passages", HotpotQA) does not hold on 2Wiki. Per your instruction I left its status as it was and added a cross-reference in v4 (row 21 is HotpotQA-only; only "all hidden" gives a large gap on both datasets). You may want to reconsider the status of row 21 yourself.
+ Rows 46-47 use new real/dropped baselines on 2Wiki (no earlier run). Row 49's hypothesis (receivers see some passages while the cache encodes all of them, a visible/cache mismatch) is untested and may be wrong.
+
+STEP 3  PASS (CPU) - results_summary_for_paper.md (one page, three groups with row numbers)
+ (1) Strong: real cache beats noise [7,8]; int8 costs nothing [1] (int4 fix, offset correction failure [4,2]); clean wrong cache not harmful [17,18,19]; zero-position attention explains padding/fill damage and masking restores padding [28,29,30,35], reproduced for pad10 on 2Wiki for both models but those rows are WEAK [46,47,50].
+ (2) Qualified: hide-level gap (HotpotQA monotone [21], not on 2Wiki [48]; safe wording "all hidden gives a large gap on both"); partial fill15 recovery [50]; unmasked corruption below no-cache on 2Wiki [46,47]; region ablation [41]; fan-in two wrong children [24,36-38]; architecture dependence [3,12,42,43]; [6,20,22,25].
+ (3) Not claimable: "wrong cache worse than none" headline and the mismatched ladder [9,10,11,13,14,23,26,27]; layer localisation [40,33,32]; non-monotone real accuracy as a result [49]; any Mistral/2Wiki dose-response [44,47,48]; C2C, matched_passages, fan-in/delegation controls on other models [15,16,31,32,34].
+
+STEP 4  PASS - pushed exp/fanin-and-malformed only (no force, no other branch)
+ Before pushing: git status clean (0 changes); range origin/exp/fanin-and-malformed..HEAD = 2 commits (84ddcab, c0802cb), 11 files, +5397/-22: lakv/evaluator.py, necessity_curve.py, pipeline.py, run_metadata.py, run.py, 6 test files incl. tests/fixtures/run_prompts_golden.json (47 KB test fixture containing HotpotQA prompt text). grep of the file list for results/, .tgz, .csv, model weights (.safetensors/.bin/.gguf/.pt), experiment_results, sendback, transcripts: none. Largest file 76 KB. After the push local HEAD == remote head == c0802cb (9ac93f2..c0802cb).
+ No docs files were in the commits: the claims tables and summary live in LAKV_runs (outside the repo).
+
+UNVERIFIED / NOT DONE
+ - Mistral 2Wiki: single run, n=100, greedy; no seed repeats; no zero-attention gate (the mask code is the same as earlier runs); type mix of the 100 2Wiki questions not examined.
+ - Rows 46-51 numbers were taken from the analysis files of overnights 11-12; v4 did not re-derive rows 1-45 (still as verified in earlier versions; rows 9-11, 13-14, 23, 26-27, 31 SUPERSEDED/OPEN and C2C rows 15-16 remain unverified).
+ - Row 49 is an observation; the "visible/cache mismatch" hypothesis was not tested; no arm rebuilds the cache from the reduced passage set.
+ - results_summary_for_paper.md is my reading of the table; its wording ("strong"/"qualified") follows the statuses but the grouping of rows into the three lists is a judgement call, e.g. row 28-30 and 35 are in "strong" while their 2Wiki replications are WEAK.
+ - Per-arm times: see the Step 1 table. Total GPU time tonight about 2 h (gate about 6 min + main 1 h 54 min). Free disk C: 61 GB.

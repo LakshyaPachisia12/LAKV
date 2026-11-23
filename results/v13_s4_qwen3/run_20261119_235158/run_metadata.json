@@ -1,0 +1,209 @@
+{
+  "timestamp": "20261119_235159",
+  "mode": "experiment",
+  "git_commit": "c0802cb1d087f1e958d1ed9824bdb84c15a89139",
+  "git_branch": "exp/fanin-and-malformed",
+  "git_dirty": false,
+  "model": "Qwen/Qwen3-8B",
+  "dataset": "hotpotqa",
+  "split": "validation",
+  "n_samples": 100,
+  "configs": [
+    "A_hidegold1",
+    "A_hidegold1_audit_dropped",
+    "A_hidegold2",
+    "A_hidegold2_audit_dropped",
+    "A",
+    "A_audit_dropped"
+  ],
+  "arch": "legacy",
+  "greedy": false,
+  "profile_path": "C:/Users/Student5/Projects/LAKV/profiles/run_20260909_141104/qwen3-8b_hotpotqa.json",
+  "profile_sha256": "63706d2e25d60d1c409cf1791d78851f647d7f6ddea596f01dfa270720da13ab",
+  "datasets_version": "5.0.1",
+  "transformers_version": "5.16.1",
+  "torch_version": "2.11.0+cu128",
+  "libraries": {
+    "python": "3.12.9",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "torch": "2.11.0+cu128",
+    "transformers": "5.16.1",
+    "datasets": "5.0.1",
+    "accelerate": "1.14.0",
+    "numpy": "2.5.2",
+    "scipy": "1.18.1",
+    "cuda": "12.8",
+    "gpu": "NVIDIA GeForce RTX 4090"
+  },
+  "global_seed": null,
+  "audit_donor_seed": 0,
+  "audit_pool_size": null,
+  "decoding_per_config": {
+    "A_hidegold1": {
+      "base": "A",
+      "audit_mode": "none",
+      "receiver_sees_passages": true,
+      "hide": {
+        "axis": "gold",
+        "level": 1,
+        "suffix": "_hidegold1",
+        "receivers_see": "reduced view; the sender (agent 0) sees all passages"
+      },
+      "final_max_new_tokens": 512,
+      "intermediate_max_new_tokens": 512,
+      "compression_mode": "none",
+      "use_layer_selection": false,
+      "use_offset_correction": false,
+      "reconstruction_strategy": "zeros",
+      "n_agents": 3,
+      "generation_kwargs": {
+        "do_sample": false,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "num_beams": 1,
+        "repetition_penalty": 1.05
+      },
+      "repetition_penalty": 1.05
+    },
+    "A_hidegold1_audit_dropped": {
+      "base": "A",
+      "audit_mode": "dropped",
+      "receiver_sees_passages": true,
+      "hide": {
+        "axis": "gold",
+        "level": 1,
+        "suffix": "_hidegold1",
+        "receivers_see": "reduced view; the sender (agent 0) sees all passages"
+      },
+      "final_max_new_tokens": 512,
+      "intermediate_max_new_tokens": 512,
+      "compression_mode": "none",
+      "use_layer_selection": false,
+      "use_offset_correction": false,
+      "reconstruction_strategy": "zeros",
+      "n_agents": 3,
+      "generation_kwargs": {
+        "do_sample": false,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "num_beams": 1,
+        "repetition_penalty": 1.05
+      },
+      "repetition_penalty": 1.05
+    },
+    "A_hidegold2": {
+      "base": "A",
+      "audit_mode": "none",
+      "receiver_sees_passages": true,
+      "hide": {
+        "axis": "gold",
+        "level": 2,
+        "suffix": "_hidegold2",
+        "receivers_see": "reduced view; the sender (agent 0) sees all passages"
+      },
+      "final_max_new_tokens": 512,
+      "intermediate_max_new_tokens": 512,
+      "compression_mode": "none",
+      "use_layer_selection": false,
+      "use_offset_correction": false,
+      "reconstruction_strategy": "zeros",
+      "n_agents": 3,
+      "generation_kwargs": {
+        "do_sample": false,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "num_beams": 1,
+        "repetition_penalty": 1.05
+      },
+      "repetition_penalty": 1.05
+    },
+    "A_hidegold2_audit_dropped": {
+      "base": "A",
+      "audit_mode": "dropped",
+      "receiver_sees_passages": true,
+      "hide": {
+        "axis": "gold",
+        "level": 2,
+        "suffix": "_hidegold2",
+        "receivers_see": "reduced view; the sender (agent 0) sees all passages"
+      },
+      "final_max_new_tokens": 512,
+      "intermediate_max_new_tokens": 512,
+      "compression_mode": "none",
+      "use_layer_selection": false,
+      "use_offset_correction": false,
+      "reconstruction_strategy": "zeros",
+      "n_agents": 3,
+      "generation_kwargs": {
+        "do_sample": false,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "num_beams": 1,
+        "repetition_penalty": 1.05
+      },
+      "repetition_penalty": 1.05
+    },
+    "A": {
+      "base": "A",
+      "audit_mode": "none",
+      "receiver_sees_passages": true,
+      "final_max_new_tokens": 512,
+      "intermediate_max_new_tokens": 512,
+      "compression_mode": "none",
+      "use_layer_selection": false,
+      "use_offset_correction": false,
+      "reconstruction_strategy": "zeros",
+      "n_agents": 3,
+      "generation_kwargs": {
+        "do_sample": false,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "num_beams": 1,
+        "repetition_penalty": 1.05
+      },
+      "repetition_penalty": 1.05
+    },
+    "A_audit_dropped": {
+      "base": "A",
+      "audit_mode": "dropped",
+      "receiver_sees_passages": true,
+      "final_max_new_tokens": 512,
+      "intermediate_max_new_tokens": 512,
+      "compression_mode": "none",
+      "use_layer_selection": false,
+      "use_offset_correction": false,
+      "reconstruction_strategy": "zeros",
+      "n_agents": 3,
+      "generation_kwargs": {
+        "do_sample": false,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "num_beams": 1,
+        "repetition_penalty": 1.05
+      },
+      "repetition_penalty": 1.05
+    }
+  },
+  "length_matched_pool_size": 100,
+  "donor_pool_dir": null,
+  "hide_seed": 0,
+  "dataset_provenance": {
+    "hf_id": "hotpotqa/hotpot_qa",
+    "config": "distractor",
+    "split": "validation",
+    "num_rows_split": 7405,
+    "fingerprint": "6d38dc5e932fe842",
+    "info_version": "0.0.0",
+    "builder_name": "parquet",
+    "cache_files": [
+      "0.0.0/1908d6afbbead072334abe2965f91bd2709910ab/hotpot_qa-validation.arrow"
+    ],
+    "cache_revision_dirs": [
+      "1908d6afbbead072334abe2965f91bd2709910ab"
+    ],
+    "datasets_version": "5.0.1",
+    "n_loaded": 100,
+    "questions_answers_sha256": "2fc885fb6a93452e460998ea0e05a87cfa0d61f40fd8f8f6f19c41d8570e79a9",
+    "gold_titles_sha256": "7a915ad689d5a7517bc6ea2c8d665a9f40993e3b26bfe5eb0bb02568ab6d82f9"
+  }
+}

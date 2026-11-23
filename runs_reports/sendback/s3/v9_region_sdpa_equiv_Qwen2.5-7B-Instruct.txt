@@ -1,0 +1,6 @@
+[A_nopass_region_passages_only] L=1756 hidden=343: max|masked-deleted|=0.7344  max|masked-unmasked|=14.3438  argmax same(masked,deleted)=True  argmax same(masked,unmasked)=True
+[A_nopass_region_passages_only] L=1974 hidden=410: max|masked-deleted|=3.4688  max|masked-unmasked|=15.0781  argmax same(masked,deleted)=True  argmax same(masked,unmasked)=True
+[A_nopass_region_passages_only] L=2085 hidden=300: max|masked-deleted|=0.3762  max|masked-unmasked|=14.3750  argmax same(masked,deleted)=True  argmax same(masked,unmasked)=True
+[A_nopass_region_reasoning_only] L=1774 hidden=1216: max|masked-deleted|=0.3750  max|masked-unmasked|=3.0000  argmax same(masked,deleted)=True  argmax same(masked,unmasked)=True
+[A_nopass_region_reasoning_only] L=2157 hidden=1349: max|masked-deleted|=0.6250  max|masked-unmasked|=2.5835  argmax same(masked,deleted)=True  argmax same(masked,unmasked)=True
+[A_nopass_region_reasoning_only] L=2103 hidden=1554: max|masked-deleted|=0.5000  max|masked-unmasked|=5.3906  argmax same(masked,deleted)=True  argmax same(masked,unmasked)=True

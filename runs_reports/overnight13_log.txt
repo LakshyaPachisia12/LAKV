@@ -1,0 +1,215 @@
+overnight 13 started Thu Nov 19 11:36:07 IST 2026
+2026-11-19 11:36:07 STEP 1 start; free 61 GB
+2026-11-19 11:36:07 CELL 1a_mistral_hotpot start: identity check (A_nopass n=20)
+IDENT A_nopass: 20/20 raw answers identical to saved run
+2026-11-19 11:39:24 CELL 1a_mistral_hotpot pool size = floor((61-14)/0.715) cap 64 = 64
+2026-11-19 12:00:54 CELL 1a_mistral_hotpot run exit=0 pool=64 donors, 29.3 GB on disk (11:39:24-12:00:54)
+2026-11-19 12:00:54 CELL 1a_mistral_hotpot checker exit=0
+== A_nopass_audit_length_matched ==
+{
+  "n_samples": 100,
+  "n_skipped": 11,
+  "n_substitutions": 178,
+  "skip_reasons": [
+    "no donor within 5% of target length"
+  ],
+  "len_ratio_min": 0.9510825982357658,
+  "len_ratio_max": 1.0495522388059702,
+  "violations": []
+}
+2026-11-19 12:00:58 CELL 1a_mistral_hotpot TABLE (real vs LM, dropped vs LM; pairs exclude skipped):
+A_nopass_audit_length_matched: 100 samples, 11 skipped (11%)
+  A_nopass                     vs A_nopass_audit_length_matched: n_pairs= 89  acc  50.6% vs  14.6%  diff  -36.0 pp  McNemar p=1.94e-08  (baseline-only 34, new-only 2)
+  A_nopass_audit_dropped       vs A_nopass_audit_length_matched: n_pairs= 89  acc  23.6% vs  14.6%  diff   -9.0 pp  McNemar p=0.0768  (baseline-only 12, new-only 4)
+results/v13_1a_mistral_hotpot\run_20261119_113928\experiment_results.json
+  A_nopass_audit_length_matched              n= 100 acc= 14.6% f1= 25.1 skipped= 11 oom_skipped= 0 latency=   7.8s status=completed
+2026-11-19 12:01:00 CELL 1a_mistral_hotpot archived sendback/s4_v13_1a_mistral_hotpot.tgz, pool deleted, free 61 GB
+2026-11-19 12:01:00 CELL 1b_qwen3_hotpot start: identity check (A_nopass n=20)
+IDENT A_nopass: 20/20 raw answers identical to saved run
+2026-11-19 12:05:11 CELL 1b_qwen3_hotpot pool size = floor((61-14)/0.80) cap 64 = 58
+2026-11-19 12:32:54 CELL 1b_qwen3_hotpot run exit=0 pool=58 donors, 27.9 GB on disk (12:05:11-12:32:54)
+2026-11-19 12:32:54 CELL 1b_qwen3_hotpot checker exit=0
+== A_nopass_audit_length_matched ==
+{
+  "n_samples": 100,
+  "n_skipped": 13,
+  "n_substitutions": 179,
+  "skip_reasons": [
+    "no donor within 5% of target length"
+  ],
+  "len_ratio_min": 0.9501160092807425,
+  "len_ratio_max": 1.049094097019287,
+  "violations": []
+}
+2026-11-19 12:32:55 CELL 1b_qwen3_hotpot TABLE (real vs LM, dropped vs LM; pairs exclude skipped):
+A_nopass_audit_length_matched: 100 samples, 13 skipped (13%)
+  A_nopass                     vs A_nopass_audit_length_matched: n_pairs= 87  acc  60.9% vs  18.4%  diff  -42.5 pp  McNemar p=5.73e-08  (baseline-only 43, new-only 6)
+  A_nopass_audit_dropped       vs A_nopass_audit_length_matched: n_pairs= 87  acc  21.8% vs  18.4%  diff   -3.4 pp  McNemar p=0.508  (baseline-only 6, new-only 3)
+results/v13_1b_qwen3_hotpot\run_20261119_120515\experiment_results.json
+  A_nopass_audit_length_matched              n= 100 acc= 18.4% f1= 24.2 skipped= 13 oom_skipped= 0 latency=   9.9s status=completed
+2026-11-19 12:32:58 CELL 1b_qwen3_hotpot archived sendback/s4_v13_1b_qwen3_hotpot.tgz, pool deleted, free 61 GB
+2026-11-19 12:32:58 CELL 1c_q25_2wiki start: identity check (A_nopass n=20)
+IDENT A_nopass: 20/20 raw answers identical to saved run
+2026-11-19 12:36:50 CELL 1c_q25_2wiki pool size = floor((61-14)/0.115) cap 100 = 100
+2026-11-19 13:04:59 CELL 1c_q25_2wiki run exit=0 pool=100 donors, 15.1 GB on disk (12:36:50-13:04:58)
+2026-11-19 13:04:59 CELL 1c_q25_2wiki checker exit=0
+== A_nopass_audit_length_matched ==
+{
+  "n_samples": 100,
+  "n_skipped": 5,
+  "n_substitutions": 191,
+  "skip_reasons": [
+    "no donor within 5% of target length"
+  ],
+  "len_ratio_min": 0.9500693481276006,
+  "len_ratio_max": 1.0499675535366646,
+  "violations": []
+}
+2026-11-19 13:05:00 CELL 1c_q25_2wiki TABLE (real vs LM, dropped vs LM; pairs exclude skipped):
+A_nopass_audit_length_matched: 100 samples, 5 skipped (5%)
+  A_nopass                     vs A_nopass_audit_length_matched: n_pairs= 95  acc  45.3% vs  24.2%  diff  -21.1 pp  McNemar p=8.8e-05  (baseline-only 23, new-only 3)
+  A_nopass_audit_dropped       vs A_nopass_audit_length_matched: n_pairs= 95  acc  25.3% vs  24.2%  diff   -1.1 pp  McNemar p=1  (baseline-only 8, new-only 7)
+results/v13_1c_q25_2wiki\run_20261119_123654\experiment_results.json
+  A_nopass_audit_length_matched              n= 100 acc= 24.2% f1= 29.9 skipped=  5 oom_skipped= 0 latency=   7.9s status=completed
+2026-11-19 13:05:01 CELL 1c_q25_2wiki archived sendback/s4_v13_1c_q25_2wiki.tgz, pool deleted, free 61 GB
+2026-11-19 13:05:01 CELL 1d_mistral_2wiki start: identity check (A_nopass n=20)
+IDENT A_nopass: 20/20 raw answers identical to saved run
+2026-11-19 13:08:18 CELL 1d_mistral_2wiki pool size = floor((61-14)/0.715) cap 64 = 64
+2026-11-19 13:29:22 CELL 1d_mistral_2wiki run exit=0 pool=64 donors, 23.3 GB on disk (13:08:18-13:29:22)
+2026-11-19 13:29:22 CELL 1d_mistral_2wiki checker exit=0
+== A_nopass_audit_length_matched ==
+{
+  "n_samples": 100,
+  "n_skipped": 9,
+  "n_substitutions": 182,
+  "skip_reasons": [
+    "no donor within 5% of target length"
+  ],
+  "len_ratio_min": 0.9502840909090909,
+  "len_ratio_max": 1.0498480243161095,
+  "violations": []
+}
+2026-11-19 13:29:23 CELL 1d_mistral_2wiki TABLE (real vs LM, dropped vs LM; pairs exclude skipped):
+A_nopass_audit_length_matched: 100 samples, 9 skipped (9%)
+  A_nopass                     vs A_nopass_audit_length_matched: n_pairs= 91  acc  35.2% vs  15.4%  diff  -19.8 pp  McNemar p=0.00393  (baseline-only 27, new-only 9)
+  A_nopass_audit_dropped       vs A_nopass_audit_length_matched: n_pairs= 91  acc  26.4% vs  15.4%  diff  -11.0 pp  McNemar p=0.0213  (baseline-only 13, new-only 3)
+results/v13_1d_mistral_2wiki\run_20261119_130821\experiment_results.json
+  A_nopass_audit_length_matched              n= 100 acc= 15.4% f1= 20.6 skipped=  9 oom_skipped= 0 latency=   7.9s status=completed
+2026-11-19 13:29:25 CELL 1d_mistral_2wiki archived sendback/s4_v13_1d_mistral_2wiki.tgz, pool deleted, free 54 GB
+2026-11-19 13:29:25 STEP 1 done
+2026-11-19 13:29:31 STEP 2 start; free 54 GB
+IDENT A_nopass: 100/100 raw answers identical to saved run
+2026-11-19 13:44:07 STEP 2 LM pool size = floor((54-14)/0.115) cap 100 = 100
+2026-11-19 14:40:39 STEP 2 group g1_real_dropped exit=0 (13:44:07-14:40:39)
+n questions in file: real 300
+A_nopass                               n=300 skipped=  0 acc= 51.7%   9.0s/q | vs dropped:  +33.0pp p=3.03e-21 (111 vs 12) CI[+26.7,+39.3]
+A_nopass_audit_dropped                 n=300 skipped=  0 acc= 18.7%   7.7s/q | vs real:  -33.0pp p=3.03e-21 (12 vs 111) CI[-39.3,-26.7]
+A_nopass_audit_real_pad10              n=100 skipped=  0 acc= 22.0%  11.2s/q | vs dropped:   +2.0pp p=0.856 (16 vs 14) CI[-9.0,+13.0] | vs real:  -30.0pp p=6.94e-08 (2 vs 32) CI[-40.0,-20.0]
+A_nopass_audit_real_pad10_maskzero     n=100 skipped=  0 acc= 58.0%   7.9s/q | vs dropped:  +38.0pp p=1.37e-08 (43 vs 5) CI[+27.0,+49.0] | vs real:   +6.0pp p=0.0703 (7 vs 1) CI[+1.0,+12.0]
+A_nopass_audit_real_fill15             n=100 skipped=  0 acc= 11.0%  11.5s/q | vs dropped:   -9.0pp p=0.0636 (5 vs 14) CI[-18.0,-1.0] | vs real:  -41.0pp p=5.89e-11 (2 vs 43) CI[-51.0,-31.0]
+A_nopass_audit_real_fill15_maskzero    n=100 skipped=  0 acc= 56.0%   8.2s/q | vs dropped:  +36.0pp p=5.63e-09 (39 vs 3) CI[+26.0,+47.0] | vs real:   +4.0pp p=0.557 (15 vs 11) CI[-6.0,+14.0]
+2026-11-19 15:31:04 STEP 2 group g2_lm exit=0 (14:40:42-15:31:04)
+n questions in file: real 300
+A_nopass                               n=300 skipped=  0 acc= 51.7%   9.0s/q | vs dropped:  +33.0pp p=3.03e-21 (111 vs 12) CI[+26.7,+39.3]
+A_nopass_audit_dropped                 n=300 skipped=  0 acc= 18.7%   7.7s/q | vs real:  -33.0pp p=3.03e-21 (12 vs 111) CI[-39.3,-26.7]
+A_nopass_audit_length_matched          n=288 skipped= 12 acc= 13.9%   7.3s/q | vs dropped:   -3.5pp p=0.0872 (9 vs 19) CI[-6.9,+0.0] | vs real:  -36.8pp p=4.95e-24 (10 vs 116) CI[-43.4,-30.6]
+   (on the 288 non-skipped questions: real 50.7%, dropped 17.4%)
+A_nopass_audit_real_pad10              n=100 skipped=  0 acc= 22.0%  11.2s/q | vs dropped:   +2.0pp p=0.856 (16 vs 14) CI[-9.0,+13.0] | vs real:  -30.0pp p=6.94e-08 (2 vs 32) CI[-40.0,-20.0]
+A_nopass_audit_real_pad10_maskzero     n=100 skipped=  0 acc= 58.0%   7.9s/q | vs dropped:  +38.0pp p=1.37e-08 (43 vs 5) CI[+27.0,+49.0] | vs real:   +6.0pp p=0.0703 (7 vs 1) CI[+1.0,+12.0]
+A_nopass_audit_real_fill15             n=100 skipped=  0 acc= 11.0%  11.5s/q | vs dropped:   -9.0pp p=0.0636 (5 vs 14) CI[-18.0,-1.0] | vs real:  -41.0pp p=5.89e-11 (2 vs 43) CI[-51.0,-31.0]
+A_nopass_audit_real_fill15_maskzero    n=100 skipped=  0 acc= 56.0%   8.2s/q | vs dropped:  +36.0pp p=5.63e-09 (39 vs 3) CI[+26.0,+47.0] | vs real:   +4.0pp p=0.557 (15 vs 11) CI[-6.0,+14.0]
+2026-11-19 15:31:08 STEP 2 pool 100 donors = 18.9 GB
+2026-11-19 15:31:08 STEP 2 checker exit=0
+== A_nopass_audit_length_matched ==
+{
+  "n_samples": 300,
+  "n_skipped": 12,
+  "n_substitutions": 576,
+  "skip_reasons": [
+    "no donor within 5% of target length"
+  ],
+  "len_ratio_min": 0.9500665778961385,
+  "len_ratio_max": 1.0499254843517138,
+  "violations": []
+}
+2026-11-19 15:31:10 STEP 2 pool deleted, free 51 GB
+2026-11-19 16:40:00 STEP 2 group g3_pad exit=0 (15:31:10-16:40:00)
+n questions in file: real 300
+A_nopass                               n=300 skipped=  0 acc= 51.7%   9.0s/q | vs dropped:  +33.0pp p=3.03e-21 (111 vs 12) CI[+26.7,+39.3]
+A_nopass_audit_dropped                 n=300 skipped=  0 acc= 18.7%   7.7s/q | vs real:  -33.0pp p=3.03e-21 (12 vs 111) CI[-39.3,-26.7]
+A_nopass_audit_length_matched          n=288 skipped= 12 acc= 13.9%   7.3s/q | vs dropped:   -3.5pp p=0.0872 (9 vs 19) CI[-6.9,+0.0] | vs real:  -36.8pp p=4.95e-24 (10 vs 116) CI[-43.4,-30.6]
+   (on the 288 non-skipped questions: real 50.7%, dropped 17.4%)
+A_nopass_audit_real_pad10              n=300 skipped=  0 acc= 19.3%  11.9s/q | vs dropped:   +0.7pp p=0.908 (38 vs 36) CI[-5.0,+6.3] | vs real:  -32.3pp p=1.38e-24 (5 vs 102) CI[-38.0,-26.7]
+A_nopass_audit_real_pad10_maskzero     n=300 skipped=  0 acc= 55.0%   8.2s/q | vs dropped:  +36.3pp p=2.25e-25 (118 vs 9) CI[+30.3,+42.3] | vs real:   +3.3pp p=0.0755 (18 vs 8) CI[+0.0,+6.7]
+A_nopass_audit_real_fill15             n=100 skipped=  0 acc= 11.0%  11.5s/q | vs dropped:   -9.0pp p=0.0636 (5 vs 14) CI[-18.0,-1.0] | vs real:  -41.0pp p=5.89e-11 (2 vs 43) CI[-51.0,-31.0]
+A_nopass_audit_real_fill15_maskzero    n=100 skipped=  0 acc= 56.0%   8.2s/q | vs dropped:  +36.0pp p=5.63e-09 (39 vs 3) CI[+26.0,+47.0] | vs real:   +4.0pp p=0.557 (15 vs 11) CI[-6.0,+14.0]
+2026-11-19 17:54:46 STEP 2 group g4_fill exit=0 (16:40:05-17:54:46)
+n questions in file: real 300
+A_nopass                               n=300 skipped=  0 acc= 51.7%   9.0s/q | vs dropped:  +33.0pp p=3.03e-21 (111 vs 12) CI[+26.7,+39.3]
+A_nopass_audit_dropped                 n=300 skipped=  0 acc= 18.7%   7.7s/q | vs real:  -33.0pp p=3.03e-21 (12 vs 111) CI[-39.3,-26.7]
+A_nopass_audit_length_matched          n=288 skipped= 12 acc= 13.9%   7.3s/q | vs dropped:   -3.5pp p=0.0872 (9 vs 19) CI[-6.9,+0.0] | vs real:  -36.8pp p=4.95e-24 (10 vs 116) CI[-43.4,-30.6]
+   (on the 288 non-skipped questions: real 50.7%, dropped 17.4%)
+A_nopass_audit_real_pad10              n=300 skipped=  0 acc= 19.3%  11.9s/q | vs dropped:   +0.7pp p=0.908 (38 vs 36) CI[-5.0,+6.3] | vs real:  -32.3pp p=1.38e-24 (5 vs 102) CI[-38.0,-26.7]
+A_nopass_audit_real_pad10_maskzero     n=300 skipped=  0 acc= 55.0%   8.2s/q | vs dropped:  +36.3pp p=2.25e-25 (118 vs 9) CI[+30.3,+42.3] | vs real:   +3.3pp p=0.0755 (18 vs 8) CI[+0.0,+6.7]
+A_nopass_audit_real_fill15             n=300 skipped=  0 acc=  8.7%  12.9s/q | vs dropped:  -10.0pp p=7.33e-05 (13 vs 43) CI[-15.0,-5.3] | vs real:  -43.0pp p=1.88e-35 (3 vs 132) CI[-48.7,-37.0]
+A_nopass_audit_real_fill15_maskzero    n=300 skipped=  0 acc= 48.7%   8.5s/q | vs dropped:  +30.0pp p=3.62e-18 (104 vs 14) CI[+23.7,+36.3] | vs real:   -3.0pp p=0.336 (30 vs 39) CI[-8.3,+2.3]
+2026-11-19 17:54:55 STEP 2 first-100 subset (check vs saved n=100):
+n questions in file: real 100 (first 100 only)
+A_nopass                               n=100 skipped=  0 acc= 52.0%   9.0s/q | vs dropped:  +32.0pp p=4.43e-07 (37 vs 5) CI[+21.0,+43.0]
+A_nopass_audit_dropped                 n=100 skipped=  0 acc= 20.0%   7.7s/q | vs real:  -32.0pp p=4.43e-07 (5 vs 37) CI[-43.0,-21.0]
+A_nopass_audit_length_matched          n= 95 skipped= 12 acc= 16.8%   7.3s/q | vs dropped:   -1.1pp p=1 (5 vs 6) CI[-8.4,+5.3] | vs real:  -34.7pp p=2.5e-07 (5 vs 38) CI[-46.3,-23.2]
+   (on the 95 non-skipped questions: real 51.6%, dropped 17.9%)
+A_nopass_audit_real_pad10              n=100 skipped=  0 acc= 22.0%  11.9s/q | vs dropped:   +2.0pp p=0.856 (16 vs 14) CI[-9.0,+13.0] | vs real:  -30.0pp p=6.94e-08 (2 vs 32) CI[-40.0,-20.0]
+A_nopass_audit_real_pad10_maskzero     n=100 skipped=  0 acc= 58.0%   8.2s/q | vs dropped:  +38.0pp p=1.37e-08 (43 vs 5) CI[+27.0,+49.0] | vs real:   +6.0pp p=0.0703 (7 vs 1) CI[+1.0,+12.0]
+A_nopass_audit_real_fill15             n=100 skipped=  0 acc= 11.0%  12.9s/q | vs dropped:   -9.0pp p=0.0636 (5 vs 14) CI[-18.0,-1.0] | vs real:  -41.0pp p=5.89e-11 (2 vs 43) CI[-51.0,-31.0]
+A_nopass_audit_real_fill15_maskzero    n=100 skipped=  0 acc= 56.0%   8.5s/q | vs dropped:  +36.0pp p=5.63e-09 (39 vs 3) CI[+26.0,+47.0] | vs real:   +4.0pp p=0.557 (15 vs 11) CI[-6.0,+14.0]
+2026-11-19 17:54:56 STEP 2 archived sendback/s4_v13_n300.tgz
+2026-11-19 17:54:56 STEP 3 start (Qwen3-8B 2Wiki); free 51 GB
+GATE A_nopass: 14/20 correct, 0 empty
+  raw: 'The answer is: Małgorzata Braunek.' | gold: Małgorzata Braunek
+  raw: 'The answer is: The Mask of Fu Manchu.' | gold: The Mask Of Fu Manchu
+  raw: 'The answer is: 12 June 1516.' | gold: 12 June 1516
+GATE A_nopass_audit_dropped: 4/20 correct, 0 empty
+  raw: 'The answer is: Natalia Kózka.' | gold: Małgorzata Braunek
+  raw: 'The answer is: Blind Shaft.' | gold: The Mask Of Fu Manchu
+  raw: 'The answer is: 1694.' | gold: 12 June 1516
+2026-11-19 18:02:29 STEP 3 pool size = floor((51-14)/0.80) cap 64 = 46
+2026-11-19 21:11:34 MACHINE REBOOTED 18:30:42 killed the run; ~2h40m lost; resuming Step 3 from checkpoint, then steps 4, 5
+2026-11-19 21:11:34 STEP 3 RESUME after reboot at 18:30 (A_nopass complete, dropped at q3); resume_dir=results/v13_s3/run_20261119_180233 pool dir reused; free 33 GB
+2026-11-19 22:55:58 STEP 3 resumed run exit=0 pool=46 donors 18.0 GB (21:11:34-22:55:58)
+2026-11-19 22:55:58 STEP 3 checker exit=0
+== A_nopass_audit_length_matched ==
+{
+  "n_samples": 100,
+  "n_skipped": 8,
+  "n_substitutions": 185,
+  "skip_reasons": [
+    "no donor within 5% of target length"
+  ],
+  "len_ratio_min": 0.950186799501868,
+  "len_ratio_max": 1.048780487804878,
+  "violations": []
+}
+n questions in file: real 100
+A_nopass                               n=100 skipped=  0 acc= 54.0%  10.9s/q | vs dropped:  +34.0pp p=5.4e-09 (36 vs 2) CI[+24.0,+44.0]
+A_nopass_audit_dropped                 n=100 skipped=  0 acc= 20.0%  11.5s/q | vs real:  -34.0pp p=5.4e-09 (2 vs 36) CI[-44.0,-24.0]
+A_nopass_audit_length_matched          n= 92 skipped=  8 acc= 21.7%   9.2s/q | vs dropped:   +0.0pp p=1 (7 vs 7) CI[-7.6,+7.6] | vs real:  -34.8pp p=4.66e-10 (0 vs 32) CI[-44.6,-25.0]
+   (on the 92 non-skipped questions: real 56.5%, dropped 21.7%)
+A_nopass_audit_real_pad10              n=100 skipped=  0 acc= 52.0%  10.4s/q | vs dropped:  +32.0pp p=1.94e-08 (34 vs 2) CI[+22.0,+42.0] | vs real:   -2.0pp p=0.5 (0 vs 2) CI[-5.0,+0.0]
+A_nopass_audit_real_pad10_maskzero     n=100 skipped=  0 acc= 53.0%   9.5s/q | vs dropped:  +33.0pp p=1.02e-08 (35 vs 2) CI[+23.0,+43.0] | vs real:   -1.0pp p=1 (0 vs 1) CI[-3.0,+0.0]
+A_nopass_audit_real_fill15             n=100 skipped=  0 acc= 34.0%  11.4s/q | vs dropped:  +14.0pp p=0.0125 (21 vs 7) CI[+4.0,+24.0] | vs real:  -20.0pp p=0.00018 (4 vs 24) CI[-30.0,-11.0]
+A_nopass_audit_real_fill15_maskzero    n=100 skipped=  0 acc= 36.0%  10.7s/q | vs dropped:  +16.0pp p=0.00372 (22 vs 6) CI[+6.0,+26.0] | vs real:  -18.0pp p=0.00143 (6 vs 24) CI[-28.0,-8.0]
+2026-11-19 22:56:01 STEP 3 archived, pool deleted, free 51 GB
+2026-11-19 22:56:01 STEP 4 start (need curve, Mistral + Qwen3 HotpotQA); free 51 GB
+2026-11-19 23:51:40 STEP 4 Mistral exit=0 (22:56:01-23:51:40)
+2026-11-20 01:43:45 STEP 4 Qwen3 exit=0 (23:51:40-01:43:45)
+HIDECHECK A_hidegold1 vs A_hidegold1_audit_dropped: identical hidden sets 100/100; mean gold hidden 1.00
+HIDECHECK A_hidegold2 vs A_hidegold2_audit_dropped: identical hidden sets 100/100; mean gold hidden 2.00
+HIDECHECK A_hidegold1 vs A_hidegold1_audit_dropped: identical hidden sets 100/100; mean gold hidden 1.00
+HIDECHECK A_hidegold2 vs A_hidegold2_audit_dropped: identical hidden sets 100/100; mean gold hidden 2.00
+2026-11-20 01:43:46 STEP 4 archived
+2026-11-20 01:43:46 STEP 5 start (region ablation); free 50 GB
+2026-11-20 02:12:14 STEP 5 Qwen2.5 2Wiki exit=0 (01:43:46-02:12:13)
+2026-11-20 02:45:27 STEP 5 Qwen3 HotpotQA exit=0 (02:12:14-02:45:27)
+2026-11-20 02:45:27 STEP 5 archived
+2026-11-20 02:49:31 overnight 13 complete

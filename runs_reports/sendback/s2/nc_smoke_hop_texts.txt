@@ -1,0 +1,12 @@
+A_hide80 | gold: yes | pred: American | hidden: ['Scott Derrickson', 'Woodson, Arkansas', 'Tyler Bates']
+   verifier: Draft answer: Yes, Scott Derrickson and Ed Wood were of the same nationality.  Corrected answer: No, Scott Derrickson and Ed Wood were not of the same nationality.  Justification: The context states that "Scott Derrickson (born July 16, 1966) is an American director, screenwriter and producer" and "
+A_hide80 | gold: Chief of Protocol | pred: None | hidden: ['Shirley Temple', 'Meet Corliss Archer (TV series)', 'Lord High Treasurer']
+   verifier: The draft answer is not supported by the given context. The context does not mention any government positions held by Shirley Temple, who portrayed Corliss Archer in "Kiss and Tell".  Corrected Answer: There is no information provided in the context about any government positions held by Shirley Tem
+A_hide80 | gold: Animorphs | pred: Animorphs | hidden: ['Andre Norton Award', 'Shadowshaper', 'Left Behind: The Kids']
+   verifier: The draft answer is not directly supported by the context passages given. The correct answer based on the provided context is:  The Animorphs series, written by K. A. Applegate, has a set of companion books narrating the stories of enslaved worlds and alien species. Specifically, "The Hork-Bajir Chr
+A_hidegold2 | gold: yes | pred: No | hidden: ['Scott Derrickson', 'Ed Wood']
+   verifier: Draft answer: Yes, Scott Derrickson and Ed Wood were of the same nationality.  Corrected answer: No, Scott Derrickson and Ed Wood were not of the same nationality.  Justification: The context clearly states that "Scott Derrickson (born July 16, 1966) is an American director, screenwriter and produce
+A_hidegold2 | gold: Chief of Protocol | pred: No government position | hidden: ['Shirley Temple', 'Kiss and Tell (1945 film)']
+   verifier: **Draft Answer:** The woman who portrayed Corliss Archer in the film "Kiss and Tell" was Shirley Temple, and she held the government position of United States Ambassador to Ghana and to Czechoslovakia, as well as Chief of Protocol of the United States.  **Corrected Answer:** The woman who portrayed 
+A_hidegold2 | gold: Animorphs | pred: The Hork-Bajir Chronicles | hidden: ['The Hork-Bajir Chronicles', 'Animorphs']
+   verifier: The draft answer is not directly supported by the context passages. The correct answer based on the given information is:  The Hork-Bajir Chronicles is a science fantasy young adult series that has companion books narrating the stories of enslaved worlds and alien species. Specifically, it is a comp

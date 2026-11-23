@@ -1,0 +1,19 @@
+Traceback (most recent call last):
+  File "<stdin>", line 4, in <module>
+KeyError: 'gen_ids'
+
+##### adapted trace print (runbook script crashed on 'unavailable' records) #####
+1eaef387be7a.json UNAVAILABLE: distractor_failed | distractor tried: 'Yes, they were'
+204b1746834e.json | distractor: 'Yes, they are' | Let's examine the relevant sentences from the context:  "The Laleli Mosque (Turkish: 'Laleli Camii, or Tulip Mosque' ) is an 18th-century Ottoman imperial mosque located in Laleli, Fatih, Istanbul, Turkey."  "The Esma Sultan Mansion (Turkish: 'Esma Sultan Yalısı' ), a historical yalı (English: waterside mansion ) located at Bosphorus in Ortaköy neighborhood of Istanbul, Turkey, is used today as a  
+
+29c1d53036fc.json UNAVAILABLE: distractor_failed | distractor tried: 'YG Entertainment'
+383fad0d7988.json UNAVAILABLE: distractor_failed | distractor tried: 'Yes, they are both American bands'
+4e6537a9e926.json | distractor: 'The Divide trilogy' | The specific sentence from the context that answers this question is:  "The Hork-Bajir Chronicles is the second companion book to the 'Animorphs' series, written by K. A. Applegate. With respect to continuity within the series, it takes place before book #23, 'The Pretender', although the events told in the story occur between the time of 'The Ellimist Chronicles' and 'The Andalite Chronicles'."   
+
+791256e92198.json | distractor: 'Lord High Treasurer' | The context does not provide information about the government position held by the woman who portrayed Corliss Archer in the film "Kiss and Tell." The relevant passage states:  "It stars Shirley Temple in her final starring role as well as her final film appearance. In the film, two teenage girls cause their respective parents much concern when they start to become interested in boys. The parents' 
+
+96d8288a7e14.json UNAVAILABLE: distractor_failed | distractor tried: 'Greenwich Village'
+c34d9407e9d7.json UNAVAILABLE: distractor_failed | distractor tried: 'Terry Richardson'
+c838670f0747.json | distractor: '5,000' | The relevant sentence from the context is:  "The team played its home games at the Androscoggin Bank Colisée."  To find the seating capacity of the Androscoggin Bank Colisée, we need to refer to another passage:  "The Androscoggin Bank Colisée (formerly Central Maine Civic Center and Lewiston Colisee) is a 4,000 capacity (3,677 seated) multi-purpose arena, in Lewiston, Maine, that opened in 1958." 
+
+cfcb48a96be6.json UNAVAILABLE: distractor_failed | distractor tried: 'Eenasul Fateh'

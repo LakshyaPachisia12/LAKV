@@ -1,0 +1,132 @@
+====================================================================== 
+idx 1 
+Q: Context:
+[Meet Corliss Archer] Meet Corliss Archer, a program from radio's Golden Age, ran from January 7, 1943 to September 30, 1956.  Although it was CBS's answer to NBC's popular "A Date with Judy", it was also broadcast by NBC in 1948 as a summer replacement for "The Bob Hope Show".  From October 3, 1952 to June 26, 1953, it aired on ABC, finally returning to CBS.  Despite the program's long run, fewer than 24 episodes are known to exist.
+
+[Shirley Temple] Shirley Temple Black (April 23, 1928 – February 10, 2014) was an American actress, singer, dancer, businesswoman, and diplomat who was Hollywood's number one box-office draw as a child actress from 1935 to 1938.  As an adult, she was named United States ambassador to Ghana and to Czechoslovakia and also served as Chief of Protocol of the United States.
+
+[Janet Waldo] Janet Marie Waldo (February 4, 1920 – June 12, 2016) was an American radio and voice actress.  She is best known in animation for voicing Judy Jetson, Nancy in "Shazzan", Penelope Pitstop, and Josie in "Josie and the Pussycats", and on radio as the title character in "Meet Corliss Archer".
+
+[Meet Corliss Archer (TV series)] Meet Corliss Archer is an American television sitcom that aired on CBS (July 13, 1951 - August 10, 1951) and in syndication via the Ziv Company from April to December 1954.  The program was an adaptation of the radio series of the same name, which was based on a series of short stories by F. Hugh Herbert.
+
+[Lord High Treasurer] The post of Lord High Treasurer or Lord Treasurer was an English government position and has been a British government position since the Acts of Union of 1707.  A holder of the post would be the third-highest-ranked Great Officer of State, below the Lord High Steward and the Lord High Chancellor.
+
+[A Kiss for Corliss] A Kiss for Corliss is a 1949 American comedy film directed by Richard Wallace and written by Howard Dimsdale.  It stars Shirley Temple in her final starring role as well as her final film appearance.  It is a sequel to the 1945 film "Kiss and Tell".  "A Kiss for Corliss" was retitled "Almost a Bride" before release and this title appears in the title sequence.  The film was released on November 25, 1949, by United Artists.
+
+[Kiss and Tell (1945 film)] Kiss and Tell is a 1945 American comedy film starring then 17-year-old Shirley Temple as Corliss Archer.  In the film, two teenage girls cause their respective parents much concern when they start to become interested in boys.  The parents' bickering about which girl is the worse influence causes more problems than it solves.
+
+[Secretary of State for Constitutional Affairs] The office of Secretary of State for Constitutional Affairs was a British Government position, created in 2003.  Certain functions of the Lord Chancellor which related to the Lord Chancellor's Department were transferred to the Secretary of State.  At a later date further functions were also transferred to the Secretary of State for Constitutional Affairs from the First Secretary of State, a position within the government held by the Deputy Prime Minister.
+
+[Village accountant] The Village Accountant (variously known as "Patwari", "Talati", "Patel", "Karnam", "Adhikari", "Shanbogaru","Patnaik" etc.) is an administrative government position found in rural parts of the Indian sub-continent.  The office and the officeholder are called the "patwari" in Telangana, Bengal, North India and in Pakistan while in Sindh it is called "tapedar".  The position is known as the "karnam" in Andhra Pradesh, "patnaik" in Orissa or "adhikari" in Tamil Nadu, while it is commonly known as the "talati" in Karnataka, Gujarat and Maharashtra.  The position was known as the "kulkarni" in Northern Karnataka and Maharashtra.  The position was known as the "shanbogaru" in South Karnataka.
+
+[Charles Craft] Charles Craft (May 9, 1902 – September 19, 1968) was an English-born American film and television editor.  Born in the county of Hampshire in England on May 9, 1902, Craft would enter the film industry in Hollywood in 1927.  The first film he edited was the Universal Pictures silent film, "Painting the Town".  Over the next 25 years, Craft would edit 90 feature-length films.  In the early 1950s he would switch his focus to the small screen, his first show being "Racket Squad", from 1951–53, for which he was the main editor, editing 93 of the 98 episodes.  He would work on several other series during the 1950s, including "Meet Corliss Archer" (1954), "Science Fiction Theatre" (1955–56), and "Highway Patrol" (1955–57).  In the late 1950s and early 1960s he was one of the main editors on "Sea Hunt", starring Lloyd Bridges, editing over half of the episodes.  His final film work would be editing "Flipper's New Adventure" (1964, the sequel to 1963's "Flipper".  When the film was made into a television series, Craft would begin the editing duties on that show, editing the first 28 episodes before he retired in 1966.  Craft died on September 19, 1968 in Los Angeles, California.
+
+Question: What government position was held by the woman who portrayed Corliss Archer in the film Kiss and Tell? 
+GOLD: Chief of Protocol
+REAL  pred: 'United States Ambassador' correct False f1 0.0
+REPLAY pred: 'Ambassador' correct False f1 0.0
+raw REAL  : 'The answer is: United States Ambassador'
+raw REPLAY: 'Ambassador'
+n hops: 2 2
+hop0: identical (1025 chars)
+hop1: first divergence at char 492 of 1017/1056
+   real  ... 'akia, as well as Chief of Protocol of the United States. There is no mention of her holding any government positions related to the Village '
+   replay... 'akia, as well as Chief of Protocol of the United States. The context does not mention any government positions held by Janet Waldo, who voic'
+audit_logs replay: [{"agent_idx": 1, "mode": "self_replay", "skipped": false, "donor_type": "self_replay", "donor_cache_len": 1719, "target_cache_len": 1719, "handling": "rebuilt_from_token_ids_unmodified", "pad_positions": 0, "rebuilt_by_prefill": true, "rebuild_vs_real": {"comparable": true, "len": 1719, "max_abs_diff": 3.6875, "min_cosine": 0.9994416236877441, "max_rel_l2": 0.033413682132959366}}, {"agent_idx": 2, "mode": "self_replay", "skipped": false, "donor_type": "self_replay", "donor_cache_len": 3420, "target_cache_len": 3420, "handling": "rebuilt_from_token_ids_unmodified", "pad_positions": 0, "rebuilt
+====================================================================== 
+idx 15 
+Q: Context:
+[Fishing Lake] Fishing Lake is a lake in the Canadian province of Saskatchewan.  The lake is located between highway 5 and highway 16, 22 km north of the town of Foam Lake, Saskatchewan, and 24 km east of the town of Wadena, Saskatchewan.  The lake does not have an effective outlet channel, and so is prone to flooding.  Record floods in 2007 resulted in a plan by the Government of Saskatchewan to lower the level of the lake by digging a drainage channel.  The Fishing Lake First Nation opposed this plan, and instead flood control berms were constructed.
+
+[Osage State Fishing Lake] Osage State Fishing Lake is located in northern Osage County, Kansas.  It is a mile east of US 75.  Scranton, Kansas, is to the lake's northwest and Overbrook, Kansas, is to the northeast.  Osage Lake is a freshwater man-made lake, constructed in 1955.  It has a surface area of 140 acres, The parkland in which the lake is contained has 366 acreas of land, mostly tall grass prairie with numerous wooded areas.  The lake is owned by the State of Kansas.
+
+[Brown State Fishing Lake] Brown State Fishing Lake (sometimes also known as Brown State Fishing Lake And Wildlife Area) is a protected area in Brown County, Kansas in the United States.  The lake is 62 acres (0.25 km²) in area and up to 13 feet (4 m) deep.  The area was formerly known as Brown County State Park, and is 8 miles (13 km) east of Hiawatha, Kansas.
+
+[Neosho State Fishing Lake] Neosho State Fishing Lake, also known as Lake McKinley is located in the state of Kansas.  Located 5 mi north on highway 59 and 4 mi east on 40th Rd from the city of Parsons, Kansas, USA.  Construction of this lake was completed in 1927.  The lake covers 92 acre of water.  There are 124 public use acres surrounding the lake.  Fishing, camping, and picnicking are popular activities.  The park has a shelter house, fishing piers, picnic tables, barbecue grills, vault toilets and water hydrant.  Below Lake McKinley dam is a catch and release youth fishing pond for anglers age 15 and under when with an accompanying adult.  The lake is operated by the Kansas Department of Wildlife and Parks.
+
+[Narrow Hills Provincial Park] Narrow Hills Provincial Park is provincial park in Saskatchewan, Canada.  It contains a series of recreational facilities and a variety of lakes within its boundaries.  These include the Gem Lakes, Lower Fishing Lake, Upper Fishing Lake and others.
+
+[Shawnee State Fishing Lake] Shawnee State Fishing Lake is approximately eight miles northwest of Topeka, Kansas, and is in northern Shawnee County, Kansas.  This lake is sometimes confused with Lake Shawnee, on the east side of Topeka.  It is a 135 acre surface area lake with a maximum depth of 25 ft .  This is a manmade freshwater lake, which was constructed in the late 1960s.  The lake is widest at the dam, which is at the south end of the lake.  It can be reached by a number of roads.  The only asphalted road reaching it is on the southeast corner.  To the north is 94th Street and on the west side is Humphrey Road.
+
+[Higgins Lake, Michigan] Higgins Lake is a small unincorporated community along the southern and western shores of Higgins Lake, a recreational and fishing lake in Roscommon County, in the U.S. state of Michigan.  Higgins Lake is the name of the post office for the area, with ZIP code 48627.  This ZIP code includes several other small communities and locales along the shores of the lake, including (moving counter-clockwise around the lake) Hillcrest, Lyon Manor, Detroit Park, Cook Corner, Sharps Corner, Almeda Beach, Oak Grove, Ritz Corner, Pine Bluffs, and Cottage Grove.  Since all have Higgins Lake as a postal address, they are often all considered as part of the Higgins Lake community.  The lake is situated on the boundary between Lyon Township on the west and Gerrish Township on the east.  US 127 passes on the west side of the lake while I-75 and M-18 both pass a few miles to the east.  Houghton Lake is just a few miles to the south.
+
+[Higgins Lake] Higgins Lake is a large recreational and fishing lake in Roscommon County, in the U.S. state of Michigan.  The 9,900 acre (40 km²) lake is known for its deep, clear waters and is the 10th largest in Michigan with a shoreline of 21 mi .  It is named after Sylvester Higgins, the first chief of the topographical department of the Michigan Geological Survey.  It has a maximum width of 4 mi and a length of 7 mi with a maximum depth of 135 ft .  The mean depth is 44 ft and the lake contains almost 20 billion cubic feet (570 million m³) of water.  Its retention time is about 12.5 years.  The lake's watershed covers 19,000 acres (77 km²).  The twin-lobed lake receives half of its water from submerged springs, six percent from incoming streams, and the remainder from direct rainfall and runoff.  It drains into Marl Lake by the Cut River which runs into Houghton Lake and eventually to Lake Michigan.  A mile north of the lake, water flows into the Lake Huron watershed.
+
+[Commanda Lake] Commanda Lake (or Lake Commanda) is a lake in central Ontario, Canada.  Located on the border between Patterson Township and Pringle Township, in the Almaguin Highlands region of the District of Parry Sound, it is fed by Gee Creek, Commanda Creek and Beaudry Creek and is drained by the Restoule River.  The Lake is shaped like the number "3", its middle spur is called Deep Bay.  The lake is home to one permanent island, located off a point in its east.  This is a mud bottom lake and its water is "tea coloured."  On the north shore of the lake is the community of Restoule, but cottages line many of the shore lines.  Lots of crown land also surrounds the lake shore making it a very peaceful lake for people of all ages to enjoy.  This lake has one public boat launch towards the southern end of the lake accessible on Commanda Lake Road.  The lake is located at an altitude of 222 m (729 ft) above sea level.  The lake is home to the Northern pike, Walleye, Smallmouth bass and Largemouth bass species of fish.  Ice gets thick in the winter making this lake an all year round fishing lake.
+
+[Brown County, Kansas] Brown County (county code BR) is a county located in the northeast portion of the U.S. state of Kansas.  As of the 2010 census, the county population was 9,984.  Its county seat and most populous city is Hiawatha.  Brown County is the location of the Kickapoo Indian Reservation of Kansas, the majority of the Sac and Fox Reservation and the majority of the Iowa Reservation of Kansas and Nebraska.
+
+Question: Brown State Fishing Lake is in a country that has a population of how many inhabitants ? 
+GOLD: 9,984
+REAL  pred: 'United States' correct False f1 0.0
+REPLAY pred: 'United States' correct False f1 0.0
+raw REAL  : 'The answer is: United States'
+raw REPLAY: 'The answer is: United States.'
+n hops: 2 2
+hop0: identical (488 chars)
+hop1: first divergence at char 155 of 464/372
+   real  ... "ation about the population of Brown County, Kansas, but not about the country's population.\n\nCorrected answer: Brown State Fishing Lake is l"
+   replay... "ation about the population of Brown County, Kansas, but not the country's population.\n\nCorrected answer: The context does not provide the po"
+audit_logs replay: [{"agent_idx": 1, "mode": "self_replay", "skipped": false, "donor_type": "self_replay", "donor_cache_len": 1816, "target_cache_len": 1816, "handling": "rebuilt_from_token_ids_unmodified", "pad_positions": 0, "rebuilt_by_prefill": true, "rebuild_vs_real": {"comparable": true, "len": 1816, "max_abs_diff": 2.9921875, "min_cosine": 0.9995668530464172, "max_rel_l2": 0.029429089277982712}}, {"agent_idx": 2, "mode": "self_replay", "skipped": false, "donor_type": "self_replay", "donor_cache_len": 3599, "target_cache_len": 3599, "handling": "rebuilt_from_token_ids_unmodified", "pad_positions": 0, "rebu
+====================================================================== 
+SAMPLES where hop texts identical vs differ (replay vs real):
+hop0 text identical 20/20
+hop1 text identical 11/20
+hop2 text identical 0/20
+[
+ {
+  "agent_idx": 1,
+  "mode": "self_replay",
+  "skipped": false,
+  "donor_type": "self_replay",
+  "donor_cache_len": 1719,
+  "target_cache_len": 1719,
+  "handling": "rebuilt_from_token_ids_unmodified",
+  "pad_positions": 0,
+  "rebuilt_by_prefill": true,
+  "rebuild_vs_real": {
+   "comparable": true,
+   "len": 1719,
+   "max_abs_diff": 3.6875,
+   "min_cosine": 0.9994416236877441,
+   "max_rel_l2": 0.033413682132959366
+  }
+ },
+ {
+  "agent_idx": 2,
+  "mode": "self_replay",
+  "skipped": false,
+  "donor_type": "self_replay",
+  "donor_cache_len": 3420,
+  "target_cache_len": 3420,
+  "handling": "rebuilt_from_token_ids_unmodified",
+  "pad_positions": 0,
+  "rebuilt_by_prefill": true,
+  "rebuild_vs_real": {
+   "comparable": true,
+   "len": 3420,
+   "max_abs_diff": 4.484375,
+   "min_cosine": 0.9993190765380859,
+   "max_rel_l2": 0.03690000995993614
+  }
+ }
+]
+
+##### CORRECTED PER-STAGE IDENTITY (n=20) #####
+Reasoner  (hop_texts[0]) identical: 20
+Verifier  (hop_texts[1]) identical: 11
+Finalizer raw_answer identical   : 18
+Final predicted identical        : 19
+Verifier divergence (idx, char pos, real len): [(0, 456, 520), (1, 492, 1017), (5, 357, 482), (10, 20, 351), (12, 198, 606), (15, 155, 464), (17, 20, 245), (18, 555, 799), (19, 416, 462)]
+Verifier divergence pos median/min/max: 357 20 555
+correct real/replay: 8 8 | f1 mean 0.552 0.552
+
+##### rebuild_vs_real diagnostics per hop (20 questions) #####
+agent1 min_cosine   min=0.99908 median=0.99953 max=0.99964
+agent1 max_rel_l2   min=0.02672 median=0.03055 max=0.04288
+agent1 max_abs_diff min=2.00000 median=2.83838 max=10.12109
+agent1 cache len range 1232-3266; all len equal target: True
+agent2 min_cosine   min=0.99918 median=0.99936 max=0.99957
+agent2 max_rel_l2   min=0.02939 median=0.03589 max=0.04059
+agent2 max_abs_diff min=2.00000 median=3.98438 max=7.78125
+agent2 cache len range 2443-6554; all len equal target: True

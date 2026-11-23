@@ -1,0 +1,7 @@
+STEP 3 CELL mis_hotpot (08:22:08-08:44:05) ref=/c/Users/Student5/Projects/LAKV_wt/matched-donor/results/m7_mask/run_20261117_214512/experiment_results.json
+IDENT A_nopass: 100/100 raw answers identical to saved run
+trunc15 n=100 acc=29.0%  skipped=0
+  trunc15 vs fill15_maskzero    (fill15_maskzero acc  35.0%):   -6.0pp p=0.146 (trunc-only 3 vs other-only 9) CI[-13.0,+1.0] n=100
+  trunc15 vs real               (real acc  51.0%):  -22.0pp p=5.95e-05 (trunc-only 4 vs other-only 26) CI[-32.0,-12.0] n=100
+  trunc15 vs dropped            (dropped acc  23.0%):   +6.0pp p=0.392 (trunc-only 20 vs other-only 14) CI[-5.0,+17.0] n=100
+  trunc15 vs fill15 (unmasked)  (fill15 (unmasked) acc   0.0%):  +29.0pp p=3.73e-09 (trunc-only 29 vs other-only 0) CI[+20.0,+38.0] n=100

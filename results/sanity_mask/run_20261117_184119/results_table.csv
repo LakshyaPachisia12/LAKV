@@ -1,0 +1,4 @@
+config,accuracy,mean_compressed_mb,mean_compression_ratio,mean_layers_transmitted,mean_latency_seconds,parse_failures,malformed_output_rate,numeric_grounding_failures,mean_f1,n_correct,n_samples
+A_nopass_audit_real_pad10_maskzero,0.4000,105.1402,1.0000,28.0,14.15,0,0.0000,0,0.5143,2,5
+A_nopass_audit_real_fill15_maskzero,0.2000,100.1169,1.0000,28.0,15.56,0,0.0000,0,0.3611,1,5
+A_nopass_audit_real_fill25_maskzero,0.2000,99.9621,1.0000,28.0,9.85,0,0.0000,0,0.3611,1,5

@@ -1,0 +1,5 @@
+results/necessity_gold\run_20261116_212059\experiment_results.json
+  A_hidegold1                                n= 100 acc= 49.0% f1= 62.4 skipped=  0 oom_skipped= 0 latency=   8.4s status=completed
+  A_hidegold1_audit_dropped                  n= 100 acc= 41.0% f1= 52.0 skipped=  0 oom_skipped= 0 latency=   7.5s status=completed
+  A_hidegold2                                n= 100 acc= 43.0% f1= 59.7 skipped=  0 oom_skipped= 0 latency=   8.4s status=completed
+  A_hidegold2_audit_dropped                  n= 100 acc= 25.0% f1= 32.9 skipped=  0 oom_skipped= 0 latency=   7.4s status=completed

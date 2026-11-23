@@ -1,0 +1,8 @@
+config,accuracy,mean_compressed_mb,mean_compression_ratio,mean_layers_transmitted,mean_latency_seconds,parse_failures,malformed_output_rate,numeric_grounding_failures,mean_f1,n_correct,n_samples
+A,0.4000,157.0423,1.0000,28.0,9.71,0,0.0000,0,0.4750,4,10
+A_audit_dropped,0.5000,102.6945,1.0000,28.0,7.38,0,0.0000,0,0.5794,5,10
+A_audit_mismatched,0.2000,157.9053,1.0000,28.0,16.83,0,0.0000,0,0.2972,2,10
+A_audit_length_matched,0.3000,155.6775,1.0000,28.0,8.96,0,0.0000,0,0.3861,3,10
+A_audit_matched_passages,0.5000,156.3943,1.0000,28.0,16.44,0,0.0000,0,0.5571,5,10
+A_audit_matched_wrong_answer,0.5000,175.0856,1.0000,28.0,29.02,0,0.0000,0,0.5000,2,10
+A_audit_self_replay,0.4000,157.1713,1.0000,28.0,17.09,0,0.0000,0,0.4750,4,10

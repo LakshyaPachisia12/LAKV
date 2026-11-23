@@ -1,0 +1,9 @@
+PART D | pool size = floor((59.94-14)/0.715)=64 (cap 64) | 20:44:55
+PART F | doc1 fanin_length_matched_design.md | PASS | 20:47:11
+PART F | doc2 malformed_cache_design.md | PASS | 20:48:22
+PART D | mistral LM run exit=0 | start 20:44:55 end 21:19:44
+PART D | archive + delete lm_mistral | PASS (skip 11%, pool 64) | 21:20:55
+PART E | gold run exit=0 | start 21:20:55 end 22:14:00
+PART E | check exit=0
+PART E | mcnemar + archive | PASS | 22:14:27
+FINAL2 | report saved | PASS | 22:14:37

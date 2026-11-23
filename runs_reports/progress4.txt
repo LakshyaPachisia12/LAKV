@@ -1,0 +1,10 @@
+STEP 1 | sanity run exit=0 | start 10:20:32 end 10:32:36
+STEP 1 | sanity: FAIL gate (pad25,pad50,fill25,fillhead50 incoherent; trunc25/50 coherent; positions verified live) -> steps 5-6 STOPPED | 10:35:19
+STEP 2 | fan-in probe exit=0 | start 10:35:53 end 10:40:19
+STEP 2 | fan-in probe PASS (7.3-7.9 s/q/channel; skip 1/5 at pool 20; checker PASS; pool 2.3GB/20q => ~11.5GB/100q; full-run est ~1.1 GPU-h) | 10:40:52
+STEP 3 | rlm full run exit=0 | start 10:40:52 end 11:40:12
+STEP 3 | rlm full: PASS (skip 5%, checker PASS, pool 319MB, 135 regions/100 sessions, 12.6 s/session; archived s3_rlm_lm.tgz; pool deleted) | 11:40:45
+STEP 4 | fan-in full run exit=0 | start 11:40:45 end 12:26:48
+STEP 4 | fan-in full: PASS (skip 5%, checker PASS, kv reproduced 100/100; pool 11GB; archived; pool deleted) | 12:27:34
+STEP 5 | SKIPPED: Step 1 gate failed (pad/fill arms incoherent) | 12:27:34
+FINAL4 | report saved | PASS | 12:28:05

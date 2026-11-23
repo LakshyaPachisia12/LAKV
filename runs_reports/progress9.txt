@@ -1,0 +1,15 @@
+11:03:30 overnight9 start
+11:04:37 STEP 1 | pooled fan-in: 15.8% vs dropped 23.2% (-7.4pp perm p=0.028, CI -13.7..-1.4), vs real 37.9% (-22.1pp p=5e-6); LayerProfile bug present on feat/research-extensions evaluator.py:446, no saved v9 result used it
+11:08:02 STEP 2 | region-mask code + 11 tests committed, full suite 358 pass; next: 5-q gate
+11:14:05 STEP 2 | GATE PASS: mass on hidden positions exactly 0 (eager, 5q x 2 arms x 2 hops); sdpa sanity outputs fluent, hop0 equals baseline; launching regress+n=100
+STEP 2 | regress A_nopass n=20 check_exit=0 | start 11:14:08 end 11:17:42
+STEP 2 | region n=100 qwen exit=0 | start 11:17:42 end 11:46:42
+11:46:51 STEP 2 | Qwen2.5 region n=100: passage_only 54.0 (vs dropped +34 p=2e-8, vs real +2 p=0.83), reasoning_only 56.0 (vs dropped +36 p=4e-8, vs real +4 p=0.34); regress 20/20 identical
+STEP 3 | qwen3 gate run (A, A_nopass n=20) exit=0 | start 11:47:08 end 11:55:32
+STEP 3 | qwen3 gate: A n=20 vs saved run_20261011_221317 check_exit=0
+11:55:46 STEP 3 | GATE PASS (A n=20 identical to saved Qwen3 run_20261011_221317; A_nopass coherent 9/20; no saved Qwen3 A_nopass baseline exists). launching n=100
+STEP 3 | qwen3 mask n=100 exit=0 | start 11:55:46 end 14:00:10
+14:00:25 STEP 3 | Qwen3 mask n=100 done: real 59 drop 23 pad10 63 pad10m 63 fill15 55 fill15m 55 (masking changes nothing; Qwen3 not hurt by zero-fill)
+14:00:44 STEP 4 | pushed exp/fanin-and-malformed (15 commits, 22 files, code+tests only, remote head 9ac93f2); no other branch, no force
+STEP 2b | mistral region n=100 exit=0 | start 14:00:10 end 14:23:25
+14:24:26 STEP 5 | final_report9.txt written

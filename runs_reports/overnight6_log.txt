@@ -1,0 +1,6 @@
+overnight6 start 18:33:49
+STEP 1 | PASS non-invasive (details step1_feasibility6.txt) | 18:36:00
+STEP 2 | PASS code+13 tests, full pytest 336 passed (323+13), 4 commits, not pushed | 18:40:46
+STEP 3 | PASS fluent answers; masked attention mass exactly 0 in all layer groups (unmasked 0.39-0.44) | 18:45:13
+STEP 4 | first run FAILED on 4th arm (pool pre-pass ignored _maskzero suffix: my bug, 1-line fix committed); 3 arms completed; resuming 4th | 19:27:15
+STEP 5 | final_report6.txt written | 19:42:28

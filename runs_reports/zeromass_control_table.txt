@@ -1,0 +1,4 @@
+Mean attention mass on zero-filled positions (last prompt position -> first generated token; mean over heads; mean over layers in group)
+arm                                       | zero keys / total keys | layers 0-6 | layers 7-13 | layers 14-20 | layers 21-27 | all layers
+CONTROL real cache, positions of fill 5%  | 47/1036                | 0.0354     | 0.0292      | 0.0935       | 0.0764       | 0.0586    
+CONTROL real cache, positions of fill 25% | 233/1036               | 0.1179     | 0.0712      | 0.1705       | 0.1777       | 0.1343    

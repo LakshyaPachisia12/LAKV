@@ -1,0 +1,4 @@
+results/matched_lm\run_20261116_111634\experiment_results.json
+  A                                          n= 100 acc= 56.0% f1= 69.1 skipped=  0 oom_skipped= 0 latency=   8.7s status=completed
+  A_audit_self_replay                        n= 100 acc= 54.0% f1= 67.5 skipped=  0 oom_skipped= 0 latency=  10.3s status=completed
+  A_audit_length_matched                     n= 100 acc= 55.4% f1= 68.6 skipped=  8 oom_skipped= 0 latency=   9.0s status=completed

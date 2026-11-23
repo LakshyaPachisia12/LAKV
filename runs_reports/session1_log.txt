@@ -1,0 +1,1140 @@
+﻿=== TASK1 git fetch 11/16/2026 09:43:12 ===
+origin/exp/consolidate-v9  0ec35d4
+origin/exp/matched-donor  885f614
+origin/exp/relay-necessity-curve  4fdf64d
+origin/exp/gpu-runbook  b5bf27e
+origin/exp/gitignore-cleanup  4023cb7
+feat/research-extensions  feb66ac
+origin/feat/research-extensions  feb66ac
+b213ec9 ancestor of gpu-runbook: True
+b5bf27e docs: GPU runbook 1.1 clones from GitHub instead of using a git bundle
+git : Preparing worktree (detached HEAD 885f614)
+At line:6 char:1
++ git worktree add --detach "$wt\matched-donor" origin/exp/matched-dono ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Preparing workt...d HEAD 885f614):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Updating files:  49% (255/515)
+Updating files:  50% (258/515)
+Updating files:  51% (263/515)
+Updating files:  52% (268/515)
+Updating files:  53% (273/515)
+Updating files:  54% (279/515)
+Updating files:  55% (284/515)
+Updating files:  56% (289/515)
+Updating files:  57% (294/515)
+Updating files:  58% (299/515)
+Updating files:  59% (304/515)
+Updating files:  60% (309/515)
+Updating files:  61% (315/515)
+Updating files:  62% (320/515)
+Updating files:  63% (325/515)
+Updating files:  64% (330/515)
+Updating files:  65% (335/515)
+Updating files:  66% (340/515)
+Updating files:  67% (346/515)
+Updating files:  68% (351/515)
+Updating files:  69% (356/515)
+Updating files:  70% (361/515)
+Updating files:  71% (366/515)
+Updating files:  72% (371/515)
+Updating files:  73% (376/515)
+Updating files:  74% (382/515)
+Updating files:  74% (386/515)
+Updating files:  75% (387/515)
+Updating files:  76% (392/515)
+Updating files:  77% (397/515)
+Updating files:  78% (402/515)
+Updating files:  79% (407/515)
+Updating files:  80% (412/515)
+Updating files:  81% (418/515)
+Updating files:  82% (423/515)
+Updating files:  83% (428/515)
+Updating files:  84% (433/515)
+Updating files:  85% (438/515)
+Updating files:  86% (443/515)
+Updating files:  87% (449/515)
+Updating files:  88% (454/515)
+Updating files:  89% (459/515)
+Updating files:  90% (464/515)
+Updating files:  91% (469/515)
+Updating files:  92% (474/515)
+Updating files:  93% (479/515)
+Updating files:  94% (485/515)
+Updating files:  95% (490/515)
+Updating files:  96% (495/515)
+Updating files:  97% (500/515)
+Updating files:  98% (505/515)
+Updating files:  99% (510/515)
+Updating files: 100% (515/515)
+Updating files: 100% (515/515), done.
+HEAD is now at 885f614 Pin torch, transformers and datasets to the recorded run versions
+git : Preparing worktree (detached HEAD 4fdf64d)
+At line:7 char:1
++ git worktree add --detach "$wt\relay-necessity-curve" origin/exp/rela ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Preparing workt...d HEAD 4fdf64d):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Updating files:  75% (395/522)
+Updating files:  76% (397/522)
+Updating files:  77% (402/522)
+Updating files:  78% (408/522)
+Updating files:  79% (413/522)
+Updating files:  80% (418/522)
+Updating files:  81% (423/522)
+Updating files:  82% (429/522)
+Updating files:  83% (434/522)
+Updating files:  84% (439/522)
+Updating files:  85% (444/522)
+Updating files:  86% (449/522)
+Updating files:  87% (455/522)
+Updating files:  88% (460/522)
+Updating files:  89% (465/522)
+Updating files:  90% (470/522)
+Updating files:  91% (476/522)
+Updating files:  92% (481/522)
+Updating files:  93% (486/522)
+Updating files:  94% (491/522)
+Updating files:  95% (496/522)
+Updating files:  96% (502/522)
+Updating files:  97% (507/522)
+Updating files:  98% (512/522)
+Updating files:  99% (517/522)
+Updating files: 100% (522/522)
+Updating files: 100% (522/522), done.
+HEAD is now at 4fdf64d docs: necessity-curve decisions, implementation map and ordered GPU checklist
+git : Preparing worktree (detached HEAD b5bf27e)
+At line:8 char:1
++ git worktree add --detach "$wt\gpu-runbook" origin/exp/gpu-runbook 2> ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Preparing workt...d HEAD b5bf27e):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Updating files:  77% (392/507)
+Updating files:  78% (396/507)
+Updating files:  79% (401/507)
+Updating files:  80% (406/507)
+Updating files:  81% (411/507)
+Updating files:  82% (416/507)
+Updating files:  83% (421/507)
+Updating files:  84% (426/507)
+Updating files:  85% (431/507)
+Updating files:  86% (437/507)
+Updating files:  87% (442/507)
+Updating files:  88% (447/507)
+Updating files:  89% (452/507)
+Updating files:  90% (457/507)
+Updating files:  91% (462/507)
+Updating files:  92% (467/507)
+Updating files:  93% (472/507)
+Updating files:  94% (477/507)
+Updating files:  95% (482/507)
+Updating files:  96% (487/507)
+Updating files:  97% (492/507)
+Updating files:  98% (497/507)
+Updating files:  99% (502/507)
+Updating files: 100% (507/507)
+Updating files: 100% (507/507), done.
+HEAD is now at b5bf27e docs: GPU runbook 1.1 clones from GitHub instead of using a git bundle
+C:/Users/Student5/Projects/LAKV                          feb66ac [feat/research-extensions]
+C:/Users/Student5/Projects/LAKV_wt/gpu-runbook           b5bf27e (detached HEAD)
+C:/Users/Student5/Projects/LAKV_wt/matched-donor         885f614 (detached HEAD)
+C:/Users/Student5/Projects/LAKV_wt/relay-necessity-curve 4fdf64d (detached HEAD)
+=== ENV CHECK 11/16/2026 09:43:35 ===
+-- nvidia-smi
+Mon Nov 16 09:43:35 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 610.60                 KMD Version: 610.60        CUDA UMD Version: 13.3     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                  Driver-Model | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GeForce RTX 4090      WDDM  |   00000000:01:00.0  On |                  Off |
+|  0%   44C    P8              9W /  450W |     792MiB /  24564MiB |      8%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A            2240    C+G   ....0.4341.42\msedgewebview2.exe      N/A      |
+|    0   N/A  N/A            6220    C+G   ...y\StartMenuExperienceHost.exe      N/A      |
+|    0   N/A  N/A            8460    C+G   ...indows\System32\ShellHost.exe      N/A      |
+|    0   N/A  N/A           13152    C+G   ...t\Edge\Application\msedge.exe      N/A      |
+|    0   N/A  N/A           24608    C+G   ...ms\Microsoft VS Code\Code.exe      N/A      |
+|    0   N/A  N/A           26852    C+G   ...xyewy\ShellExperienceHost.exe      N/A      |
+|    0   N/A  N/A           27492    C+G   C:\Windows\explorer.exe               N/A      |
+|    0   N/A  N/A           28220    C+G   ...5n1h2txyewy\TextInputHost.exe      N/A      |
+|    0   N/A  N/A           28584    C+G   ...2txyewy\CrossDeviceResume.exe      N/A      |
+|    0   N/A  N/A           32100    C+G   ..._cw5n1h2txyewy\SearchHost.exe      N/A      |
+|    0   N/A  N/A           32556    C+G   ...t\Edge\Application\msedge.exe      N/A      |
+|    0   N/A  N/A           36024    C+G   ...ole\DellOptimizer.Systray.exe      N/A      |
+|    0   N/A  N/A           40872    C+G   ...8bbwe\PhoneExperienceHost.exe      N/A      |
++-----------------------------------------------------------------------------------------+
+-- gpu query
+name, driver_version, memory.total [MiB], memory.used [MiB], memory.free [MiB]
+NVIDIA GeForce RTX 4090, 610.60, 24564 MiB, 792 MiB, 23351 MiB
+-- compute apps
+pid, process_name, used_gpu_memory [MiB]
+15736, [Insufficient Permissions], [N/A]
+23832, [Insufficient Permissions], [N/A]
+27324, [Insufficient Permissions], [N/A]
+24884, [Insufficient Permissions], [N/A]
+30104, [Insufficient Permissions], [N/A]
+11552, [Insufficient Permissions], [N/A]
+10860, [Insufficient Permissions], [N/A]
+20584, [Insufficient Permissions], [N/A]
+14896, [Insufficient Permissions], [N/A]
+4224, [Insufficient Permissions], [N/A]
+8460, C:\Windows\System32\ShellHost.exe, [N/A]
+28584, C:\Windows\SystemApps\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\CrossDeviceResume.exe, [N/A]
+27492, C:\Windows\explorer.exe, [N/A]
+6220, C:\Windows\SystemApps\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\StartMenuExperienceHost.exe, [N/A]
+32100, C:\Windows\SystemApps\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\SearchHost.exe, [N/A]
+2240, C:\Program Files (x86)\Microsoft\EdgeWebView\Application\157.0.4341.42\msedgewebview2.exe, [N/A]
+13152, C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe, [N/A]
+28220, C:\Windows\SystemApps\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\TextInputHost.exe, [N/A]
+24608, C:\Users\Student5\AppData\Local\Programs\Microsoft VS Code\Code.exe, [N/A]
+32556, C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe, [N/A]
+36024, C:\Program Files\Dell\DellOptimizer\Console\DellOptimizer.Systray.exe, [N/A]
+26852, C:\Windows\SystemApps\ShellExperienceHost_cw5n1h2txyewy\ShellExperienceHost.exe, [N/A]
+40872, C:\Program Files\WindowsApps\Microsoft.YourPhone_1.26101.115.0_x64__8wekyb3d8bbwe\PhoneExperienceHost.exe, [N/A]
+-- python on PATH
+
+Source                                                  
+------                                                  
+c:\Users\Student5\Projects\LAKV\.venv\Scripts\python.exe
+Python 3.12.9
+-- py launcher
+  *               c:\Users\Student5\Projects\LAKV\.venv\Scripts\python.exe
+ -V:3.12          C:\Users\Student5\AppData\Local\Programs\Python\Python312\python.exe
+-- venvs in main checkout
+                                                        
+-- disk
+                                                        
+-- requirements.txt
+# Core ML stack
+# torch / transformers / datasets are PINNED to the versions recorded in
+# results/run_20260908_093810/run_metadata.json (all four 2026-09-08 run_metadata.json
+# files agree). The old floor transformers>=4.44.2 is wrong: the pipeline's
+# "prime, then hand off to model.generate()" decode path (hops >= 1) fails under 4.44
+# (IndexError in rotary embedding, reproduced on the unmodified branch tip).
+# Those runs used the CUDA 12.8 build of torch ("2.11.0+cu128"). The plain pin below
+# does not select a CUDA build; to match the recorded build install torch from the
+# PyTorch cu128 index, e.g.
+#   pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128
+torch==2.11.0
+transformers==5.16.1
+accelerate>=0.26.0
+datasets==5.0.1
+
+# Calibration profiling (plots + stats)
+numpy>=1.26.4
+scipy>=1.14.1
+matplotlib>=3.8
+
+# Progress bars
+tqdm>=4.66.5
+
+# Testing
+pytest>=9.0.1
+-- HF cache
+C:\Users\Student5\.cache\huggingface
+                                                        
+                                                        
+                                                        
+                                                        
+                                                        
+                                                        
+                                                        
+                                                        
+                                                        
+                                                        
+                                                        
+                                                        
+                                                        
+                                                        
+                                                        
+                                                        
+                                                        
+                                                        
+                                                        
+                                                        
+                                                        
+                                                        
+                                                        
+
+
+-- disk (fsutil/wmi)
+C: free 63.1 GB of 951.2 GB
+-- venv dirs
+.git
+.pytest_cache
+.venv
+archive
+docs
+lakv
+lakv_v2
+profiles
+r-papers
+results
+scripts
+tests
+__pycache__
+-- HF hub cache
+datasets
+hub
+modules
+xet
+.agent_harnesses.json
+.locks
+blobs
+datasets--deepmind--code_contests
+datasets--dgslibisey--MuSiQue
+datasets--framolfese--2WikiMultihopQA
+datasets--gsm8k
+datasets--hotpotqa--hotpot_qa
+datasets--hotpot_qa
+datasets--openai--gsm8k
+datasets--sigcp--hardtests_problems
+datasets--sigcp--hardtests_tests
+models--microsoft--Phi-3.5-mini-instruct
+models--mistralai--Mistral-7B-Instruct-v0.3
+models--nics-efc--C2C_Fuser
+models--Qwen--Qwen2.5-0.5B-Instruct
+models--Qwen--Qwen2.5-1.5B-Instruct
+models--Qwen--Qwen2.5-3B-Instruct
+models--Qwen--Qwen2.5-7B-Instruct
+models--Qwen--Qwen3-1.7B
+models--Qwen--Qwen3-4B
+models--Qwen--Qwen3-8B
+models--sentence-transformers--LaBSE
+CACHEDIR.TAG
+HF env: HF_HOME= HF_HUB_CACHE=
+-- existing .venv key packages (read-only)
+
+accelerate==1.14.0
+datasets==5.0.1
+huggingface_hub==1.31.0
+matplotlib==3.11.1
+numpy==2.5.2
+pytest==9.1.1
+scipy==1.18.1
+torch==2.11.0+cu128
+tqdm==4.70.0
+transformers==5.16.1
+2.11.0+cu128 12.8 True
+
+
+== date
+Mon Nov 16 09:44:16 IST 2026
+== nvidia-smi
+name, driver_version, memory.total [MiB], memory.used [MiB]
+NVIDIA GeForce RTX 4090, 610.60, 24564 MiB, 792 MiB
+== python
+Python 3.12.9
+/c/Users/Student5/Projects/LAKV/.venv/Scripts/python
+== pins vs installed (/c/Users/Student5/Projects/LAKV_wt/matched-donor/requirements.txt)
+OK   torch: pinned 2.11.0, installed 2.11.0+cu128
+OK   transformers: pinned 5.16.1, installed 5.16.1
+OK   datasets: pinned 5.0.1, installed 5.0.1
+torch build: 2.11.0+cu128 | CUDA runtime: 12.8 | cuda available: True
+GPU: NVIDIA GeForce RTX 4090 | memory GB: 24.0
+pincheck exit=0
+== disk
+Filesystem      Size  Used Avail Use% Mounted on
+C:              952G  889G   64G  94% /c
+C:              952G  889G   64G  94% /c
+== heads
+885f614
+4fdf64d
+== status
+=== dataset_check ===
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+results/run_20261009_113254/experiment_results.json first 100 questions identical: True
+results/run_20261011_122408/experiment_results.json first 100 questions identical: True
+gold titles per item (first 100): [2]
+{
+ "datasets_version": "5.0.1",
+ "num_rows_split": 7405,
+ "fingerprint": "6d38dc5e932fe842",
+ "cache_revision_dirs": [
+  "1908d6afbbead072334abe2965f91bd2709910ab"
+ ],
+ "questions_answers_sha256": "001d377ed9af34522052ee83de7268c2f09a30287a338c382692ed710246286e"
+}
+=== S1.1 md_pytest ===
+........................................................................ [ 25%]
+........................................................................ [ 51%]
+........................................................................ [ 77%]
+.............................................................            [100%]
+277 passed in 28.17s
+=== S1.2 ===
+:40,  7.15s/it]Config A_audit_dropped:  35%|███▌      | 7/20 [00:54<01:40,  7.73s/it]Config A_audit_dropped:  40%|████      | 8/20 [01:02<01:33,  7.80s/it]Config A_audit_dropped:  45%|████▌     | 9/20 [01:10<01:23,  7.63s/it]Config A_audit_dropped:  50%|█████     | 10/20 [01:15<01:10,  7.06s/it]Config A_audit_dropped:  55%|█████▌    | 11/20 [01:26<01:13,  8.15s/it]Config A_audit_dropped:  60%|██████    | 12/20 [01:36<01:08,  8.62s/it]Config A_audit_dropped:  65%|██████▌   | 13/20 [01:46<01:04,  9.20s/it]Config A_audit_dropped:  70%|███████   | 14/20 [02:00<01:03, 10.61s/it]Config A_audit_dropped:  75%|███████▌  | 15/20 [02:17<01:01, 12.34s/it]Config A_audit_dropped:  80%|████████  | 16/20 [02:22<00:40, 10.21s/it]Config A_audit_dropped:  85%|████████▌ | 17/20 [02:30<00:28,  9.57s/it]Config A_audit_dropped:  90%|█████████ | 18/20 [02:38<00:18,  9.02s/it]Config A_audit_dropped:  95%|█████████▌| 19/20 [02:46<00:08,  8.80s/it]Config A_audit_dropped: 100%|██████████| 20/20 [02:53<00:00,  8.19s/it]Config A_audit_dropped: 100%|██████████| 20/20 [02:53<00:00,  8.66s/it]
+
+============================================================
+Running Config A_nopass
+============================================================
+Config A_nopass:   0%|          | 0/20 [00:00<?, ?it/s]Config A_nopass:   5%|▌         | 1/20 [00:09<03:08,  9.92s/it]Config A_nopass:  10%|█         | 2/20 [00:25<04:00, 13.37s/it]Config A_nopass:  15%|█▌        | 3/20 [00:33<03:07, 11.04s/it]Config A_nopass:  20%|██        | 4/20 [00:47<03:15, 12.22s/it]Config A_nopass:  25%|██▌       | 5/20 [00:56<02:42, 10.84s/it]Config A_nopass:  30%|███       | 6/20 [01:00<02:00,  8.62s/it]Config A_nopass:  35%|███▌      | 7/20 [01:09<01:54,  8.79s/it]Config A_nopass:  40%|████      | 8/20 [01:19<01:47,  8.98s/it]Config A_nopass:  45%|████▌     | 9/20 [01:27<01:34,  8.63s/it]Config A_nopass:  50%|█████     | 10/20 [01:35<01:24,  8.44s/it]Config A_nopass:  55%|█████▌    | 11/20 [01:46<01:24,  9.44s/it]Config A_nopass:  60%|██████    | 12/20 [01:59<01:24, 10.53s/it]Config A_nopass:  65%|██████▌   | 13/20 [02:11<01:16, 10.87s/it]Config A_nopass:  70%|███████   | 14/20 [02:30<01:19, 13.18s/it]Config A_nopass:  75%|███████▌  | 15/20 [02:48<01:14, 14.82s/it]Config A_nopass:  80%|████████  | 16/20 [02:54<00:48, 12.03s/it]Config A_nopass:  85%|████████▌ | 17/20 [03:03<00:33, 11.07s/it]Config A_nopass:  90%|█████████ | 18/20 [03:13<00:21, 10.96s/it]Config A_nopass:  95%|█████████▌| 19/20 [03:24<00:11, 11.02s/it]Config A_nopass: 100%|██████████| 20/20 [03:34<00:00, 10.68s/it]Config A_nopass: 100%|██████████| 20/20 [03:34<00:00, 10.74s/it]
+
+============================================================
+Running Config A_nopass_audit_dropped
+============================================================
+Config A_nopass_audit_dropped:   0%|          | 0/20 [00:00<?, ?it/s]Config A_nopass_audit_dropped:   5%|▌         | 1/20 [00:10<03:23, 10.69s/it]Config A_nopass_audit_dropped:  10%|█         | 2/20 [00:27<04:16, 14.23s/it]Config A_nopass_audit_dropped:  15%|█▌        | 3/20 [00:37<03:29, 12.35s/it]Config A_nopass_audit_dropped:  20%|██        | 4/20 [00:48<03:11, 11.98s/it]Config A_nopass_audit_dropped:  25%|██▌       | 5/20 [00:58<02:46, 11.11s/it]Config A_nopass_audit_dropped:  30%|███       | 6/20 [01:02<02:03,  8.81s/it]Config A_nopass_audit_dropped:  35%|███▌      | 7/20 [01:10<01:51,  8.57s/it]Config A_nopass_audit_dropped:  40%|████      | 8/20 [01:18<01:38,  8.23s/it]Config A_nopass_audit_dropped:  45%|████▌     | 9/20 [01:26<01:31,  8.31s/it]Config A_nopass_audit_dropped:  50%|█████     | 10/20 [01:35<01:23,  8.32s/it]Config A_nopass_audit_dropped:  55%|█████▌    | 11/20 [01:47<01:24,  9.41s/it]Config A_nopass_audit_dropped:  60%|██████    | 12/20 [01:59<01:22, 10.29s/it]Config A_nopass_audit_dropped:  65%|██████▌   | 13/20 [02:11<01:15, 10.79s/it]Config A_nopass_audit_dropped:  70%|███████   | 14/20 [02:24<01:09, 11.58s/it]Config A_nopass_audit_dropped:  75%|███████▌  | 15/20 [02:44<01:10, 14.10s/it]Config A_nopass_audit_dropped:  80%|████████  | 16/20 [02:51<00:46, 11.75s/it]Config A_nopass_audit_dropped:  85%|████████▌ | 17/20 [02:58<00:31, 10.51s/it]Config A_nopass_audit_dropped:  90%|█████████ | 18/20 [03:08<00:20, 10.23s/it]Config A_nopass_audit_dropped:  95%|█████████▌| 19/20 [03:17<00:09,  9.93s/it]Config A_nopass_audit_dropped: 100%|██████████| 20/20 [03:24<00:00,  9.21s/it]Config A_nopass_audit_dropped: 100%|██████████| 20/20 [03:24<00:00, 10.25s/it]
+
+Config                | Accuracy | KV/hop (MB) | Comp Ratio | Layers Sent | Latency(s)
+--------------------------------------------------------------------------------------
+A                     |    40.0% |   157.45 MB |     1.00x |    28/28     |     10.1s
+                        mean F1: 55.2%
+A_audit_dropped       |    60.0% |   103.40 MB |     1.00x |    28/28     |      8.7s
+                        mean F1: 72.5%
+A_nopass              |    50.0% |   113.69 MB |     1.00x |    28/28     |     10.7s
+                        mean F1: 68.5%
+A_nopass_audit_dropped|    15.0% |    59.23 MB |     1.00x |    28/28     |     10.2s
+                        mean F1: 29.2%
+
+[Evaluator] Results saved to results\regress_md\run_20261116_094535/
+config A: new=results/regress_md/run_20261116_094535/experiment_results.json  baseline=results/run_20261009_113254/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0
+config A_audit_dropped: new=results/regress_md/run_20261116_094535/experiment_results.json  baseline=results/run_20261009_113254/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0
+config A_nopass: new=results/regress_md/run_20261116_094535/experiment_results.json  baseline=results/run_20261011_122408/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0
+config A_nopass_audit_dropped: new=results/regress_md/run_20261116_094535/experiment_results.json  baseline=results/run_20261011_122408/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0
+=== S1.3 ===
+       | 1/20 [00:11<03:47, 11.98s/it]Config A:  10%|█         | 2/20 [00:27<04:13, 14.08s/it]Config A:  15%|█▌        | 3/20 [00:41<04:01, 14.20s/it]Config A:  20%|██        | 4/20 [00:55<03:40, 13.80s/it]Config A:  25%|██▌       | 5/20 [01:03<02:56, 11.74s/it]Config A:  30%|███       | 6/20 [01:10<02:25, 10.39s/it]Config A:  35%|███▌      | 7/20 [01:22<02:19, 10.71s/it]Config A:  40%|████      | 8/20 [01:35<02:19, 11.61s/it]Config A:  45%|████▌     | 9/20 [01:45<01:59, 10.86s/it]Config A:  50%|█████     | 10/20 [01:53<01:40, 10.05s/it]Config A:  55%|█████▌    | 11/20 [02:04<01:32, 10.31s/it]Config A:  60%|██████    | 12/20 [02:14<01:23, 10.39s/it]Config A:  65%|██████▌   | 13/20 [02:26<01:15, 10.74s/it]Config A:  70%|███████   | 14/20 [02:48<01:24, 14.15s/it]Config A:  75%|███████▌  | 15/20 [03:06<01:16, 15.22s/it]Config A:  80%|████████  | 16/20 [03:13<00:51, 12.99s/it]Config A:  85%|████████▌ | 17/20 [03:22<00:34, 11.56s/it]Config A:  90%|█████████ | 18/20 [03:32<00:22, 11.34s/it]Config A:  95%|█████████▌| 19/20 [03:48<00:12, 12.69s/it]Config A: 100%|██████████| 20/20 [03:58<00:00, 11.87s/it]Config A: 100%|██████████| 20/20 [03:58<00:00, 11.93s/it]
+
+============================================================
+Running Config A_audit_self_replay
+============================================================
+Config A_audit_self_replay:   0%|          | 0/20 [00:00<?, ?it/s]Config A_audit_self_replay:   5%|▌         | 1/20 [00:12<03:59, 12.59s/it]Config A_audit_self_replay:  10%|█         | 2/20 [00:31<04:54, 16.37s/it]Config A_audit_self_replay:  15%|█▌        | 3/20 [00:47<04:37, 16.33s/it]Config A_audit_self_replay:  20%|██        | 4/20 [01:02<04:08, 15.53s/it]Config A_audit_self_replay:  25%|██▌       | 5/20 [01:12<03:26, 13.73s/it]Config A_audit_self_replay:  30%|███       | 6/20 [01:23<02:56, 12.59s/it]Config A_audit_self_replay:  35%|███▌      | 7/20 [01:36<02:45, 12.71s/it]Config A_audit_self_replay:  40%|████      | 8/20 [01:51<02:44, 13.71s/it]Config A_audit_self_replay:  45%|████▌     | 9/20 [02:02<02:19, 12.68s/it]Config A_audit_self_replay:  50%|█████     | 10/20 [02:12<01:57, 11.78s/it]Config A_audit_self_replay:  55%|█████▌    | 11/20 [02:25<01:50, 12.27s/it]Config A_audit_self_replay:  60%|██████    | 12/20 [02:37<01:38, 12.26s/it]Config A_audit_self_replay:  65%|██████▌   | 13/20 [02:53<01:32, 13.25s/it]Config A_audit_self_replay:  70%|███████   | 14/20 [03:17<01:39, 16.58s/it]Config A_audit_self_replay:  75%|███████▌  | 15/20 [03:36<01:26, 17.27s/it]Config A_audit_self_replay:  80%|████████  | 16/20 [03:44<00:57, 14.38s/it]Config A_audit_self_replay:  85%|████████▌ | 17/20 [03:52<00:37, 12.57s/it]Config A_audit_self_replay:  90%|█████████ | 18/20 [04:03<00:24, 12.17s/it]Config A_audit_self_replay:  95%|█████████▌| 19/20 [04:17<00:12, 12.62s/it]Config A_audit_self_replay: 100%|██████████| 20/20 [04:26<00:00, 11.66s/it]Config A_audit_self_replay: 100%|██████████| 20/20 [04:26<00:00, 13.34s/it]
+
+Config                | Accuracy | KV/hop (MB) | Comp Ratio | Layers Sent | Latency(s)
+--------------------------------------------------------------------------------------
+A                     |    40.0% |   157.45 MB |     1.00x |    28/28     |     11.9s
+                        mean F1: 55.2%
+A_audit_self_replay   |    40.0% |   157.69 MB |     1.00x |    28/28     |     13.3s
+                        mean F1: 55.2%
+
+[Evaluator] Results saved to results\matched_selfreplay\run_20261116_095920/
+== self-replay validation ==
+GATE: PASS   rule: >= 19 of 20 answers agree AND not_comparable == 0 (cosine is diagnostic only)
+      answers agree: 19 of 20   not_comparable: 0
+DIAGNOSTICS (non-gating; cosine / abs diff / rel L2 of rebuilt vs real caches, raw-text identity, McNemar):
+{
+  "n_pairs": 20,
+  "identical_answer_frac": 0.9,
+  "accuracy_base": 0.4,
+  "accuracy_replay": 0.4,
+  "mcnemar_p": 1.0,
+  "n_discordant": 0,
+  "rebuild_vs_real": {
+    "1": {
+      "n": 20,
+      "min_cosine_worst": 0.9990806579589844,
+      "max_abs_diff_worst": 10.12109375,
+      "max_abs_diff_median": 2.83837890625,
+      "max_rel_l2_worst": 0.042883891612291336
+    },
+    "2": {
+      "n": 20,
+      "min_cosine_worst": 0.9991762638092041,
+      "max_abs_diff_worst": 7.78125,
+      "max_abs_diff_median": 3.984375,
+      "max_rel_l2_worst": 0.040589891374111176
+    }
+  },
+  "n_rebuild_logs": 40
+}
+== A_audit_self_replay ==
+{
+  "n_samples": 20,
+  "n_skipped": 0,
+  "n_substitutions": 40,
+  "skip_reasons": [],
+  "violations": []
+}
+=== S1.4 ===
+........................................................................ [ 23%]
+........................................................................ [ 47%]
+........................................................................ [ 71%]
+........................................................................ [ 95%]
+...............                                                          [100%]
+303 passed in 25.41s
+=== S1.5 ===
+fig A_hide100_audit_dropped:   0%|          | 0/20 [00:00<?, ?it/s]Config A_hide100_audit_dropped:   5%|▌         | 1/20 [00:09<02:56,  9.29s/it]Config A_hide100_audit_dropped:  10%|█         | 2/20 [00:21<03:21, 11.19s/it]Config A_hide100_audit_dropped:  15%|█▌        | 3/20 [00:29<02:41,  9.47s/it]Config A_hide100_audit_dropped:  20%|██        | 4/20 [00:38<02:29,  9.34s/it]Config A_hide100_audit_dropped:  25%|██▌       | 5/20 [00:46<02:11,  8.78s/it]Config A_hide100_audit_dropped:  30%|███       | 6/20 [00:49<01:38,  7.04s/it]Config A_hide100_audit_dropped:  35%|███▌      | 7/20 [00:56<01:28,  6.82s/it]Config A_hide100_audit_dropped:  40%|████      | 8/20 [01:02<01:21,  6.79s/it]Config A_hide100_audit_dropped:  45%|████▌     | 9/20 [01:09<01:14,  6.76s/it]Config A_hide100_audit_dropped:  50%|█████     | 10/20 [01:16<01:08,  6.87s/it]Config A_hide100_audit_dropped:  55%|█████▌    | 11/20 [01:26<01:10,  7.84s/it]Config A_hide100_audit_dropped:  60%|██████    | 12/20 [01:36<01:07,  8.49s/it]Config A_hide100_audit_dropped:  65%|██████▌   | 13/20 [01:46<01:02,  8.92s/it]Config A_hide100_audit_dropped:  70%|███████   | 14/20 [01:58<00:59,  9.89s/it]Config A_hide100_audit_dropped:  75%|███████▌  | 15/20 [02:15<00:59, 11.94s/it]Config A_hide100_audit_dropped:  80%|████████  | 16/20 [02:20<00:39,  9.94s/it]Config A_hide100_audit_dropped:  85%|████████▌ | 17/20 [02:27<00:26,  8.87s/it]Config A_hide100_audit_dropped:  90%|█████████ | 18/20 [02:34<00:16,  8.47s/it]Config A_hide100_audit_dropped:  95%|█████████▌| 19/20 [02:42<00:08,  8.18s/it]Config A_hide100_audit_dropped: 100%|██████████| 20/20 [02:48<00:00,  7.55s/it]Config A_hide100_audit_dropped: 100%|██████████| 20/20 [02:48<00:00,  8.41s/it]
+
+Config                | Accuracy | KV/hop (MB) | Comp Ratio | Layers Sent | Latency(s)
+--------------------------------------------------------------------------------------
+A                     |    40.0% |   157.45 MB |     1.00x |    28/28     |     10.4s
+                        mean F1: 55.2%
+A_audit_dropped       |    60.0% |   103.40 MB |     1.00x |    28/28     |      9.2s
+                        mean F1: 72.5%
+A_nopass              |    50.0% |   113.69 MB |     1.00x |    28/28     |      9.9s
+                        mean F1: 68.5%
+A_nopass_audit_dropped|    15.0% |    59.23 MB |     1.00x |    28/28     |      8.2s
+                        mean F1: 29.2%
+A_hide100             |    50.0% |   113.69 MB |     1.00x |    28/28     |      9.9s
+                        mean F1: 68.5%
+A_hide100_audit_dropped|    15.0% |    59.23 MB |     1.00x |    28/28     |      8.4s
+                        mean F1: 29.2%
+
+[Evaluator] Results saved to results\necessity_regress\run_20261116_100843/
+config A: new=results/necessity_regress/run_20261116_100843/experiment_results.json  baseline=results/run_20261009_113254/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0
+config A_audit_dropped: new=results/necessity_regress/run_20261116_100843/experiment_results.json  baseline=results/run_20261009_113254/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0
+config A_nopass: new=results/necessity_regress/run_20261116_100843/experiment_results.json  baseline=results/run_20261011_122408/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0
+config A_nopass_audit_dropped: new=results/necessity_regress/run_20261116_100843/experiment_results.json  baseline=results/run_20261011_122408/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0
+config A_hide100 (baseline config A_nopass): new=results/necessity_regress/run_20261116_100843/experiment_results.json  baseline=results/run_20261011_122408/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0
+config A_hide100_audit_dropped (baseline config A_nopass_audit_dropped): new=results/necessity_regress/run_20261116_100843/experiment_results.json  baseline=results/run_20261011_122408/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0
+config A_hide100 (baseline config A_nopass): new=results/necessity_regress/run_20261116_100843/experiment_results.json  baseline=results/necessity_regress/run_20261116_100843/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0
+=== SESSION 2 S2.1 start Mon Nov 16 10:31:23 IST 2026 | HF_HUB_OFFLINE=1 ===
+=== selfreplay disagreement analysis ===
+====================================================================== 
+idx 1 
+Q: Context:
+[Meet Corliss Archer] Meet Corliss Archer, a program from radio's Golden Age, ran from January 7, 1943 to September 30, 1956.  Although it was CBS's answer to NBC's popular "A Date with Judy", it was also broadcast by NBC in 1948 as a summer replacement for "The Bob Hope Show".  From October 3, 1952 to June 26, 1953, it aired on ABC, finally returning to CBS.  Despite the program's long run, fewer
+
+[Shirley Temple] Shirley Temple Black (April 23, 1928 – February 10, 2014) was an American actress, singer, dancer, businesswoman, and diplomat who was Hollywood's number one box-office draw as a child actress from 1935 to 1938.  As an adult, she was named United States ambassador to Ghana and to Czechoslovakia and also served as Chief of Protocol of the United States.
+
+[Janet Waldo] Janet Marie Waldo (February 4, 1920 – June 12, 2016) was an American radio and voice actress.  She is best known in animation for voicing Judy Jetson, Nancy in "Shazzan", Penelope Pitstop, and Josie in "Josie and the Pussycats", and on radio as the title character in "Meet Corliss Archer".
+
+[Meet Corliss Archer (TV series)] Meet Corliss Archer is an American television sitcom that aired on CBS (July 13, 1951 - August 10, 1951) and in syndication via the Ziv Company from April to December 1954.  The program was an adaptation of the radio series of the same name, which was based on a series of short stories by F. Hugh Herbert.
+
+[Lord High Treasurer] The post of Lord High Treasurer or Lord Treasurer was an English government position and has been a British government position since the Acts of Union of 1707.  A holder of the post would be the third-highest-ranked Great Officer of State, below the Lord High Steward and the Lord High Chancellor.
+
+[A Kiss for Corliss] A Kiss for Corliss is a 1949 American comedy film directed by Richard Wallace and written by Howard Dimsdale.  It stars Shirley Temple in her final starring role as well as her final film appearance.  It is a sequel to the 1945 film "Kiss and Tell".  "A Kiss for Corliss" was retitled "Almost a Bride" before release and this title appears in the title sequence.  The film was re
+
+[Kiss and Tell (1945 film)] Kiss and Tell is a 1945 American comedy film starring then 17-year-old Shirley Temple as Corliss Archer.  In the film, two teenage girls cause their respective parents much concern when they start to become interested in boys.  The parents' bickering about which girl is the worse influence causes more problems than it solves.
+
+[Secretary of State for Constitutional Affairs] The office of Secretary of State for Constitutional Affairs was a British Government position, created in 2003.  Certain functions of the Lord Chancellor which related to the Lord Chancellor's Department were transferred to the Secretary of State.  At a later date further functions were also transferred to the Secretary of State for Constitutional Af
+
+[Village accountant] The Village Accountant (variously known as "Patwari", "Talati", "Patel", "Karnam", "Adhikari", "Shanbogaru","Patnaik" etc.) is an administrative government position found in rural parts of the Indian sub-continent.  The office and the officeholder are called the "patwari" in Telangana, Bengal, North India and in Pakistan while in Sindh it is called "tapedar".  The position is 
+
+[Charles Craft] Charles Craft (May 9, 1902 – September 19, 1968) was an English-born American film and television editor.  Born in the county of Hampshire in England on May 9, 1902, Craft would enter the film industry in Hollywood in 1927.  The first film he edited was the Universal Pictures silent film, "Painting the Town".  Over the next 25 years, Craft would edit 90 feature-length films.  In 
+
+Question: What government position was held by the woman who portrayed Corliss Archer in the film Kiss and Tell? 
+GOLD: Chief of Protocol
+REAL  pred: 'United States Ambassador' correct False f1 0.0
+REPLAY pred: 'Ambassador' correct False f1 0.0
+raw REAL  : 'The answer is: United States Ambassador'
+raw REPLAY: 'Ambassador'
+n hops: 2 2
+hop0: identical (1025 chars)
+hop1: first divergence at char 492 of 1017/1056
+   real  ... 'akia, as well as Chief of Protocol of the United States. There is no mention of her holding any government positions related to the Village '
+   replay... 'akia, as well as Chief of Protocol of the United States. The context does not mention any government positions held by Janet Waldo, who voic'
+audit_logs replay: [{"agent_idx": 1, "mode": "self_replay", "skipped": false, "donor_type": "self_replay", "donor_cache_len": 1719, "target_cache_len": 1719, "handling": "rebuilt_from_token_ids_unmodified", "pad_positions": 0, "rebuilt_by_prefill": true, "rebuild_vs_real": {"comparable": true, "len": 1719, "max_abs_diff": 3.6875, "min_cosine": 0.9994416236877441, "max_rel_l2": 0.033413682132959366
+====================================================================== 
+idx 15 
+Q: Context:
+[Fishing Lake] Fishing Lake is a lake in the Canadian province of Saskatchewan.  The lake is located between highway 5 and highway 16, 22 km north of the town of Foam Lake, Saskatchewan, and 24 km east of the town of Wadena, Saskatchewan.  The lake does not have an effective outlet channel, and so is prone to flooding.  Record floods in 2007 resulted in a plan by the Government of Saskatchewan t
+
+[Osage State Fishing Lake] Osage State Fishing Lake is located in northern Osage County, Kansas.  It is a mile east of US 75.  Scranton, Kansas, is to the lake's northwest and Overbrook, Kansas, is to the northeast.  Osage Lake is a freshwater man-made lake, constructed in 1955.  It has a surface area of 140 acres, The parkland in which the lake is contained has 366 acreas of land, mostly tall gra
+
+[Brown State Fishing Lake] Brown State Fishing Lake (sometimes also known as Brown State Fishing Lake And Wildlife Area) is a protected area in Brown County, Kansas in the United States.  The lake is 62 acres (0.25 km²) in area and up to 13 feet (4 m) deep.  The area was formerly known as Brown County State Park, and is 8 miles (13 km) east of Hiawatha, Kansas.
+
+[Neosho State Fishing Lake] Neosho State Fishing Lake, also known as Lake McKinley is located in the state of Kansas.  Located 5 mi north on highway 59 and 4 mi east on 40th Rd from the city of Parsons, Kansas, USA.  Construction of this lake was completed in 1927.  The lake covers 92 acre of water.  There are 124 public use acres surrounding the lake.  Fishing, camping, and picnicking are popular
+
+[Narrow Hills Provincial Park] Narrow Hills Provincial Park is provincial park in Saskatchewan, Canada.  It contains a series of recreational facilities and a variety of lakes within its boundaries.  These include the Gem Lakes, Lower Fishing Lake, Upper Fishing Lake and others.
+
+[Shawnee State Fishing Lake] Shawnee State Fishing Lake is approximately eight miles northwest of Topeka, Kansas, and is in northern Shawnee County, Kansas.  This lake is sometimes confused with Lake Shawnee, on the east side of Topeka.  It is a 135 acre surface area lake with a maximum depth of 25 ft .  This is a manmade freshwater lake, which was constructed in the late 1960s.  The lake is wides
+
+[Higgins Lake, Michigan] Higgins Lake is a small unincorporated community along the southern and western shores of Higgins Lake, a recreational and fishing lake in Roscommon County, in the U.S. state of Michigan.  Higgins Lake is the name of the post office for the area, with ZIP code 48627.  This ZIP code includes several other small communities and locales along the shores of the lake, including
+
+[Higgins Lake] Higgins Lake is a large recreational and fishing lake in Roscommon County, in the U.S. state of Michigan.  The 9,900 acre (40 km²) lake is known for its deep, clear waters and is the 10th largest in Michigan with a shoreline of 21 mi .  It is named after Sylvester Higgins, the first chief of the topographical department of the Michigan Geological Survey.  It has a maximum width of
+
+[Commanda Lake] Commanda Lake (or Lake Commanda) is a lake in central Ontario, Canada.  Located on the border between Patterson Township and Pringle Township, in the Almaguin Highlands region of the District of Parry Sound, it is fed by Gee Creek, Commanda Creek and Beaudry Creek and is drained by the Restoule River.  The Lake is shaped like the number "3", its middle spur is called Deep Bay.  The
+
+[Brown County, Kansas] Brown County (county code BR) is a county located in the northeast portion of the U.S. state of Kansas.  As of the 2010 census, the county population was 9,984.  Its county seat and most populous city is Hiawatha.  Brown County is the location of the Kickapoo Indian Reservation of Kansas, the majority of the Sac and Fox Reservation and the majority of the Iowa Reservation of
+
+Question: Brown State Fishing Lake is in a country that has a population of how many inhabitants ? 
+GOLD: 9,984
+REAL  pred: 'United States' correct False f1 0.0
+REPLAY pred: 'United States' correct False f1 0.0
+raw REAL  : 'The answer is: United States'
+raw REPLAY: 'The answer is: United States.'
+n hops: 2 2
+hop0: identical (488 chars)
+hop1: first divergence at char 155 of 464/372
+   real  ... "ation about the population of Brown County, Kansas, but not about the country's population.\n\nCorrected answer: Brown State Fishing Lake is l"
+   replay... "ation about the population of Brown County, Kansas, but not the country's population.\n\nCorrected answer: The context does not provide the po"
+audit_logs replay: [{"agent_idx": 1, "mode": "self_replay", "skipped": false, "donor_type": "self_replay", "donor_cache_len": 1816, "target_cache_len": 1816, "handling": "rebuilt_from_token_ids_unmodified", "pad_positions": 0, "rebuilt_by_prefill": true, "rebuild_vs_real": {"comparable": true, "len": 1816, "max_abs_diff": 2.9921875, "min_cosine": 0.9995668530464172, "max_rel_l2": 0.029429089277982
+====================================================================== 
+SAMPLES where hop texts identical vs differ (replay vs real):
+hop0 text identical 20/20
+hop1 text identical 11/20
+hop2 text identical 0/20
+[
+ {
+  "agent_idx": 1,
+  "mode": "self_replay",
+  "skipped": false,
+  "donor_type": "self_replay",
+  "donor_cache_len": 1719,
+  "target_cache_len": 1719,
+  "handling": "rebuilt_from_token_ids_unmodified",
+  "pad_positions": 0,
+  "rebuilt_by_prefill": true,
+  "rebuild_vs_real": {
+   "comparable": true,
+   "len": 1719,
+   "max_abs_diff": 3.6875,
+   "min_cosine": 0.9994416236877441,
+   "max_rel_l2": 0.033413682132959366
+  }
+ },
+ {
+  "agent_idx": 2,
+  "mode": "self_replay",
+  "skipped": false,
+  "donor_type": "self_replay",
+  "donor_cache_len": 3420,
+  "target_cache_len": 3420,
+  "handling": "rebuilt_from_token_ids_unmodified",
+  "pad_positions": 0,
+  "rebuilt_by_prefill": true,
+  "rebuild_vs_real": {
+   "comparable": true,
+   "len": 3420,
+   "max_abs_diff": 4.484375,
+   "min_cosine": 0.9993190765380859,
+   "max_rel_l2": 0.03690000995993614
+  }
+ }
+]
+
+##### CORRECTED PER-STAGE IDENTITY (n=20) #####
+Reasoner  (hop_texts[0]) identical: 20
+Verifier  (hop_texts[1]) identical: 11
+Finalizer raw_answer identical   : 18
+Final predicted identical        : 19
+Verifier divergence (idx, char pos, real len): [(0, 456, 520), (1, 492, 1017), (5, 357, 482), (10, 20, 351), (12, 198, 606), (15, 155, 464), (17, 20, 245), (18, 555, 799), (19, 416, 462)]
+Verifier divergence pos median/min/max: 357 20 555
+correct real/replay: 8 8 | f1 mean 0.552 0.552
+
+##### rebuild_vs_real diagnostics per hop (20 questions) #####
+agent1 min_cosine   min=0.99908 median=0.99953 max=0.99964
+agent1 max_rel_l2   min=0.02672 median=0.03055 max=0.04288
+agent1 max_abs_diff min=2.00000 median=2.83838 max=10.12109
+agent1 cache len range 1232-3266; all len equal target: True
+agent2 min_cosine   min=0.99918 median=0.99936 max=0.99957
+agent2 max_rel_l2   min=0.02939 median=0.03589 max=0.04059
+agent2 max_abs_diff min=2.00000 median=3.98438 max=7.78125
+agent2 cache len range 2443-6554; all len equal target: True
+=== S2.1 outputs ===
+matched_wrong_answer
+============================================================
+Config A_audit_matched_wrong_answer:   0%|          | 0/10 [00:00<?, ?it/s]  [skip] Config A_audit_matched_wrong_answer sample 0: distractor_failed
+Config A_audit_matched_wrong_answer:  10%|█         | 1/10 [00:05<00:48,  5.34s/it]Config A_audit_matched_wrong_answer:  20%|██        | 2/10 [00:17<01:12,  9.11s/it]Config A_audit_matched_wrong_answer:  30%|███       | 3/10 [00:27<01:07,  9.67s/it]Config A_audit_matched_wrong_answer:  40%|████      | 4/10 [00:37<00:58,  9.75s/it]  [skip] Config A_audit_matched_wrong_answer sample 4: distractor_failed
+Config A_audit_matched_wrong_answer:  50%|█████     | 5/10 [00:41<00:38,  7.76s/it]  [skip] Config A_audit_matched_wrong_answer sample 5: distractor_failed
+Config A_audit_matched_wrong_answer:  60%|██████    | 6/10 [00:44<00:24,  6.01s/it]  [skip] Config A_audit_matched_wrong_answer sample 6: distractor_failed
+Config A_audit_matched_wrong_answer:  70%|███████   | 7/10 [00:48<00:16,  5.37s/it]Config A_audit_matched_wrong_answer:  80%|████████  | 8/10 [02:12<01:00, 30.44s/it]  [skip] Config A_audit_matched_wrong_answer sample 8: distractor_failed
+Config A_audit_matched_wrong_answer:  90%|█████████ | 9/10 [02:16<00:22, 22.17s/it]  [skip] Config A_audit_matched_wrong_answer sample 9: distractor_failed
+Config A_audit_matched_wrong_answer: 100%|██████████| 10/10 [02:20<00:00, 16.58s/it]Config A_audit_matched_wrong_answer: 100%|██████████| 10/10 [02:20<00:00, 14.04s/it]
+
+============================================================
+Running Config A_audit_self_replay
+============================================================
+Config A_audit_self_replay:   0%|          | 0/10 [00:00<?, ?it/s]Config A_audit_self_replay:  10%|█         | 1/10 [00:10<01:30, 10.08s/it]Config A_audit_self_replay:  20%|██        | 2/10 [00:25<01:46, 13.29s/it]Config A_audit_self_replay:  30%|███       | 3/10 [00:38<01:32, 13.28s/it]Config A_audit_self_replay:  40%|████      | 4/10 [00:50<01:14, 12.48s/it]Config A_audit_self_replay:  50%|█████     | 5/10 [00:57<00:53, 10.75s/it]Config A_audit_self_replay:  60%|██████    | 6/10 [01:05<00:38,  9.60s/it]Config A_audit_self_replay:  70%|███████   | 7/10 [01:16<00:30, 10.13s/it]Config A_audit_self_replay:  80%|████████  | 8/10 [02:34<01:03, 31.62s/it]Config A_audit_self_replay:  90%|█████████ | 9/10 [02:42<00:24, 24.52s/it]Config A_audit_self_replay: 100%|██████████| 10/10 [02:50<00:00, 19.39s/it]Config A_audit_self_replay: 100%|██████████| 10/10 [02:50<00:00, 17.09s/it]
+
+Config                | Accuracy | KV/hop (MB) | Comp Ratio | Layers Sent | Latency(s)
+--------------------------------------------------------------------------------------
+A                     |    40.0% |   157.04 MB |     1.00x |    28/28     |      9.7s
+                        mean F1: 47.5%
+A_audit_dropped       |    50.0% |   102.69 MB |     1.00x |    28/28     |      7.4s
+                        mean F1: 57.9%
+A_audit_mismatched    |    20.0% |   157.91 MB |     1.00x |    28/28     |     16.8s
+                        mean F1: 29.7%
+A_audit_length_matched|    30.0% |   155.68 MB |     1.00x |    28/28     |      9.0s
+                        mean F1: 38.6%
+A_audit_matched_passages|    50.0% |   156.39 MB |     1.00x |    28/28     |     16.4s
+                        mean F1: 55.7%
+A_audit_matched_wrong_answer|    50.0% |   175.09 MB |     1.00x |    28/28     |     29.0s
+                        mean F1: 50.0%
+A_audit_self_replay   |    40.0% |   157.17 MB |     1.00x |    28/28     |     17.1s
+                        mean F1: 47.5%
+
+[Evaluator] Results saved to results\matched_smoke\run_20261116_103128/
+== self-replay validation ==
+GATE: PASS   rule: >= 9 of 10 answers agree AND not_comparable == 0 (cosine is diagnostic only)
+      answers agree: 9 of 10   not_comparable: 0
+DIAGNOSTICS (non-gating; cosine / abs diff / rel L2 of rebuilt vs real caches, raw-text identity, McNemar):
+{
+  "n_pairs": 10,
+  "identical_answer_frac": 0.9,
+  "accuracy_base": 0.4,
+  "accuracy_replay": 0.4,
+  "mcnemar_p": 1.0,
+  "n_discordant": 0,
+  "rebuild_vs_real": {
+    "1": {
+      "n": 10,
+      "min_cosine_worst": 0.999323844909668,
+      "max_abs_diff_worst": 4.9296875,
+      "max_abs_diff_median": 2.62890625,
+      "max_rel_l2_worst": 0.03676891699433327
+    },
+    "2": {
+      "n": 10,
+      "min_cosine_worst": 0.9991762638092041,
+      "max_abs_diff_worst": 7.78125,
+      "max_abs_diff_median": 4.0,
+      "max_rel_l2_worst": 0.040589891374111176
+    }
+  },
+  "n_rebuild_logs": 20
+}
+== A_audit_length_matched ==
+{
+  "n_samples": 10,
+  "n_skipped": 0,
+  "n_substitutions": 20,
+  "skip_reasons": [],
+  "len_ratio_min": 0.9522184300341296,
+  "len_ratio_max": 1.0437956204379562,
+  "violations": []
+}
+== A_audit_matched_passages ==
+{
+  "n_samples": 10,
+  "n_skipped": 0,
+  "n_substitutions": 20,
+  "skip_reasons": [],
+  "len_ratio_min": 0.9662594531704479,
+  "len_ratio_max": 1.0116206030150754,
+  "hop0_differs_from_greedy_rate": 1.0,
+  "violations": []
+}
+== A_audit_matched_wrong_answer ==
+{
+  "n_samples": 10,
+  "n_skipped": 6,
+  "n_substitutions": 8,
+  "skip_reasons": [
+    "distractor_failed"
+  ],
+  "len_ratio_min": 0.9488074461896452,
+  "len_ratio_max": 1.0807419530823785,
+  "defends_distractor_rate": 0.75,
+  "violations": []
+}
+== A_audit_self_replay ==
+{
+  "n_samples": 10,
+  "n_skipped": 0,
+  "n_substitutions": 20,
+  "skip_reasons": [],
+  "violations": []
+}
+results/matched_smoke\run_20261116_103128\experiment_results.json
+  A                                          n=  10 acc= 40.0% f1= 47.5 skipped=  0 oom_skipped= 0 latency=   9.7s status=completed
+  A_audit_dropped                            n=  10 acc= 50.0% f1= 57.9 skipped=  0 oom_skipped= 0 latency=   7.4s status=completed
+  A_audit_mismatched                         n=  10 acc= 20.0% f1= 29.7 skipped=  0 oom_skipped= 0 latency=  16.8s status=completed
+  A_audit_length_matched                     n=  10 acc= 30.0% f1= 38.6 skipped=  0 oom_skipped= 0 latency=   9.0s status=completed
+  A_audit_matched_passages                   n=  10 acc= 50.0% f1= 55.7 skipped=  0 oom_skipped= 0 latency=  16.4s status=completed
+  A_audit_matched_wrong_answer               n=  10 acc= 50.0% f1= 50.0 skipped=  6 oom_skipped= 0 latency=  29.0s status=completed
+  A_audit_self_replay                        n=  10 acc= 40.0% f1= 47.5 skipped=  0 oom_skipped= 0 latency=  17.1s status=completed
+Traceback (most recent call last):
+  File "<stdin>", line 4, in <module>
+KeyError: 'gen_ids'
+=== S2.2 start Mon Nov 16 10:57:26 IST 2026 ===
+=== S2.2 outputs ===
+[run] A_hidegold1: {'spec': '_hidegold1', 'n': 10, 'mean_passages_hidden': 1.0, 'mean_gold_hidden': 1.0, 'frac_questions_with_gold_hidden': 1.0}
+[run] A_hidegold1_audit_dropped: {'spec': '_hidegold1', 'n': 10, 'mean_passages_hidden': 1.0, 'mean_gold_hidden': 1.0, 'frac_questions_with_gold_hidden': 1.0}
+[run] A_hidegold2: {'spec': '_hidegold2', 'n': 10, 'mean_passages_hidden': 2.0, 'mean_gold_hidden': 2.0, 'frac_questions_with_gold_hidden': 1.0}
+[run] A_hidegold2_audit_dropped: {'spec': '_hidegold2', 'n': 10, 'mean_passages_hidden': 2.0, 'mean_gold_hidden': 2.0, 'frac_questions_with_gold_hidden': 1.0}
+[run] A_hide20: {'spec': '_hide20', 'n': 10, 'mean_passages_hidden': 2.0, 'mean_gold_hidden': 0.6, 'frac_questions_with_gold_hidden': 0.6}
+[run] A_hide20_audit_dropped: {'spec': '_hide20', 'n': 10, 'mean_passages_hidden': 2.0, 'mean_gold_hidden': 0.6, 'frac_questions_with_gold_hidden': 0.6}
+[run] A_hide50: {'spec': '_hide50', 'n': 10, 'mean_passages_hidden': 5.0, 'mean_gold_hidden': 1.0, 'frac_questions_with_gold_hidden': 1.0}
+[run] A_hide50_audit_dropped: {'spec': '_hide50', 'n': 10, 'mean_passages_hidden': 5.0, 'mean_gold_hidden': 1.0, 'frac_questions_with_gold_hidden': 1.0}
+[run] A_hide80: {'spec': '_hide80', 'n': 10, 'mean_passages_hidden': 8.0, 'mean_gold_hidden': 1.7, 'frac_questions_with_gold_hidden': 1.0}
+[run] A_hide80_audit_dropped: {'spec': '_hide80', 'n': 10, 'mean_passages_hidden': 8.0, 'mean_gold_hidden': 1.7, 'frac_questions_with_gold_hidden': 1.0}
+Running Config A_hidegold1  [hiding _hidegold1 from the receivers, hide_seed=0]
+Config A_hidegold1:   0%|          | 0/10 [00:00<?, ?it/s][transformers] The following generation flags are not valid and may be ignored: ['temperature', 'top_p']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+Config A_hidegold1:  10%|█         | 1/10 [00:11<01:45, 11.70s/it]Config A_hidegold1:  20%|██        | 2/10 [00:20<01:22, 10.26s/it]Config A_hidegold1:  30%|███       | 3/10 [00:33<01:18, 11.26s/it]Config A_hidegold1:  40%|████      | 4/10 [00:42<01:03, 10.59s/it]Config A_hidegold1:  50%|█████     | 5/10 [00:52<00:50, 10.19s/it]Config A_hidegold1:  60%|██████    | 6/10 [00:58<00:35,  8.91s/it]Config A_hidegold1:  70%|███████   | 7/10 [01:07<00:26,  8.95s/it]Config A_hidegold1:  80%|████████  | 8/10 [01:19<00:19,  9.93s/it]Config A_hidegold1:  90%|█████████ | 9/10 [01:27<00:09,  9.20s/it]Config A_hidegold1: 100%|██████████| 10/10 [01:36<00:00,  9.00s/it]Config A_hidegold1: 100%|██████████| 10/10 [01:36<00:00,  9.61s/it]
+Running Config A_hidegold1_audit_dropped  [hiding _hidegold1 from the receivers, hide_seed=0]
+Config A_hidegold1_audit_dropped:   0%|          | 0/10 [00:00<?, ?it/s]Config A_hidegold1_audit_dropped:  10%|█         | 1/10 [00:07<01:03,  7.01s/it]Config A_hidegold1_audit_dropped:  20%|██        | 2/10 [00:16<01:08,  8.50s/it]Config A_hidegold1_audit_dropped:  30%|███       | 3/10 [00:24<00:56,  8.03s/it]Config A_hidegold1_audit_dropped:  40%|████      | 4/10 [00:33<00:51,  8.60s/it]Config A_hidegold1_audit_dropped:  50%|█████     | 5/10 [00:40<00:39,  7.88s/it]Config A_hidegold1_audit_dropped:  60%|██████    | 6/10 [00:46<00:28,  7.22s/it]Config A_hidegold1_audit_dropped:  70%|███████   | 7/10 [00:54<00:23,  7.70s/it]Config A_hidegold1_audit_dropped:  80%|████████  | 8/10 [01:03<00:16,  8.07s/it]Config A_hidegold1_audit_dropped:  90%|█████████ | 9/10 [01:10<00:07,  7.59s/it]Config A_hidegold1_audit_dropped: 100%|██████████| 10/10 [01:16<00:00,  7.34s/it]Config A_hidegold1_audit_dropped: 100%|██████████| 10/10 [01:16<00:00,  7.69s/it]
+Running Config A_hidegold2  [hiding _hidegold2 from the receivers, hide_seed=0]
+Config A_hidegold2:   0%|          | 0/10 [00:00<?, ?it/s]Config A_hidegold2:  10%|█         | 1/10 [00:10<01:37, 10.82s/it]Config A_hidegold2:  20%|██        | 2/10 [00:23<01:33, 11.65s/it]Config A_hidegold2:  30%|███       | 3/10 [00:32<01:15, 10.80s/it]Config A_hidegold2:  40%|████      | 4/10 [00:42<01:02, 10.45s/it]Config A_hidegold2:  50%|█████     | 5/10 [00:50<00:47,  9.44s/it]Config A_hidegold2:  60%|██████    | 6/10 [00:56<00:33,  8.36s/it]Config A_hidegold2:  70%|███████   | 7/10 [01:04<00:24,  8.31s/it]Config A_hidegold2:  80%|████████  | 8/10 [01:16<00:18,  9.40s/it]Config A_hidegold2:  90%|█████████ | 9/10 [01:24<00:08,  8.82s/it]Config A_hidegold2: 100%|██████████| 10/10 [01:31<00:00,  8.41s/it]Config A_hidegold2: 100%|██████████| 10/10 [01:31<00:00,  9.17s/it]
+Running Config A_hidegold2_audit_dropped  [hiding _hidegold2 from the receivers, hide_seed=0]
+Config A_hidegold2_audit_dropped:   0%|          | 0/10 [00:00<?, ?it/s]Config A_hidegold2_audit_dropped:  10%|█         | 1/10 [00:06<01:02,  6.92s/it]Config A_hidegold2_audit_dropped:  20%|██        | 2/10 [00:17<01:11,  8.97s/it]Config A_hidegold2_audit_dropped:  30%|███       | 3/10 [00:24<00:55,  7.99s/it]Config A_hidegold2_audit_dropped:  40%|████      | 4/10 [00:33<00:50,  8.38s/it]Config A_hidegold2_audit_dropped:  50%|█████     | 5/10 [00:40<00:39,  7.87s/it]Config A_hidegold2_audit_dropped:  60%|██████    | 6/10 [00:46<00:29,  7.31s/it]Config A_hidegold2_audit_dropped:  70%|███████   | 7/10 [00:54<00:22,  7.48s/it]Config A_hidegold2_audit_dropped:  80%|████████  | 8/10 [01:02<00:15,  7.79s/it]Config A_hidegold2_audit_dropped:  90%|█████████ | 9/10 [01:09<00:07,  7.38s/it]Config A_hidegold2_audit_dropped: 100%|██████████| 10/10 [01:15<00:00,  7.17s/it]Config A_hidegold2_audit_dropped: 100%|██████████| 10/10 [01:15<00:00,  7.58s/it]
+Running Config A_hide20  [hiding _hide20 from the receivers, hide_seed=0]
+{
+  "configs": {
+    "A_hidegold1": {
+      "axis": "gold",
+      "level": 1,
+      "n": 10,
+      "mean_gold_hidden": 1.0,
+      "nominal_gold_hidden": 1.0,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    },
+    "A_hidegold1_audit_dropped": {
+      "axis": "gold",
+      "level": 1,
+      "n": 10,
+      "mean_gold_hidden": 1.0,
+      "nominal_gold_hidden": 1.0,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    },
+    "A_hidegold2": {
+      "axis": "gold",
+      "level": 2,
+      "n": 10,
+      "mean_gold_hidden": 2.0,
+      "nominal_gold_hidden": 2.0,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    },
+    "A_hidegold2_audit_dropped": {
+      "axis": "gold",
+      "level": 2,
+      "n": 10,
+      "mean_gold_hidden": 2.0,
+      "nominal_gold_hidden": 2.0,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    },
+    "A_hide20": {
+      "axis": "frac",
+      "level": 20,
+      "n": 10,
+      "mean_gold_hidden": 0.6,
+      "nominal_gold_hidden": 0.4,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    },
+    "A_hide20_audit_dropped": {
+      "axis": "frac",
+      "level": 20,
+      "n": 10,
+      "mean_gold_hidden": 0.6,
+      "nominal_gold_hidden": 0.4,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    },
+    "A_hide50": {
+      "axis": "frac",
+      "level": 50,
+      "n": 10,
+      "mean_gold_hidden": 1.0,
+      "nominal_gold_hidden": 1.0,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    },
+    "A_hide50_audit_dropped": {
+      "axis": "frac",
+      "level": 50,
+      "n": 10,
+      "mean_gold_hidden": 1.0,
+      "nominal_gold_hidden": 1.0,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    },
+    "A_hide80": {
+      "axis": "frac",
+      "level": 80,
+      "n": 10,
+      "mean_gold_hidden": 1.7,
+      "nominal_gold_hidden": 1.6,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    },
+    "A_hide80_audit_dropped": {
+      "axis": "frac",
+      "level": 80,
+      "n": 10,
+      "mean_gold_hidden": 1.7,
+      "nominal_gold_hidden": 1.6,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    }
+  },
+  "pairs_identical": [
+    [
+      "A_hidegold1",
+      "A_hidegold1_audit_dropped",
+      10
+    ],
+    [
+      "A_hidegold2",
+      "A_hidegold2_audit_dropped",
+      10
+    ],
+    [
+      "A_hide20",
+      "A_hide20_audit_dropped",
+      10
+    ],
+    [
+      "A_hide50",
+      "A_hide50_audit_dropped",
+      10
+    ],
+    [
+      "A_hide80",
+      "A_hide80_audit_dropped",
+      10
+    ]
+  ],
+  "violations": [],
+  "warnings": [],
+  "seeds": [
+    0
+  ],
+  "n_hide_configs": 10
+}
+RESULT: PASS
+results/necessity_smoke\run_20261116_105730\experiment_results.json
+  A_hidegold1                                n=  10 acc= 40.0% f1= 40.0 skipped=  0 oom_skipped= 0 latency=   9.6s status=completed
+  A_hidegold1_audit_dropped                  n=  10 acc= 40.0% f1= 49.7 skipped=  0 oom_skipped= 0 latency=   7.7s status=completed
+  A_hidegold2                                n=  10 acc= 30.0% f1= 37.5 skipped=  0 oom_skipped= 0 latency=   9.2s status=completed
+  A_hidegold2_audit_dropped                  n=  10 acc= 30.0% f1= 42.5 skipped=  0 oom_skipped= 0 latency=   7.6s status=completed
+  A_hide20                                   n=  10 acc= 30.0% f1= 35.7 skipped=  0 oom_skipped= 0 latency=  10.0s status=completed
+  A_hide20_audit_dropped                     n=  10 acc= 30.0% f1= 39.7 skipped=  0 oom_skipped= 0 latency=   7.6s status=completed
+  A_hide50                                   n=  10 acc= 40.0% f1= 45.7 skipped=  0 oom_skipped= 0 latency=   9.4s status=completed
+  A_hide50_audit_dropped                     n=  10 acc= 30.0% f1= 39.7 skipped=  0 oom_skipped= 0 latency=   7.4s status=completed
+  A_hide80                                   n=  10 acc= 40.0% f1= 47.7 skipped=  0 oom_skipped= 0 latency=   7.8s status=completed
+  A_hide80_audit_dropped                     n=  10 acc= 30.0% f1= 35.7 skipped=  0 oom_skipped= 0 latency=   7.3s status=completed
+A_hide80 | gold: yes | pred: American | hidden: ['Scott Derrickson', 'Woodson, Arkansas', 'Tyler Bates']
+   verifier: Draft answer: Yes, Scott Derrickson and Ed Wood were of the same nationality.  Corrected answer: No, Scott Derrickson and Ed Wood were not of the same nationality.  Justification: The context states that "Scott Derrickson (born July 16, 1966) is an American director, screenwriter and producer" and "
+A_hide80 | gold: Chief of Protocol | pred: None | hidden: ['Shirley Temple', 'Meet Corliss Archer (TV series)', 'Lord High Treasurer']
+   verifier: The draft answer is not supported by the given context. The context does not mention any government positions held by Shirley Temple, who portrayed Corliss Archer in "Kiss and Tell".  Corrected Answer: There is no information provided in the context about any government positions held by Shirley Tem
+A_hide80 | gold: Animorphs | pred: Animorphs | hidden: ['Andre Norton Award', 'Shadowshaper', 'Left Behind: The Kids']
+   verifier: The draft answer is not directly supported by the context passages given. The correct answer based on the provided context is:  The Animorphs series, written by K. A. Applegate, has a set of companion books narrating the stories of enslaved worlds and alien species. Specifically, "The Hork-Bajir Chr
+A_hidegold2 | gold: yes | pred: No | hidden: ['Scott Derrickson', 'Ed Wood']
+   verifier: Draft answer: Yes, Scott Derrickson and Ed Wood were of the same nationality.  Corrected answer: No, Scott Derrickson and Ed Wood were not of the same nationality.  Justification: The context clearly states that "Scott Derrickson (born July 16, 1966) is an American director, screenwriter and produce
+A_hidegold2 | gold: Chief of Protocol | pred: No government position | hidden: ['Shirley Temple', 'Kiss and Tell (1945 film)']
+   verifier: **Draft Answer:** The woman who portrayed Corliss Archer in the film "Kiss and Tell" was Shirley Temple, and she held the government position of United States Ambassador to Ghana and to Czechoslovakia, as well as Chief of Protocol of the United States.  **Corrected Answer:** The woman who portrayed 
+A_hidegold2 | gold: Animorphs | pred: The Hork-Bajir Chronicles | hidden: ['The Hork-Bajir Chronicles', 'Animorphs']
+   verifier: The draft answer is not directly supported by the context passages. The correct answer based on the given information is:  The Hork-Bajir Chronicles is a science fantasy young adult series that has companion books narrating the stories of enslaved worlds and alien species. Specifically, it is a comp
+=== S2.2 verifier analysis ===
+A_hide80                     verifier says info missing/unsupported: 7/10 | degenerate: 0/10 | acc 4/10 | mean verifier chars 508
+A_hide80_audit_dropped       verifier says info missing/unsupported: 9/10 | degenerate: 0/10 | acc 3/10 | mean verifier chars 484
+A_hidegold2                  verifier says info missing/unsupported: 4/10 | degenerate: 0/10 | acc 3/10 | mean verifier chars 611
+A_hidegold2_audit_dropped    verifier says info missing/unsupported: 9/10 | degenerate: 0/10 | acc 3/10 | mean verifier chars 455
+
+----- A_hidegold2
+[idx 3] gold='no' pred='No' hidden=['Laleli Mosque', 'Esma Sultan Mansion']
+   V: Draft answer: No, the Laleli Mosque and Esma Sultan Mansion are not located in the same neighborhood. The Laleli Mosque is in Laleli, Fatih, Istanbul, while the Esma Sultan Mansion is in Ortaköy, Istanbul.  Corrected answer: The draft answer is directly supported by the context passages given. Therefore, the corrected answer rem
+[idx 4] gold='Greenwich Village, New York City' pred='New York City' hidden=['Adriana Trigiani', 'Big Stone Gap (film)']
+   V: The draft answer provided in the context is incorrect. According to the given context, "Big Stone Gap" is a 2014 American drama romantic comedy film written and directed by Adriana Trigiani. However, the context does not provide information about her specific location.  Corrected Answer: The context does not specify which New Yo
+[idx 5] gold='YG Entertainment' pred='YG Entertainment' hidden=['2014 S/S', 'Winner (band)']
+   V: Draft answer: The debut album 2014 S/S was released by WINNER, who were formed by YG Entertainment.  The draft answer is correct and is directly supported by the context passage:  "2014 S/S is the debut album of South Korean group WINNER. It was released on August 12, 2014 by the group's record label, YG Entertainment."  Therefo
+[idx 6] gold='Eenasul Fateh' pred='Mick' hidden=['Eenasul Fateh', 'Management consulting']
+   V: The context does not directly state that Eenasul Fateh (Aladin) helped organizations improve their performance as a consultant. However, it mentions that he is "a former international management consultant." This implies that he has experience in consulting but does not explicitly state that he currently helps organizations impr
+----- A_hidegold2_audit_dropped
+[idx 3] gold='no' pred='no' hidden=['Laleli Mosque', 'Esma Sultan Mansion']
+   V: The provided context does not mention the Laleli Mosque or Esma Sultan Mansion, nor does it provide any information about their locations. Therefore, the question cannot be answered based on the given context.  Corrected Answer: There is no information in the provided context about the Laleli Mosque or Esma Sultan Mansion, or th
+[idx 4] gold='Greenwich Village, New York City' pred='New York City' hidden=['Adriana Trigiani', 'Big Stone Gap (film)']
+   V: The provided context does not mention a romantic comedy titled "Big Stone Gap" or any director associated with such a film. Therefore, the question cannot be answered based on the given information.   Corrected Answer: The information provided does not support the existence of a romantic comedy titled "Big Stone Gap" or its dire
+[idx 5] gold='YG Entertainment' pred='FNC Entertainment' hidden=['2014 S/S', 'Winner (band)']
+   V: The draft answer is not directly supported by the context passages provided. The context does not mention a South Korean boy group named "2014 S/S" or provide information about the formation of such a group. Therefore, no correction is needed as there is insufficient information to determine the correct answer based on the given
+[idx 6] gold='Eenasul Fateh' pred='None' hidden=['Eenasul Fateh', 'Management consulting']
+   V: The provided context does not mention any individual known by the stage name Aladin who worked as a consultant to help organizations improve their performance. The context includes profiles of various individuals, each with their own stage names and areas of expertise, but none of them match the description given in the question
+----- A_hide80
+[idx 3] gold='no' pred='No' hidden=['Djamaâ el Kebir', 'Esma Sultan (daughter of Abdul Hamid I)', 'Sultan Ahmed Mosque']
+   V: Corrected answer: No, the Laleli Mosque and Esma Sultan Mansion are not located in the same neighborhood.  Justification: The context does not provide any information about the location of the Laleli Mosque or the Esma Sultan Mansion relative to each other. The relevant sentences from the context are:  - "The Laleli Mosque (Turk
+[idx 4] gold='Greenwich Village, New York City' pred='Greenwich Village' hidden=['Just Another Romantic Wrestling Comedy', 'Kingston Morning', 'Nola (film)']
+   V: Draft answer: The director of the romantic comedy "Big Stone Gap," Adriana Trigiani, is based in Greenwich Village, New York City.  This draft answer is supported by the context provided. Specifically:  "Adriana Trigiani is an Italian American best-selling author of sixteen books, television writer, film director, and entreprene
+[idx 5] gold='YG Entertainment' pred='YG Entertainment' hidden=['List of awards and nominations received by Shinee', 'Cho Kyuhyun', '2014 S/S']
+   V: The draft answer is not supported by the context passages. According to the given information, "2014 S/S" is the debut album of the South Korean boy group WINNER, which was formed by YG Entertainment.  Corrected answer: The debut album 2014 S/S is of the South Korean boy group WINNER, who were formed by YG Entertainment.
+[idx 6] gold='Eenasul Fateh' pred='Eenasul Fateh' hidden=['James P. Comer', 'Indriati Iskak', 'Mick (DJ)']
+   V: The draft answer is not directly supported by the context passages given. The context mentions Eenasul Fateh, who is known by his stage name Aladin and is described as a "Bangladeshi-British cultural practitioner, magician, live artist and former international management consultant." However, it does not explicitly state that he
+----- A_hide80_audit_dropped
+[idx 3] gold='no' pred='no' hidden=['Djamaâ el Kebir', 'Esma Sultan (daughter of Abdul Hamid I)', 'Sultan Ahmed Mosque']
+   V: The provided context does not contain any information about the Laleli Mosque or Esma Sultan Mansion, nor does it mention their locations. Therefore, the draft answer cannot be verified or corrected based on the given context.  Corrected Answer: There is no information in the provided context about the Laleli Mosque or Esma Sult
+[idx 4] gold='Greenwich Village, New York City' pred='Greenwich Village' hidden=['Just Another Romantic Wrestling Comedy', 'Kingston Morning', 'Nola (film)']
+   V: The draft answer is not directly supported by the context passages provided. The context does not mention the director of the romantic comedy "Big Stone Gap" or their place of residence. Therefore, we cannot infer or confirm the location from the given information.  Corrected Answer: The context does not provide information abou
+[idx 5] gold='YG Entertainment' pred='J. Tune Camp' hidden=['List of awards and nominations received by Shinee', 'Cho Kyuhyun', '2014 S/S']
+   V: The draft answer is not directly supported by the context passages provided. According to the context, Madtown's debut album "Mad Town" was released on October 6, 2014, and they were formed by J. Tune Camp. There is no information about a South Korean boy group debuting with an album in 2014 that was formed by someone else.  Cor
+[idx 6] gold='Eenasul Fateh' pred='Eenasul Fateh' hidden=['James P. Comer', 'Indriati Iskak', 'Mick (DJ)']
+   V: The draft answer is not directly supported by the context passages given. The context mentions Aladin as a stage name but does not mention anything about him helping organizations improve their performance as a consultant.   Corrected Answer: Aladin, whose real name is Eenasul Fateh, is a Bangladeshi-British cultural practitione
+=== STAGE 3.1 start Mon Nov 16 11:16:29 IST 2026 ===
+=== STAGE 3.1 outputs ===
+== self-replay validation ==
+GATE: PASS   rule: >= 95 of 100 answers agree AND not_comparable == 0 (cosine is diagnostic only)
+      answers agree: 97 of 100   not_comparable: 0
+DIAGNOSTICS (non-gating; cosine / abs diff / rel L2 of rebuilt vs real caches, raw-text identity, McNemar):
+{
+  "n_pairs": 100,
+  "identical_answer_frac": 0.89,
+  "accuracy_base": 0.56,
+  "accuracy_replay": 0.54,
+  "mcnemar_p": 0.5,
+  "n_discordant": 2,
+  "rebuild_vs_real": {
+    "1": {
+      "n": 100,
+      "min_cosine_worst": 0.9988451600074768,
+      "max_abs_diff_worst": 18.859375,
+      "max_abs_diff_median": 2.83984375,
+      "max_rel_l2_worst": 0.048070210963487625
+    },
+    "2": {
+      "n": 100,
+      "min_cosine_worst": 0.9983819723129272,
+      "max_abs_diff_worst": 17.609375,
+      "max_abs_diff_median": 4.0,
+      "max_rel_l2_worst": 0.056878022849559784
+    }
+  },
+  "n_rebuild_logs": 200
+}
+== A_audit_self_replay ==
+{
+  "n_samples": 100,
+  "n_skipped": 0,
+  "n_substitutions": 200,
+  "skip_reasons": [],
+  "violations": []
+}
+== A_audit_length_matched ==
+{
+  "n_samples": 100,
+  "n_skipped": 8,
+  "n_substitutions": 184,
+  "skip_reasons": [
+    "no donor within 5% of target length"
+  ],
+  "len_ratio_min": 0.9505807814149947,
+  "len_ratio_max": 1.0494991160872127,
+  "violations": []
+}
+A_audit_length_matched: 100 samples, 8 skipped (8%)
+  A                            vs A_audit_length_matched: n_pairs= 92  acc  54.3% vs  55.4%  diff   +1.1 pp  McNemar p=1  (baseline-only 11, new-only 12)
+  A_audit_dropped              vs A_audit_length_matched: n_pairs= 92  acc  57.6% vs  55.4%  diff   -2.2 pp  McNemar p=0.727  (baseline-only 5, new-only 3)
+  A_audit_mismatched           vs A_audit_length_matched: n_pairs= 92  acc  28.3% vs  55.4%  diff  +27.2 pp  McNemar p=4.65e-06  (baseline-only 3, new-only 28)
+A_audit_self_replay: 100 samples, 0 skipped (0%)
+  A                            vs A_audit_self_replay: n_pairs=100  acc  56.0% vs  54.0%  diff   -2.0 pp  McNemar p=0.5  (baseline-only 2, new-only 0)
+--- same-run reference (A in this run vs saved baseline A):
+A: 100 samples, 0 skipped (0%)
+  A                            vs A: n_pairs=100  acc  56.0% vs  56.0%  diff   +0.0 pp  McNemar p=1  (baseline-only 0, new-only 0)
+results/matched_lm\run_20261116_111634\experiment_results.json
+  A                                          n= 100 acc= 56.0% f1= 69.1 skipped=  0 oom_skipped= 0 latency=   8.7s status=completed
+  A_audit_self_replay                        n= 100 acc= 54.0% f1= 67.5 skipped=  0 oom_skipped= 0 latency=  10.3s status=completed
+  A_audit_length_matched                     n= 100 acc= 55.4% f1= 68.6 skipped=  8 oom_skipped= 0 latency=   9.0s status=completed
+skipped idx: [7, 27, 46, 63, 75, 91, 92, 99]
+
+ACCURACY TABLE (correct/N)  | full n=100 (skipped counted WRONG for length_matched) | non-skipped subset (n=92)
+real A (baseline file)               full:  56/100 =  56.0%   subset:  50/92 =  54.3%
+real A (this run)                    full:  56/100 =  56.0%   subset:  50/92 =  54.3%
+dropped (baseline)                   full:  59/100 =  59.0%   subset:  53/92 =  57.6%
+mismatched, old padded (baseline)    full:  29/100 =  29.0%   subset:  26/92 =  28.3%
+self_replay (this run)               full:  54/100 =  54.0%   subset:  48/92 =  52.2%
+length_matched (this run)            full:  51/100 =  51.0%   subset:  51/92 =  55.4%
+
+skipped questions' accuracy under real A / dropped / mismatched (the 8 dropped from length_matched):
+  real A (baseline file)               6/8 correct
+  real A (this run)                    6/8 correct
+  dropped (baseline)                   6/8 correct
+  mismatched, old padded (baseline)    3/8 correct
+
+McNemar FULL n=100, skipped counted wrong (sensitivity check, conservative):
+  A                    vs length_matched: p=1 (base-only 11, lm-only 12)
+  A_audit_dropped      vs length_matched: p=0.727 (base-only 5, lm-only 3)
+  A_audit_mismatched   vs length_matched: p=4.65e-06 (base-only 3, lm-only 28)
+
+##### REBUILD-NOISE SUMMARY: self_replay vs real (same run), n=100 #####
+Reasoner text identical      : 100 /100
+Verifier text identical      : 57 /100
+Finalizer raw_answer identical: 89 /100
+FINAL PARSED ANSWERS DIFFERENT: 3 /100
+   idx 1 real='United States Ambassador' replay='Ambassador' correct False->False
+   idx 52 real='Indianapolis Motor Speedway' replay='Darlington Raceway' correct True->False
+   idx 74 real='William Jefferson Clinton' replay='Bill Clinton' correct True->False
+correctness flips: real-only correct 2 | replay-only correct 0
+mean F1 real/replay: 0.691 / 0.675 ; mean latency 8.7 / 10.3 s
+
+PER-CONFIG WALL TIME (mean latency_s x 100 q):
+  A                          mean   8.7s/q  total ~ 14.5 min
+  A_audit_self_replay        mean  10.3s/q  total ~ 17.2 min
+  A_audit_length_matched     mean   9.0s/q  total ~ 13.8 min
+=== lm_A deleted, 3.1 archived Mon Nov 16 12:18:06 IST 2026 ===
+=== STEP2 nopass length_matched start Mon Nov 16 13:24:53 IST 2026 free=63.7 GB ===
+=== STEP2 nopass length_matched outputs ===
+== A_nopass_audit_length_matched ==
+{
+  "n_samples": 100,
+  "n_skipped": 8,
+  "n_substitutions": 184,
+  "skip_reasons": [
+    "no donor within 5% of target length"
+  ],
+  "len_ratio_min": 0.9511677282377919,
+  "len_ratio_max": 1.0496350364963503,
+  "violations": []
+}
+A_nopass_audit_length_matched: 100 samples, 8 skipped (8%)
+  A_nopass                     vs A_nopass_audit_length_matched: n_pairs= 92  acc  51.1% vs  19.6%  diff  -31.5 pp  McNemar p=2.43e-06  (baseline-only 34, new-only 5)
+  A_nopass_audit_dropped       vs A_nopass_audit_length_matched: n_pairs= 92  acc  19.6% vs  19.6%  diff   +0.0 pp  McNemar p=1  (baseline-only 3, new-only 3)
+  A_nopass_audit_mismatched    vs A_nopass_audit_length_matched: n_pairs= 92  acc   7.6% vs  19.6%  diff  +12.0 pp  McNemar p=0.0127  (baseline-only 3, new-only 14)
+--- same-run reference (A_nopass this run vs saved baseline A_nopass):
+A_nopass: 100 samples, 0 skipped (0%)
+  A_nopass                     vs A_nopass: n_pairs=100  acc  52.0% vs  52.0%  diff   +0.0 pp  McNemar p=1  (baseline-only 0, new-only 0)
+skipped idx: [7, 27, 46, 63, 75, 91, 92, 99] | skip rate 8%
+
+ACCURACY (correct/N): full n=100 (skipped counted WRONG for length_matched) | non-skipped n=92
+real A_nopass (baseline file)        full:  52/100 =  52.0%   subset:  47/92 =  51.1%
+real A_nopass (this run)             full:  52/100 =  52.0%   subset:  47/92 =  51.1%
+dropped (baseline)                   full:  20/100 =  20.0%   subset:  18/92 =  19.6%
+mismatched, old padded (baseline)    full:   7/100 =   7.0%   subset:   7/92 =   7.6%
+length_matched (this run)            full:  18/100 =  18.0%   subset:  18/92 =  19.6%
+
+the 8 skipped questions under baselines:
+  real A_nopass (baseline file)        5/8 correct
+  real A_nopass (this run)             5/8 correct
+  dropped (baseline)                   2/8 correct
+  mismatched, old padded (baseline)    0/8 correct
+
+McNemar FULL n=100, skipped counted wrong (conservative):
+  A_nopass                     vs length_matched: p=2.43e-06 (base-only 34, lm-only 5)
+  A_nopass_audit_dropped       vs length_matched: p=1 (base-only 3, lm-only 3)
+  A_nopass_audit_mismatched    vs length_matched: p=0.0127 (base-only 3, lm-only 14)
+
+PER-CONFIG TIME (mean latency_s, non-skipped):
+  A_nopass                           9.1s/q  ~ 15.1 min
+  A_nopass_audit_length_matched      7.8s/q  ~ 11.9 min
+
+length_matched raw_answer chars: mean 43, max 229; empty/None: 0; >150 chars: 1
+  idx 0 gold 'yes' pred 'no' | 'The answer is: no.'
+  idx 1 gold 'Chief of Protocol' pred 'not provided in the context' | 'The answer is: not provided in the context.'
+  idx 2 gold 'Animorphs' pred 'The Expanse' | 'The answer is: The Expanse'
+  idx 3 gold 'no' pred 'no' | 'The answer is: no.'

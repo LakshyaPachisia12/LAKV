@@ -1,0 +1,33 @@
+[run] Results will be saved to: results\sanity_mask\run_20261117_184119
+[run] Loading model: Qwen/Qwen2.5-7B-Instruct (attn_implementation=sdpa) …
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:00<02:51,  1.97it/s]Loading weights:   1%|          | 2/339 [00:00<01:58,  2.84it/s]Loading weights:   4%|▎         | 12/339 [00:00<00:15, 21.17it/s]Loading weights:   7%|▋         | 24/339 [00:00<00:07, 41.42it/s]Loading weights:  10%|█         | 34/339 [00:01<00:05, 53.76it/s]Loading weights:  14%|█▍        | 48/339 [00:01<00:03, 73.05it/s]Loading weights:  17%|█▋        | 58/339 [00:01<00:03, 79.80it/s]Loading weights:  20%|██        | 68/339 [00:01<00:03, 83.91it/s]Loading weights:  23%|██▎       | 78/339 [00:01<00:03, 86.69it/s]Loading weights:  27%|██▋       | 90/339 [00:01<00:02, 92.57it/s]Loading weights:  30%|███       | 102/339 [00:01<00:02, 98.67it/s]Loading weights:  34%|███▎      | 114/339 [00:01<00:02, 101.74it/s]Loading weights:  37%|███▋      | 126/339 [00:01<00:02, 104.31it/s]Loading weights:  41%|████      | 138/339 [00:02<00:01, 104.58it/s]Loading weights:  44%|████▍     | 150/339 [00:02<00:01, 107.51it/s]Loading weights:  48%|████▊     | 162/339 [00:02<00:01, 108.04it/s]Loading weights:  51%|█████     | 173/339 [00:02<00:01, 106.01it/s]Loading weights:  55%|█████▍    | 186/339 [00:02<00:01, 108.29it/s]Loading weights:  58%|█████▊    | 198/339 [00:02<00:01, 108.91it/s]Loading weights:  62%|██████▏   | 210/339 [00:02<00:01, 109.51it/s]Loading weights:  65%|██████▌   | 222/339 [00:02<00:01, 109.33it/s]Loading weights:  69%|██████▉   | 234/339 [00:02<00:00, 108.54it/s]Loading weights:  73%|███████▎  | 246/339 [00:03<00:00, 110.29it/s]Loading weights:  76%|███████▌  | 258/339 [00:03<00:00, 110.52it/s]Loading weights:  80%|███████▉  | 270/339 [00:03<00:00, 107.52it/s]Loading weights:  83%|████████▎ | 282/339 [00:03<00:00, 108.84it/s]Loading weights:  87%|████████▋ | 294/339 [00:03<00:00, 108.74it/s]Loading weights:  90%|█████████ | 306/339 [00:03<00:00, 108.86it/s]Loading weights:  94%|█████████▍| 318/339 [00:03<00:00, 110.83it/s]Loading weights:  97%|█████████▋| 330/339 [00:03<00:00, 110.82it/s]Loading weights: 100%|██████████| 339/339 [00:03<00:00, 88.84it/s] 
+Using the latest cached version of the dataset since hotpotqa/hotpot_qa couldn't be found on the Hugging Face Hub (offline mode is enabled).
+Found the latest cached dataset configuration 'distractor' at C:\Users\Student5\.cache\huggingface\datasets\hotpotqa___hotpot_qa\distractor\0.0.0\1908d6afbbead072334abe2965f91bd2709910ab (last modified on Wed Sep  2 11:55:50 2026).
+
+============================================================
+Running Config A_nopass_audit_real_pad10_maskzero
+============================================================
+Config A_nopass_audit_real_pad10_maskzero:   0%|          | 0/5 [00:00<?, ?it/s][transformers] The following generation flags are not valid and may be ignored: ['temperature', 'top_p']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+Config A_nopass_audit_real_pad10_maskzero:  20%|██        | 1/5 [00:12<00:48, 12.21s/it]Config A_nopass_audit_real_pad10_maskzero:  40%|████      | 2/5 [00:24<00:36, 12.08s/it]Config A_nopass_audit_real_pad10_maskzero:  60%|██████    | 3/5 [00:37<00:25, 12.63s/it]Config A_nopass_audit_real_pad10_maskzero:  80%|████████  | 4/5 [00:55<00:14, 14.91s/it]Config A_nopass_audit_real_pad10_maskzero: 100%|██████████| 5/5 [01:10<00:00, 14.89s/it]Config A_nopass_audit_real_pad10_maskzero: 100%|██████████| 5/5 [01:10<00:00, 14.15s/it]
+
+============================================================
+Running Config A_nopass_audit_real_fill15_maskzero
+============================================================
+Config A_nopass_audit_real_fill15_maskzero:   0%|          | 0/5 [00:00<?, ?it/s]Config A_nopass_audit_real_fill15_maskzero:  20%|██        | 1/5 [00:19<01:16, 19.01s/it]Config A_nopass_audit_real_fill15_maskzero:  40%|████      | 2/5 [00:41<01:03, 21.31s/it]Config A_nopass_audit_real_fill15_maskzero:  60%|██████    | 3/5 [00:55<00:35, 17.70s/it]Config A_nopass_audit_real_fill15_maskzero:  80%|████████  | 4/5 [01:11<00:17, 17.07s/it]Config A_nopass_audit_real_fill15_maskzero: 100%|██████████| 5/5 [01:17<00:00, 13.21s/it]Config A_nopass_audit_real_fill15_maskzero: 100%|██████████| 5/5 [01:17<00:00, 15.56s/it]
+
+============================================================
+Running Config A_nopass_audit_real_fill25_maskzero
+============================================================
+Config A_nopass_audit_real_fill25_maskzero:   0%|          | 0/5 [00:00<?, ?it/s]Config A_nopass_audit_real_fill25_maskzero:  20%|██        | 1/5 [00:11<00:45, 11.38s/it]Config A_nopass_audit_real_fill25_maskzero:  40%|████      | 2/5 [00:23<00:35, 11.73s/it]Config A_nopass_audit_real_fill25_maskzero:  60%|██████    | 3/5 [00:30<00:19,  9.57s/it]Config A_nopass_audit_real_fill25_maskzero:  80%|████████  | 4/5 [00:42<00:10, 10.54s/it]Config A_nopass_audit_real_fill25_maskzero: 100%|██████████| 5/5 [00:49<00:00,  9.22s/it]Config A_nopass_audit_real_fill25_maskzero: 100%|██████████| 5/5 [00:49<00:00,  9.85s/it]
+
+Config                | Accuracy | KV/hop (MB) | Comp Ratio | Layers Sent | Latency(s)
+--------------------------------------------------------------------------------------
+A_nopass_audit_real_pad10_maskzero|    40.0% |   105.14 MB |     1.00x |    28/28     |     14.1s
+                        mean F1: 51.4%
+A_nopass_audit_real_fill15_maskzero|    20.0% |   100.12 MB |     1.00x |    28/28     |     15.6s
+                        mean F1: 36.1%
+A_nopass_audit_real_fill25_maskzero|    20.0% |    99.96 MB |     1.00x |    28/28     |      9.9s
+                        mean F1: 36.1%
+
+[Evaluator] Results saved to results\sanity_mask\run_20261117_184119/

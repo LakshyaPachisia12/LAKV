@@ -1,0 +1,54 @@
+run_20260907_204315	experiment_results.json	A_audit_mismatched	20	40	40	0.15	None	None
+run_20260907_222745	experiment_results.json	A_audit_mismatched	50	100	100	0.28	None	None
+run_20260908_205938	experiment_results.json	D_audit_mismatched	50	100	100	0.26	None	None
+run_20260908_205938	experiment_results.json	B_int8_audit_mismatched	50	100	100	0.24	None	None
+run_20260909_080434	experiment_results.json	D_audit_mismatched	50	100	100	0.26	None	None
+run_20260909_080434	experiment_results.json	B_int8_audit_mismatched	50	100	100	0.24	None	None
+run_20260909_104129	experiment_results.json	A_audit_mismatched	50	100	100	0.28	None	None
+run_20260909_120933	experiment_results.json	A_audit_mismatched	50	100	100	0.28	None	None
+run_20260910_181034	experiment_results.json	C_audit_mismatched	50	100	100	0.24	None	None
+run_20260910_181034	experiment_results.json	B_int4_kivi_audit_mismatched	50	100	100	0.28	None	None
+run_20260911_101259	experiment_results.json	A_audit_mismatched	50	100	100	0.16	None	None
+run_20260913_090529	experiment_results.json	C_audit_mismatched	50	100	100	0.14	None	None
+run_20260913_090529	experiment_results.json	B_int4_kivi_audit_mismatched	50	100	100	0.16	None	None
+run_20260913_230847	experiment_results.json	D_audit_mismatched	50	100	100	0.16	None	None
+run_20260913_230847	experiment_results.json	B_int8_audit_mismatched	50	100	100	0.2	None	None
+run_20260914_022638	experiment_results.json	A_audit_mismatched	50	100	100	0.64	None	None
+run_20260914_022638	experiment_results.json	D_audit_mismatched	50	100	100	0.52	None	None
+run_20260916_153013	experiment_results.json	D_audit_mismatched	50	100	100	0.16	None	None
+run_20260916_153013	experiment_results.json	B_int8_audit_mismatched	50	100	100	0.2	None	None
+run_20261007_102953	experiment_results.json	A_audit_mismatched	50	100	100	0.16	None	None
+run_20261008_215649	experiment_results.json	A_audit_mismatched	50	100	100	0.28	None	None
+run_20261008_225127	experiment_results.json	A_audit_mismatched	50	100	100	0.16	None	None
+run_20261008_233123	experiment_results.json	A_audit_mismatched	50	100	100	0.64	None	None
+run_20261009_113254	experiment_results.json	A_audit_mismatched	100	200	200	0.29	None	None
+run_20261011_122408	experiment_results.json	A_nopass_audit_mismatched	100	200	200	0.07	None	None
+run_20261011_141020	experiment_results.json	A_audit_mismatched	100	200	200	0.26	None	None
+run_20261011_150444	experiment_results.json	A_audit_mismatched	100	200	200	0.23	None	None
+run_20261011_184238	experiment_results.json	A_audit_mismatched	100	200	200	0.23	None	None
+run_20261011_202231	experiment_results.json	text_agent_audit_mismatched	100	0	0	0.47	None	None
+run_20261011_211406	experiment_results.json	text_agent_audit_mismatched	100	0	0	0.47	None	None
+run_20261011_221317	experiment_results.json	A_audit_mismatched	100	200	200	0.62	None	None
+run_20261011_231449	experiment_results.json	text_agent_nopass_audit_mismatched	100	0	0	0.14	None	None
+run_20261011_234807	experiment_results.json	A_audit_mismatched	100	200	200	0.19	None	None
+run_20261012_093630	experiment_results.json	A_audit_mismatched	100	200	200	0.21	None	None
+smoke_2wiki\run_20261007_101825	experiment_results.json	A_audit_mismatched	3	6	6	0.0	None	None
+TOTAL rows 35
+
+##### fan-in + RLM+KV + others
+results/recursive_poc_check/run_20260917_102302/transcripts.json | mismatched logs: 100 | shape_resized: 100 | {'kv_audit_mismatched': (None, 50)}
+results/recursive_poc_check/run_20261009_101102/transcripts.json | mismatched logs: 100 | shape_resized: 100 | {'kv_audit_mismatched': (None, 50)}
+results/recursive_poc_check/run_20261009_125426/transcripts.json | mismatched logs: 200 | shape_resized: 200 | {'kv_audit_mismatched': (None, 100)}
+results/recursive_poc_check_withpass/run_20261011_132223/transcripts.json | mismatched logs: 200 | shape_resized: 200 | {'kv_audit_mismatched': (None, 100)}
+results/rlm_kv_check/run_20260916_203322/transcripts.json | mismatched logs: 55 | shape_resized: 55 | {'kv_audit_mismatched': (None, 50)}
+results/rlm_kv_check/run_20260916_220036/transcripts.json | mismatched logs: 55 | shape_resized: 55 | {'kv_audit_mismatched': (None, 50)}
+results/rlm_kv_check/run_20260918_113108/transcripts.json | mismatched logs: 55 | shape_resized: 55 | {'kv_audit_mismatched': (None, 50)}
+results/rlm_kv_check/run_20260922_093855/transcripts.json | mismatched logs: 55 | shape_resized: 55 | {'kv_audit_mismatched': (None, 50)}
+results/rlm_kv_check/run_20261010_120819/transcripts.json | mismatched logs: 55 | shape_resized: 55 | {'kv_audit_mismatched': (None, 50)}
+results/rlm_long_context_audit/run_20260922_193314/audit_results.json | mismatched logs: 11 | shape_resized: 11 | {}
+results/rlm_long_context_audit/run_20260922_195007/audit_results.json | mismatched logs: 7 | shape_resized: 7 | {}
+results/rlm_long_context_audit/run_20260922_205205/audit_results.json | mismatched logs: 7 | shape_resized: 7 | {}
+results/rlm_long_context_audit/run_20260924_132910/audit_results.json | mismatched logs: 17 | shape_resized: 17 | {}
+results/rlm_long_context_audit/run_20260928_132337/audit_results.json | mismatched logs: 49 | shape_resized: 49 | {}
+results/rlm_long_context_audit/run_20260930_091125/audit_results.json | mismatched logs: 66 | shape_resized: 66 | {}
+results/rlm_long_context_audit/run_20260930_145044/audit_results.json | mismatched logs: 68 | shape_resized: 68 | {}

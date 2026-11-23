@@ -1,0 +1,8 @@
+PART A | audit file printed (existing) | PASS | 19:06:25
+PART B | pool reuse check | PASS (key seed-independent) | 19:06:34
+PART B | donor seed 1 run exit=0 | start 19:06:49 end 19:18:09
+PART B | donor seed 2 run exit=0 | start 19:18:09 end 19:29:14
+PART B | archive + delete lm_nopass | PASS | 19:29:45
+PART C | mistral regress (exit above) | start 19:30:00 end 19:32:56
+PART C | regress PASS 20/20; disk free ~61GB < 71.5+10=81.5 est -> pool run SKIPPED | 19:33:03
+FINAL | report saved | PASS | 19:33:21

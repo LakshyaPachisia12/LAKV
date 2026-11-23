@@ -1,0 +1,52 @@
+baselines: real 52.0%  dropped 20.0%
+arm                                    n  acc  | vs dropped: diff p (arm-only/other-only) | vs real: diff p (arm-only/other-only) | vs unmasked: diff p (arm-only/other-only)
+A_nopass_audit_real_pad10_maskzero     100  58.0% |  +38.0pp p=1.37e-08 (43/5) |   +6.0pp p=0.0703 (7/1) |  +36.0pp p=2.84e-10 (37/1) | 7.9 s/q | mask_n_hidden present for 100/100 (2 hops each)
+A_nopass_audit_real_fill15_maskzero    100  56.0% |  +36.0pp p=5.63e-09 (39/3) |   +4.0pp p=0.557 (15/11) |  +45.0pp p=6.82e-13 (46/1) | 8.2 s/q | mask_n_hidden present for 100/100 (2 hops each)
+A_nopass_audit_real_fill25_maskzero    100  45.0% |  +25.0pp p=4.13e-05 (31/6) |   -7.0pp p=0.265 (11/18) |  +37.0pp p=7.84e-10 (39/2) | 8.2 s/q | mask_n_hidden present for 100/100 (2 hops each)
+A_nopass_audit_mismatched_maskzero     100  17.0% |   -3.0pp p=0.549 (4/7) |  -35.0pp p=1.05e-08 (3/38) |  +10.0pp p=0.0129 (12/2) | 6.6 s/q | mask_n_hidden present for 100/100 (2 hops each)
+
+random 10-answer samples (seed 0):
+== A_nopass_audit_real_pad10_maskzero
+   idx 49 | The answer is: English Electric Canberra
+   idx 97 | The answer is: Lev Yilmaz
+   idx 53 | The answer is: Rome.
+   idx  5 | The answer is: YG Entertainment
+   idx 33 | The answer is: No.
+   idx 65 | The answer is: Charmed
+   idx 62 | The answer is: Virginia Woolf
+   idx 51 | The answer is: 1,462
+   idx 38 | The answer is: No
+   idx 61 | The answer is: Jack Schwartzman
+== A_nopass_audit_real_fill15_maskzero
+   idx 45 | The answer is: Yellowcraigs.
+   idx 74 | The answer is: William Jefferson Clinton.
+   idx 27 | The answer is: yes.
+   idx 64 | The answer is: 70
+   idx 17 | The answer is: yes.
+   idx 36 | The answer is: 2000.
+   idx 96 | The answer is: IT products and services.
+   idx 12 | The answer is: 1999. The context states: ""Oh My God" is a song by Guns N' Roses released in 1999 on the soundtrack to the film 'End of Days'. The film follows former New York Police Department detect
+   idx 79 | The answer is: 1865.
+   idx 32 | The answer is: Charles Nungesser and François Coli.
+== A_nopass_audit_real_fill25_maskzero
+   idx 68 | The answer is: Bill Murray.
+   idx 90 | The answer is: The Conversation.
+   idx 77 | The answer is: the Ais native population.
+   idx 18 | The answer is: 1985-1989. The context does not provide a direct sentence stating these years, but it infers that Roger O. Egeberg served as Assistant Secretary for Health and Scientific Affairs under 
+   idx 39 | The answer is: Iowa City.
+   idx 12 | The answer is: 1993.
+   idx 93 | The answer is: no. The context states "The Gibson is a mixed drink made with gin and vermouth," but does not provide similar information about Zurracapote.
+   idx  9 | The answer is: Yes.
+   idx 87 | The answer is: Canary Islands.
+   idx 42 | The answer is: 1962.
+== A_nopass_audit_mismatched_maskzero
+   idx 60 | The answer is: first African American head coach of an NBA team
+   idx 71 | The answer is: not provided in the context.
+   idx 12 | The question does not match the provided context, which is about Randy Travis and other country music artists. There is no information about Guns N' Roses or a movie starring Arnold Schwarzenegger in 
+   idx 45 | The answer is: The Firth of Forth.
+   idx 55 | The answer is: The answer is not directly provided in the given context.
+   idx 40 | The answer is: Scotch Collie
+   idx 78 | The answer is: British.
+   idx 81 | The answer is: Bob Seger
+   idx 26 | The answer is: 1838
+   idx 70 | The answer is: Beast Boy

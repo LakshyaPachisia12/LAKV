@@ -1,0 +1,36 @@
+skipped idx: [7, 27, 46, 63, 75, 91, 92, 99]
+
+ACCURACY TABLE (correct/N)  | full n=100 (skipped counted WRONG for length_matched) | non-skipped subset (n=92)
+real A (baseline file)               full:  56/100 =  56.0%   subset:  50/92 =  54.3%
+real A (this run)                    full:  56/100 =  56.0%   subset:  50/92 =  54.3%
+dropped (baseline)                   full:  59/100 =  59.0%   subset:  53/92 =  57.6%
+mismatched, old padded (baseline)    full:  29/100 =  29.0%   subset:  26/92 =  28.3%
+self_replay (this run)               full:  54/100 =  54.0%   subset:  48/92 =  52.2%
+length_matched (this run)            full:  51/100 =  51.0%   subset:  51/92 =  55.4%
+
+skipped questions' accuracy under real A / dropped / mismatched (the 8 dropped from length_matched):
+  real A (baseline file)               6/8 correct
+  real A (this run)                    6/8 correct
+  dropped (baseline)                   6/8 correct
+  mismatched, old padded (baseline)    3/8 correct
+
+McNemar FULL n=100, skipped counted wrong (sensitivity check, conservative):
+  A                    vs length_matched: p=1 (base-only 11, lm-only 12)
+  A_audit_dropped      vs length_matched: p=0.727 (base-only 5, lm-only 3)
+  A_audit_mismatched   vs length_matched: p=4.65e-06 (base-only 3, lm-only 28)
+
+##### REBUILD-NOISE SUMMARY: self_replay vs real (same run), n=100 #####
+Reasoner text identical      : 100 /100
+Verifier text identical      : 57 /100
+Finalizer raw_answer identical: 89 /100
+FINAL PARSED ANSWERS DIFFERENT: 3 /100
+   idx 1 real='United States Ambassador' replay='Ambassador' correct False->False
+   idx 52 real='Indianapolis Motor Speedway' replay='Darlington Raceway' correct True->False
+   idx 74 real='William Jefferson Clinton' replay='Bill Clinton' correct True->False
+correctness flips: real-only correct 2 | replay-only correct 0
+mean F1 real/replay: 0.691 / 0.675 ; mean latency 8.7 / 10.3 s
+
+PER-CONFIG WALL TIME (mean latency_s x 100 q):
+  A                          mean   8.7s/q  total ~ 14.5 min
+  A_audit_self_replay        mean  10.3s/q  total ~ 17.2 min
+  A_audit_length_matched     mean   9.0s/q  total ~ 13.8 min

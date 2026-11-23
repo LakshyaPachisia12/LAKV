@@ -1,0 +1,31 @@
+== per-arm (config, n, correct, acc, s/q, skipped, status)
+A_nopass                                   n=100  45  45.0%    9.4 s/q  skipped=0  completed
+A_nopass_audit_dropped                     n=100  24  24.0%    8.4 s/q  skipped=0  completed
+A_nopass_audit_real_pad10                  n=100  13  13.0%   12.2 s/q  skipped=0  completed
+A_nopass_audit_real_pad10_maskzero         n=100  47  47.0%    9.1 s/q  skipped=0  completed
+A_nopass_audit_real_fill15                 n=100   9   9.0%   15.7 s/q  skipped=0  completed
+A_nopass_audit_real_fill15_maskzero        n=100  35  35.0%    9.6 s/q  skipped=0  completed
+A                                          n=100  48  48.0%    9.1 s/q  skipped=0  completed
+A_audit_dropped                            n=100  34  34.0%    8.8 s/q  skipped=0  completed
+A_hidegold1                                n=100  33  33.0%    9.1 s/q  skipped=0  completed
+A_hidegold1_audit_dropped                  n=100  25  25.0%    8.6 s/q  skipped=0  completed
+A_hidegold2                                n=100  27  27.0%    9.1 s/q  skipped=0  completed
+A_hidegold2_audit_dropped                  n=100  18  18.0%    8.3 s/q  skipped=0  completed
+
+== hidden setting (A_nopass); real vs dropped: +21.0pp p=4.92e-05 (24 vs 3)
+pad10            vs dropped -11.0pp p=0.0266 (5 vs 16)                 | vs real -32.0pp p=4.66e-10 (0 vs 32)
+pad10_maskzero   vs dropped +23.0pp p=3.4e-05 (27 vs 4)                | vs real +2.0pp p=0.727 (5 vs 3)
+fill15           vs dropped -15.0pp p=0.00408 (5 vs 20)                | vs real -36.0pp p=5.63e-09 (3 vs 39)
+fill15_maskzero  vs dropped +11.0pp p=0.0614 (20 vs 9)                 | vs real -10.0pp p=0.0639 (7 vs 17)
+pad10 masked vs unmasked +34.0pp p=1.16e-10 (34 vs 0)
+fill15 masked vs unmasked +26.0pp p=6.16e-06 (30 vs 4)
+
+== necessity curve (real minus dropped by hidden level; receivers' view)
+0 (visible A)            real  48.0%  dropped  34.0%  real-dropped +14.0pp p=0.0243 (24 vs 10)
+1 gold hidden            real  33.0%  dropped  25.0%  real-dropped +8.0pp p=0.185 (18 vs 10)
+2 gold hidden            real  27.0%  dropped  18.0%  real-dropped +9.0pp p=0.108 (17 vs 8)
+all hidden (A_nopass)    real  45.0%  dropped  24.0%  real-dropped +21.0pp p=4.92e-05 (24 vs 3)
+A_hidegold1: questions with 2 gold 79, 4 gold 21; mean gold hidden 1.00; mean passages hidden 1.00
+A_hidegold2: questions with 2 gold 79, 4 gold 21; mean gold hidden 2.00; mean passages hidden 2.00
+hidegold1: real and dropped arms hid identical passages for every question: True
+hidegold2: real and dropped arms hid identical passages for every question: True

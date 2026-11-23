@@ -1,0 +1,53 @@
+real   n=100 acc=51.0% s/q=7.5 skipped=0
+drop   n=100 acc=23.0% s/q=7.0 skipped=0
+pad    n=100 acc=4.0% s/q=14.7 skipped=0
+padm   n=100 acc=49.0% s/q=7.5 skipped=0
+fill   n=100 acc=0.0% s/q=15.8 skipped=0
+fillm  n=100 acc=35.0% s/q=7.2 skipped=0
+  pad vs drop: -19.0pp p=0.000157 (3/22)
+  pad vs real: -47.0pp p=1.78e-13 (1/48)
+  padm vs drop: +26.0pp p=1.29e-05 (31/5)
+  padm vs real: -2.0pp p=0.688 (2/4)
+  fill vs drop: -23.0pp p=2.38e-07 (0/23)
+  fill vs real: -51.0pp p=8.88e-16 (0/51)
+  fillm vs drop: +12.0pp p=0.0501 (22/10)
+  fillm vs real: -16.0pp p=0.00154 (4/20)
+  padm vs pad: +45.0pp p=6.82e-13 (46/1)
+  fillm vs fill: +35.0pp p=5.82e-11 (35/0)
+  drop vs real: -28.0pp p=8.36e-06 (6/34)
+== pad
+  idx 49 | The exact sentence(s from the context that answers the question is: "It [No. 2 Squadron RAAF was a Royal Australian Air Force (RAAF squadron
+  idx 97 | The context states that Levilmaz is a filmmaker and artist known for his animated comic series "Tales of Mere Existence". Therefore the draf
+  idx 53 | The draft answer: In New York City  Reasoning: The context mentions Franco Corelli had a long and fruitful partnership with the Metropolitan
+  idx  5 | The exact sentence from the context that answers the question is: "2014 S/S is the debut album of South Korean group WINNER. It was released
+  idx 33 | Yes, both Freakonomics and In the Realm of the Hackers are American documentaries.  Justification: - Freakonomics is an American documentary
+  idx 65 | The WB supernatural drama series that Rose McGowan was best known for being in is "Charmed'".  Supporting sentence(s: She is best known to t
+  idx 62 | The context provides the birth dates for both authors:  1. Adeline Virginia Woolf (née Stephen; 25 January1825 January182 2. Emma Bull (born
+  idx 51 | The answer is supported by the passage that states, "Carrefour operates in more than 30 hypermarkets in Europe, the Americas, Asia and Afric
+== padm
+  idx 38 | The answer is: No.
+  idx 61 | The answer is: Steven Spielberg (for the film "Innerspace"). However, it's important to note that this information is not directly related t
+  idx 45 | The answer is: Dirleton.
+  idx 74 | The answer is: President Bill Clinton.
+  idx 27 | The answer is: Yes, both are described as a genus.
+  idx 64 | The answer is: more than 70 (for Halliburton, not ExxonMobil).
+  idx 17 | The answer is: Yes.
+  idx 36 | The answer is: 2000.
+== fill
+  idx 17 | The answer is Armand the full sentence in this format: The answer is copied from the context, not a full sentence or any other text. Output:
+  idx 96 | The answer is: Bordan is the CEO of Viglen Ltd. The answer should be a short word or phrase copied from the context, not a full sentence or 
+  idx 12 | The answer is not supported by the passage "Oh My God" is a song by Guns N Roses released in the year 19999999999999999999999999999999999999
+  idx 79 | The answer: George V was born in the year 185 Birthday Honours on the day6 195 Birthday Honours, and made the year 3 June. The answer: Georg
+  idx 32 | The answer: Charles Nungesser and François Coli are the French ace pilot and adventurer. The answer should be short word or phrase copied fr
+  idx 68 | The answer is the episode of the context.  The answer is the context of the text. The answer is the full sentence in this format: The answer
+  idx 90 | The answer is: Andrew Jaspan, the co-founder of The Conversation. The reasoning and verification in your context, is a short phrase or sente
+  idx 77 | The answer: Alvaro the answer is supported by this context in the sentence: In the text: Alvaro Alvaro the answer is supported by this conte
+== fillm
+  idx 18 | The answer is: Nixon administration.
+  idx 39 | The answer is: Columbia University (located in New York City)
+  idx 12 | The answer is: 1999. (This is the year "Oh My God" was released on the soundtrack to the film "End of Days.")
+  idx 93 | The answer is: No.
+  idx  9 | The answer is: Yes.
+  idx 87 | The answer is: Teide National Park is located in Tenerife, and Garajonay National Park is located in La Gomera.
+  idx 42 | The answer is: 1962 (Masakazu Katsura's birth year)
+  idx 60 | The answer is: Muggsy Bogues.

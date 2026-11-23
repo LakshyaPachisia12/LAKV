@@ -1,0 +1,57 @@
+OVERNIGHT 9 FINAL REPORT (branch exp/fanin-and-malformed; Qwen2.5-7B / Mistral-7B-v0.3 / Qwen3-8B, HotpotQA distractor, hidden setting A_nopass, n=100 first 100 questions)
+
+STEP 1  PASS
+ (a) Pooled fan-in, both-children-wrong arm, 3 donor draws (95 paired non-skipped questions; skipped idx 7,13,27,44,99):
+     per-question mean correctness over draws -> 15.8% (per draw 11.6 / 18.9 / 16.8). No cache 23.2%, real children 37.9%.
+     pooled vs no cache: -7.4pp, sign-flip permutation p=0.028, bootstrap 95% CI [-13.7, -1.4]pp; questions up/down/tie 4/15/76; paired dz=-0.24.
+     pooled vs real:     -22.1pp, p=5e-6, CI [-31.6, -13.0]pp; 6/28/61; dz=-0.47.
+     Draw heterogeneity (Cochran Q over the 3 draws) Q=6.0, p=0.0498; draws disagree on 13.7% of questions.
+     Reading: a wrong two-child cache is far worse than real and modestly worse than no cache (small effect; CI excludes 0 but only just); the single-draw 11.6% overstated it. Inference is over questions; the 3 draws are replicates, not independent samples.
+     File: sendback/s3/v9_fanin_pooled.txt (script LAKV_runs/v9_pool.py).
+ (b) feat/research-extensions HAS the missing LayerProfile import: lakv/evaluator.py:446 (LayerProfile.load(profile_path) inside "if cfg_name in ABLATION_CONFIGS:" at :437; imports at :8-22 lack it). Only C_random_20_s0/1/2, C_top20, C_bottom20 are affected, and only when a profile path is given (always, via run.py).
+     v9 runs that requested these configs: main results/run_20260908_100639, run_20260908_100813 (metadata only, no results), run_20260908_100856 (partial JSON holds everything up to E_nodelta, none of the C_random/C_top20/C_bottom20 keys). Consistent with a crash at the first ablation config, but no log exists to prove it. No saved result file contains any of those five configs, so no paper number depends on the broken path; the paper simply has no such results although README.md:286 and docs/RESEARCH_PLAN.md:49-51 describe them. Fix exists only on exp/fanin-and-malformed (3069fe5).
+     File: sendback/s3/v9_step1b_layerprofile.txt.
+
+STEP 2  PASS (Qwen2.5 and Mistral)
+ Code: PipelineConfig.mask_region (default None = off), lakv/regions.py (segment layout from _run_trace, passage token span via offset mapping with exact id round-trip check), cache_corruption.hidden_mask_from_ranges, REGION_CONFIGS (A_nopass_region_passages_only hides the generated tokens; A_nopass_region_reasoning_only hides the passage tokens), run_metadata entry. 11 new CPU tests; full suite 358 passed. Commit 9ac93f2.
+ Definitions (fixed before running): passage region = hop-0 prompt tokens strictly inside "Context:\n" ... "\n\nQuestion: "; reasoning region = all generated tokens of hop 0 and hop 1 (both hops, as recommended in ablation_design.md); system/question/template tokens always visible (so attention-sink positions 0-3 are never hidden). This is my reading of "mask the reasoning region / mask the passage region"; the 3-way design with a question-only floor was NOT run.
+ Gate (5 questions x 2 arms x 2 receiving hops, eager attention): max attention weight on hidden positions = 0 exactly in every layer/head (same positions unmasked: mean mass 0.093 / 0.051, max weight 0.65 / 0.17, so the check is not vacuous). Outputs fluent in the production sdpa path (hop-0 text identical to the saved baseline). Regression: A_nopass n=20 identical to run_20261011_122408 (20/20, check PASS).
+ Qwen2.5 (baselines reused from run_20261011_122408: real 52.0, dropped 20.0):
+   arm                    acc    vs dropped (exact McNemar)    vs real                    hidden share of finalizer cache   s/q
+   passage_region_only    54.0%  +34.0pp p=1.9e-8 (37 vs 3)    +2.0pp p=0.83 (12 vs 10)   15%                               8.6
+   reasoning_region_only  56.0%  +36.0pp p=4.4e-8 (41 vs 5)    +4.0pp p=0.34 (7 vs 3)     74%                               8.5
+   passage-only vs reasoning-only: -2.0pp p=0.83 (10 vs 12).
+ Mistral (baselines from m7_mask: real 51.0, dropped 23.0; same idx; no eager mass gate and no separate regression run on Mistral):
+   passage_region_only    47.0%  +24.0pp p=3.9e-5 (29 vs 5)    -4.0pp p=0.48 (7 vs 11)    11%                               6.8
+   reasoning_region_only  51.0%  +28.0pp p=4.3e-6 (33 vs 5)    +0.0pp p=1.0 (6 vs 6)      78%                               7.0
+   passage-only vs reasoning-only: -4.0pp p=0.54 (10 vs 14).
+ Pre-registered reading (ablation_design.md): both regions >= ~40% -> redundancy, either region suffices. Neither region alone loses accuracy relative to real at n=100 (differences within noise; a 4pp difference is not separable at n=100). Caveats: hiding is by attention mask, so the reasoning text still quotes passage content and the passages still contain the answer; "redundant" is the supported statement, not "the passages carry the information" or "the reasoning carries it". The question-only floor was not run, so we do not know what the remaining system/question/template tokens carry. Mask == key deletion was verified exactly in fp32 on CPU (tests); on the real model in bf16/sdpa masked vs deleted logits give the same argmax in 6/6 cases but differ by 0.4-3.5 in max |logit| (bf16 kernel noise; not shown to be only noise). File: sendback/s3/v9_region_sdpa_equiv_*.txt.
+ Oddity: eager-attention generation (used only in the mass gate) produced a garbled hop-0 text ("LetScott Derrickson ...") unlike sdpa; not investigated. All accuracy numbers come from the sdpa path.
+
+STEP 3  PASS (with a stated interpretation)
+ No saved Qwen3 A_nopass baseline exists anywhere (saved Qwen3 runs are visible-setting config A only). I read "reproduces any saved Qwen3 baseline" as: config A n=20 reproduced the saved Qwen3 run_20261011_221317 20/20 identical (check PASS), and A_nopass n=20 was coherent (9/20, fluent). If you meant the gate should stop when no hidden baseline exists, say so; the n=100 arms below are new runs including real and dropped. Profile: profiles/run_20260909_141104/qwen3-8b_hotpotqa.json (A transmits all 36 layers).
+ (The first launch script skipped the n=100 run because a flag file was created too late; I relaunched it by hand with the same configs. No results were affected.)
+ Qwen3-8B, hidden, n=100, 0 skipped:
+   arm               acc    vs dropped                    vs real (59.0)             s/q
+   real (A_nopass)   59.0%  +36.0pp p=2.1e-7 (43 vs 7)   -                          11.3
+   dropped           23.0%  -                             -                          12.5
+   pad10             63.0%  +40.0pp p=1.5e-9 (44 vs 4)   +4.0pp p=0.125 (4 vs 0)    12.1
+   pad10 masked      63.0%  +40.0pp p=4.2e-9 (45 vs 5)   +4.0pp p=0.22 (5 vs 1)     11.5
+   fill15            55.0%  +32.0pp p=1.9e-7 (36 vs 4)   -4.0pp p=0.54 (10 vs 14)   13.3
+   fill15 masked     55.0%  +32.0pp p=6.7e-8 (35 vs 3)   -4.0pp p=0.54 (10 vs 14)   13.8
+   masked vs unmasked: pad10 +0.0pp p=1 (2 vs 2); fill15 +0.0pp p=1 (1 vs 1).
+ Unlike Qwen2.5 (unmasked pad10 22.0%, fill15 11.0%; masked 58 / 56) and Mistral (unmasked 4.0 / 0.0; masked 49 / 35) [corrected 2026-11-19: the first version of this line wrongly gave Qwen2.5 as 4.0 / 0.0], Qwen3-8B is essentially unharmed by 10% zero padding or 15% zero fill, masked or not; the mask has nothing to repair. This matches the earlier Qwen3 finding that padded/mismatched caches behave like real. All gaps between arms and real are <10pp. Raw outputs in results/v9_q3_mask (archived).
+
+STEP 4  PASS
+ Pushed exp/fanin-and-malformed to origin only (new remote branch, head 9ac93f2; 15 commits not on any remote branch; 22 files: lakv/*.py, scripts/*.py, tests/*.py, run.py; +2059/-40). Verified before pushing: git status clean; no path matching results/, .tgz, .csv, experiment_results, transcripts, or weights in the commit range. No other branch, no force. These commits are not on feat/research-extensions, which still has the LayerProfile bug.
+
+GPU time: Qwen2.5 region 29 min (+3.5 regress); Qwen3 gate 8.5 min + n=100 six arms 124 min; Mistral region 23 min; total about 3.2 h.
+Free disk C: 62 GB.
+Archives: sendback/s3_v9.tgz (result dirs), analyses in sendback/s3/v9_*.txt, scripts in LAKV_runs (v9_pool.py, v9_region_gate.py, v9_region_sdpa_equiv.py, v9_region_analysis.py, v9_q3_analysis.py, s9_*.sh).
+
+UNVERIFIED / NOT DONE
+ - Question-only floor and the 3-way region design not run; zero-attention gate run on Qwen2.5 only.
+ - Region results: one dataset, n=100; redundancy is not a mechanism.
+ - Qwen3 has no earlier hidden baseline; its real/dropped are new single runs.
+ - The cause of the Sept 2026 ablation runs ending early is inferred from partial files, not a log.
+ - Eager vs sdpa hop-0 discrepancy not investigated.

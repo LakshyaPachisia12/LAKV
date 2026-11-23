@@ -1,0 +1,6 @@
+A_nopass_region_passages_only: 100 samples, 0 skipped (0%)
+  A_nopass                     vs A_nopass_region_passages_only: n_pairs=100  acc  45.0% vs  31.0%  diff  -14.0 pp  McNemar p=0.0125  (baseline-only 21, new-only 7)
+  A_nopass_audit_dropped       vs A_nopass_region_passages_only: n_pairs=100  acc  24.0% vs  31.0%  diff   +7.0 pp  McNemar p=0.189  (baseline-only 7, new-only 14)
+A_nopass_region_reasoning_only: 100 samples, 0 skipped (0%)
+  A_nopass                     vs A_nopass_region_reasoning_only: n_pairs=100  acc  45.0% vs  40.0%  diff   -5.0 pp  McNemar p=0.18  (baseline-only 7, new-only 2)
+  A_nopass_audit_dropped       vs A_nopass_region_reasoning_only: n_pairs=100  acc  24.0% vs  40.0%  diff  +16.0 pp  McNemar p=0.00154  (baseline-only 4, new-only 20)

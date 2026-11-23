@@ -1,0 +1,8 @@
+config,accuracy,mean_compressed_mb,mean_compression_ratio,mean_layers_transmitted,mean_latency_seconds,parse_failures,malformed_output_rate,numeric_grounding_failures,mean_f1,n_correct,n_samples
+A_nopass,0.5167,138.5800,1.0000,28.0,8.98,0,0.0000,0,0.6676,155,300
+A_nopass_audit_dropped,0.1867,72.6647,1.0000,28.0,7.72,0,0.0000,0,0.2520,56,300
+A_nopass_audit_real_pad10,0.1933,148.6248,1.0000,28.0,11.91,0,0.0000,0,0.3466,58,300
+A_nopass_audit_real_fill15,0.0867,142.5690,1.0000,28.0,12.94,0,0.0000,0,0.1783,26,300
+A_nopass_audit_real_pad10_maskzero,0.5500,145.4662,1.0000,28.0,8.16,0,0.0000,0,0.6895,165,300
+A_nopass_audit_real_fill15_maskzero,0.4867,138.5903,1.0000,28.0,8.50,0,0.0000,0,0.6136,146,300
+A_nopass_audit_length_matched,0.1389,102.4432,1.0000,28.0,7.31,0,0.0000,0,0.1929,40,300

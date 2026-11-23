@@ -1,0 +1,6 @@
+qwen3 HotpotQA n=100 (visible/all-hidden rows reused from saved runs where noted in the log)
+level                    real  dropped  gap      p        discordant(real-only/dropped-only)
+0 (visible A)              63%     62%    +1pp  p=1        12 / 11   (n=100)
+1 gold hidden              60%     44%   +16pp  p=0.00904  25 / 9   (n=100)
+2 gold hidden              58%     21%   +37pp  p=2.46e-08 42 / 5   (n=100)
+all hidden (A_nopass)      59%     23%   +36pp  p=2.1e-07  43 / 7   (n=100)

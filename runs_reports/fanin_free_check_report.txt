@@ -1,0 +1,18 @@
+STEP 2 (CPU) free fan-in check, results/fanin_lm/run_20261117_114055 (95 non-skipped questions), script s2_echo.py. No generation.
+Split of the 95: LM right 11 | LM wrong & dropped right 13 (the discordant pairs) | LM wrong & dropped wrong 71.
+A. Donor-content echo (H1 / H5 / H6 "the aggregator follows the donor's content")
+   - Donor GOLD answer contained in / containing the LM prediction (donor identified by the logged donor_question, gold looked up from HotpotQA validation): 0/13 discordant; 2/71 in the other wrong group, both spurious (yes/no "no" matching a donor gold "no", and one non-answer). So genuine donor-answer echo: 0/95 (95 questions x 2 children).
+   - Prediction shares a non-question content word with a donor question: 1/13 (idx 39, "Los Angeles" vs donor question about "South Los Angeles"; gold New York City; ambiguous), 0/71, 0/11.
+   - The 13 wrong LM predictions are ordinary same-type wrong guesses (SM vs YG Entertainment, Miles Mole vs Sonic, 1895 vs 1865, Beyonce vs Usher, Los Angeles vs New York City), not donor entities. Where the real arm answers those 13, it is right in 6/13.
+   RULES OUT (as a main driver): donor facts/answers leaking into the output (matches the chain's Finding 9: bleed-through rare).
+B. Abstention (new, not in the original hypothesis list; counted with a regex for "not enough information / does not provide / cannot be determined", approximate)
+   arm              abstains /95   correct   accuracy among answered
+   dropped          0              22        23.2% (95)
+   real kv          15             36        45.0% (80)
+   shift_control    13             38        46.3% (82)
+   length_matched   23             11        15.3% (72)
+   - With no cache the aggregator never abstains (0/95: it always guesses from parametric knowledge, 23% right). With any child cache it sometimes says "not enough information" (real 15, LM 23), and abstentions are never correct (0 correct among real's 15).
+   - 23 of the 84 wrong LM predictions are abstentions (27%); only 1 of the 13 discordant pairs (idx 78) is an abstention. So abstention explains a large part of why LM is below dropped overall but NOT the 13 pairs that are right under dropped and wrong under LM (12/13 are confident wrong entities).
+   - Excluding abstentions, LM is still below dropped (15.3% on 72 answered vs 23.2% on 95; unpaired, descriptive only).
+   RULES IN: an abstention channel that exists only when a cache is present (dropped cannot abstain), and a confident-wrong-guess component. Together these give "below no cache" without any donor-content echo. It does NOT yet separate H2 (foreign question text) / H3 (two wrong children) / H4 (no other info source); those need the GPU arms.
+   Caveat: regex-based abstention count, one donor draw, n=95, descriptive. The real arm's 15 abstentions (16%) also exist, so abstention is not LM-specific, only more frequent under LM (23 vs 15; not tested).

@@ -1,0 +1,92 @@
+[run] Results will be saved to: results\necessity_smoke\run_20261116_105730
+Using the latest cached version of the dataset since hotpotqa/hotpot_qa couldn't be found on the Hugging Face Hub (offline mode is enabled).
+Found the latest cached dataset configuration 'distractor' at C:\Users\Student5\.cache\huggingface\datasets\hotpotqa___hotpot_qa\distractor\0.0.0\1908d6afbbead072334abe2965f91bd2709910ab (last modified on Wed Sep  2 11:55:50 2026).
+[run] A_hidegold1: {'spec': '_hidegold1', 'n': 10, 'mean_passages_hidden': 1.0, 'mean_gold_hidden': 1.0, 'frac_questions_with_gold_hidden': 1.0}
+[run] A_hidegold1_audit_dropped: {'spec': '_hidegold1', 'n': 10, 'mean_passages_hidden': 1.0, 'mean_gold_hidden': 1.0, 'frac_questions_with_gold_hidden': 1.0}
+[run] A_hidegold2: {'spec': '_hidegold2', 'n': 10, 'mean_passages_hidden': 2.0, 'mean_gold_hidden': 2.0, 'frac_questions_with_gold_hidden': 1.0}
+[run] A_hidegold2_audit_dropped: {'spec': '_hidegold2', 'n': 10, 'mean_passages_hidden': 2.0, 'mean_gold_hidden': 2.0, 'frac_questions_with_gold_hidden': 1.0}
+[run] A_hide20: {'spec': '_hide20', 'n': 10, 'mean_passages_hidden': 2.0, 'mean_gold_hidden': 0.6, 'frac_questions_with_gold_hidden': 0.6}
+[run] A_hide20_audit_dropped: {'spec': '_hide20', 'n': 10, 'mean_passages_hidden': 2.0, 'mean_gold_hidden': 0.6, 'frac_questions_with_gold_hidden': 0.6}
+[run] A_hide50: {'spec': '_hide50', 'n': 10, 'mean_passages_hidden': 5.0, 'mean_gold_hidden': 1.0, 'frac_questions_with_gold_hidden': 1.0}
+[run] A_hide50_audit_dropped: {'spec': '_hide50', 'n': 10, 'mean_passages_hidden': 5.0, 'mean_gold_hidden': 1.0, 'frac_questions_with_gold_hidden': 1.0}
+[run] A_hide80: {'spec': '_hide80', 'n': 10, 'mean_passages_hidden': 8.0, 'mean_gold_hidden': 1.7, 'frac_questions_with_gold_hidden': 1.0}
+[run] A_hide80_audit_dropped: {'spec': '_hide80', 'n': 10, 'mean_passages_hidden': 8.0, 'mean_gold_hidden': 1.7, 'frac_questions_with_gold_hidden': 1.0}
+[run] Loading model: Qwen/Qwen2.5-7B-Instruct (attn_implementation=sdpa) …
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:00<04:19,  1.31it/s]Loading weights:   3%|▎         | 10/339 [00:00<00:21, 15.13it/s]Loading weights:   6%|▋         | 22/339 [00:00<00:09, 34.05it/s]Loading weights:   9%|▉         | 31/339 [00:01<00:06, 45.23it/s]Loading weights:  12%|█▏        | 42/339 [00:01<00:05, 58.76it/s]Loading weights:  16%|█▌        | 54/339 [00:01<00:03, 72.88it/s]Loading weights:  19%|█▉        | 66/339 [00:01<00:03, 82.47it/s]Loading weights:  23%|██▎       | 78/339 [00:01<00:02, 89.61it/s]Loading weights:  28%|██▊       | 94/339 [00:01<00:02, 103.81it/s]Loading weights:  31%|███▏      | 106/339 [00:01<00:02, 106.91it/s]Loading weights:  35%|███▍      | 118/339 [00:01<00:02, 106.60it/s]Loading weights:  38%|███▊      | 130/339 [00:01<00:01, 108.07it/s]Loading weights:  42%|████▏     | 142/339 [00:02<00:01, 111.34it/s]Loading weights:  45%|████▌     | 154/339 [00:02<00:01, 110.24it/s]Loading weights:  50%|████▉     | 168/339 [00:02<00:01, 114.33it/s]Loading weights:  53%|█████▎    | 180/339 [00:02<00:01, 112.70it/s]Loading weights:  57%|█████▋    | 192/339 [00:02<00:01, 111.65it/s]Loading weights:  60%|██████    | 204/339 [00:02<00:01, 113.26it/s]Loading weights:  64%|██████▎   | 216/339 [00:02<00:01, 112.05it/s]Loading weights:  67%|██████▋   | 228/339 [00:02<00:00, 113.71it/s]Loading weights:  71%|███████   | 240/339 [00:02<00:00, 111.82it/s]Loading weights:  74%|███████▍  | 252/339 [00:03<00:00, 112.43it/s]Loading weights:  78%|███████▊  | 264/339 [00:03<00:00, 110.61it/s]Loading weights:  81%|████████▏ | 276/339 [00:03<00:00, 109.78it/s]Loading weights:  86%|████████▌ | 292/339 [00:03<00:00, 112.82it/s]Loading weights:  90%|████████▉ | 304/339 [00:03<00:00, 113.15it/s]Loading weights:  93%|█████████▎| 316/339 [00:03<00:00, 110.03it/s]Loading weights:  97%|█████████▋| 328/339 [00:03<00:00, 110.96it/s]Loading weights: 100%|██████████| 339/339 [00:03<00:00, 89.11it/s] 
+
+============================================================
+Running Config A_hidegold1  [hiding _hidegold1 from the receivers, hide_seed=0]
+============================================================
+Config A_hidegold1:   0%|          | 0/10 [00:00<?, ?it/s][transformers] The following generation flags are not valid and may be ignored: ['temperature', 'top_p']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+Config A_hidegold1:  10%|█         | 1/10 [00:11<01:45, 11.70s/it]Config A_hidegold1:  20%|██        | 2/10 [00:20<01:22, 10.26s/it]Config A_hidegold1:  30%|███       | 3/10 [00:33<01:18, 11.26s/it]Config A_hidegold1:  40%|████      | 4/10 [00:42<01:03, 10.59s/it]Config A_hidegold1:  50%|█████     | 5/10 [00:52<00:50, 10.19s/it]Config A_hidegold1:  60%|██████    | 6/10 [00:58<00:35,  8.91s/it]Config A_hidegold1:  70%|███████   | 7/10 [01:07<00:26,  8.95s/it]Config A_hidegold1:  80%|████████  | 8/10 [01:19<00:19,  9.93s/it]Config A_hidegold1:  90%|█████████ | 9/10 [01:27<00:09,  9.20s/it]Config A_hidegold1: 100%|██████████| 10/10 [01:36<00:00,  9.00s/it]Config A_hidegold1: 100%|██████████| 10/10 [01:36<00:00,  9.61s/it]
+
+============================================================
+Running Config A_hidegold1_audit_dropped  [hiding _hidegold1 from the receivers, hide_seed=0]
+============================================================
+Config A_hidegold1_audit_dropped:   0%|          | 0/10 [00:00<?, ?it/s]Config A_hidegold1_audit_dropped:  10%|█         | 1/10 [00:07<01:03,  7.01s/it]Config A_hidegold1_audit_dropped:  20%|██        | 2/10 [00:16<01:08,  8.50s/it]Config A_hidegold1_audit_dropped:  30%|███       | 3/10 [00:24<00:56,  8.03s/it]Config A_hidegold1_audit_dropped:  40%|████      | 4/10 [00:33<00:51,  8.60s/it]Config A_hidegold1_audit_dropped:  50%|█████     | 5/10 [00:40<00:39,  7.88s/it]Config A_hidegold1_audit_dropped:  60%|██████    | 6/10 [00:46<00:28,  7.22s/it]Config A_hidegold1_audit_dropped:  70%|███████   | 7/10 [00:54<00:23,  7.70s/it]Config A_hidegold1_audit_dropped:  80%|████████  | 8/10 [01:03<00:16,  8.07s/it]Config A_hidegold1_audit_dropped:  90%|█████████ | 9/10 [01:10<00:07,  7.59s/it]Config A_hidegold1_audit_dropped: 100%|██████████| 10/10 [01:16<00:00,  7.34s/it]Config A_hidegold1_audit_dropped: 100%|██████████| 10/10 [01:16<00:00,  7.69s/it]
+
+============================================================
+Running Config A_hidegold2  [hiding _hidegold2 from the receivers, hide_seed=0]
+============================================================
+Config A_hidegold2:   0%|          | 0/10 [00:00<?, ?it/s]Config A_hidegold2:  10%|█         | 1/10 [00:10<01:37, 10.82s/it]Config A_hidegold2:  20%|██        | 2/10 [00:23<01:33, 11.65s/it]Config A_hidegold2:  30%|███       | 3/10 [00:32<01:15, 10.80s/it]Config A_hidegold2:  40%|████      | 4/10 [00:42<01:02, 10.45s/it]Config A_hidegold2:  50%|█████     | 5/10 [00:50<00:47,  9.44s/it]Config A_hidegold2:  60%|██████    | 6/10 [00:56<00:33,  8.36s/it]Config A_hidegold2:  70%|███████   | 7/10 [01:04<00:24,  8.31s/it]Config A_hidegold2:  80%|████████  | 8/10 [01:16<00:18,  9.40s/it]Config A_hidegold2:  90%|█████████ | 9/10 [01:24<00:08,  8.82s/it]Config A_hidegold2: 100%|██████████| 10/10 [01:31<00:00,  8.41s/it]Config A_hidegold2: 100%|██████████| 10/10 [01:31<00:00,  9.17s/it]
+
+============================================================
+Running Config A_hidegold2_audit_dropped  [hiding _hidegold2 from the receivers, hide_seed=0]
+============================================================
+Config A_hidegold2_audit_dropped:   0%|          | 0/10 [00:00<?, ?it/s]Config A_hidegold2_audit_dropped:  10%|█         | 1/10 [00:06<01:02,  6.92s/it]Config A_hidegold2_audit_dropped:  20%|██        | 2/10 [00:17<01:11,  8.97s/it]Config A_hidegold2_audit_dropped:  30%|███       | 3/10 [00:24<00:55,  7.99s/it]Config A_hidegold2_audit_dropped:  40%|████      | 4/10 [00:33<00:50,  8.38s/it]Config A_hidegold2_audit_dropped:  50%|█████     | 5/10 [00:40<00:39,  7.87s/it]Config A_hidegold2_audit_dropped:  60%|██████    | 6/10 [00:46<00:29,  7.31s/it]Config A_hidegold2_audit_dropped:  70%|███████   | 7/10 [00:54<00:22,  7.48s/it]Config A_hidegold2_audit_dropped:  80%|████████  | 8/10 [01:02<00:15,  7.79s/it]Config A_hidegold2_audit_dropped:  90%|█████████ | 9/10 [01:09<00:07,  7.38s/it]Config A_hidegold2_audit_dropped: 100%|██████████| 10/10 [01:15<00:00,  7.17s/it]Config A_hidegold2_audit_dropped: 100%|██████████| 10/10 [01:15<00:00,  7.58s/it]
+
+============================================================
+Running Config A_hide20  [hiding _hide20 from the receivers, hide_seed=0]
+============================================================
+Config A_hide20:   0%|          | 0/10 [00:00<?, ?it/s]Config A_hide20:  10%|█         | 1/10 [00:09<01:25,  9.45s/it]Config A_hide20:  20%|██        | 2/10 [00:22<01:31, 11.41s/it]Config A_hide20:  30%|███       | 3/10 [00:34<01:22, 11.81s/it]Config A_hide20:  40%|████      | 4/10 [00:46<01:10, 11.72s/it]Config A_hide20:  50%|█████     | 5/10 [00:54<00:52, 10.42s/it]Config A_hide20:  60%|██████    | 6/10 [01:03<00:39,  9.97s/it]Config A_hide20:  70%|███████   | 7/10 [01:12<00:29,  9.84s/it]Config A_hide20:  80%|████████  | 8/10 [01:24<00:20, 10.47s/it]Config A_hide20:  90%|█████████ | 9/10 [01:32<00:09,  9.63s/it]Config A_hide20: 100%|██████████| 10/10 [01:39<00:00,  8.90s/it]Config A_hide20: 100%|██████████| 10/10 [01:39<00:00,  9.98s/it]
+
+============================================================
+Running Config A_hide20_audit_dropped  [hiding _hide20 from the receivers, hide_seed=0]
+============================================================
+Config A_hide20_audit_dropped:   0%|          | 0/10 [00:00<?, ?it/s]Config A_hide20_audit_dropped:  10%|█         | 1/10 [00:06<01:01,  6.84s/it]Config A_hide20_audit_dropped:  20%|██        | 2/10 [00:17<01:11,  8.90s/it]Config A_hide20_audit_dropped:  30%|███       | 3/10 [00:25<00:59,  8.56s/it]Config A_hide20_audit_dropped:  40%|████      | 4/10 [00:33<00:51,  8.53s/it]Config A_hide20_audit_dropped:  50%|█████     | 5/10 [00:40<00:40,  8.02s/it]Config A_hide20_audit_dropped:  60%|██████    | 6/10 [00:46<00:28,  7.18s/it]Config A_hide20_audit_dropped:  70%|███████   | 7/10 [00:53<00:21,  7.23s/it]Config A_hide20_audit_dropped:  80%|████████  | 8/10 [01:02<00:15,  7.57s/it]Config A_hide20_audit_dropped:  90%|█████████ | 9/10 [01:09<00:07,  7.38s/it]Config A_hide20_audit_dropped: 100%|██████████| 10/10 [01:16<00:00,  7.29s/it]Config A_hide20_audit_dropped: 100%|██████████| 10/10 [01:16<00:00,  7.62s/it]
+
+============================================================
+Running Config A_hide50  [hiding _hide50 from the receivers, hide_seed=0]
+============================================================
+Config A_hide50:   0%|          | 0/10 [00:00<?, ?it/s]Config A_hide50:  10%|█         | 1/10 [00:09<01:21,  9.04s/it]Config A_hide50:  20%|██        | 2/10 [00:22<01:35, 11.88s/it]Config A_hide50:  30%|███       | 3/10 [00:34<01:22, 11.82s/it]Config A_hide50:  40%|████      | 4/10 [00:47<01:13, 12.24s/it]Config A_hide50:  50%|█████     | 5/10 [00:55<00:53, 10.64s/it]Config A_hide50:  60%|██████    | 6/10 [01:01<00:36,  9.16s/it]Config A_hide50:  70%|███████   | 7/10 [01:12<00:28,  9.62s/it]Config A_hide50:  80%|████████  | 8/10 [01:21<00:19,  9.56s/it]Config A_hide50:  90%|█████████ | 9/10 [01:27<00:08,  8.42s/it]Config A_hide50: 100%|██████████| 10/10 [01:34<00:00,  7.94s/it]Config A_hide50: 100%|██████████| 10/10 [01:34<00:00,  9.44s/it]
+
+============================================================
+Running Config A_hide50_audit_dropped  [hiding _hide50 from the receivers, hide_seed=0]
+============================================================
+Config A_hide50_audit_dropped:   0%|          | 0/10 [00:00<?, ?it/s]Config A_hide50_audit_dropped:  10%|█         | 1/10 [00:08<01:16,  8.53s/it]Config A_hide50_audit_dropped:  20%|██        | 2/10 [00:17<01:11,  8.89s/it]Config A_hide50_audit_dropped:  30%|███       | 3/10 [00:24<00:55,  7.88s/it]Config A_hide50_audit_dropped:  40%|████      | 4/10 [00:32<00:48,  8.15s/it]Config A_hide50_audit_dropped:  50%|█████     | 5/10 [00:39<00:37,  7.49s/it]Config A_hide50_audit_dropped:  60%|██████    | 6/10 [00:45<00:27,  6.96s/it]Config A_hide50_audit_dropped:  70%|███████   | 7/10 [00:53<00:21,  7.32s/it]Config A_hide50_audit_dropped:  80%|████████  | 8/10 [01:00<00:14,  7.45s/it]Config A_hide50_audit_dropped:  90%|█████████ | 9/10 [01:07<00:07,  7.10s/it]Config A_hide50_audit_dropped: 100%|██████████| 10/10 [01:14<00:00,  7.12s/it]Config A_hide50_audit_dropped: 100%|██████████| 10/10 [01:14<00:00,  7.44s/it]
+
+============================================================
+Running Config A_hide80  [hiding _hide80 from the receivers, hide_seed=0]
+============================================================
+Config A_hide80:   0%|          | 0/10 [00:00<?, ?it/s]Config A_hide80:  10%|█         | 1/10 [00:09<01:24,  9.44s/it]Config A_hide80:  20%|██        | 2/10 [00:17<01:10,  8.87s/it]Config A_hide80:  30%|███       | 3/10 [00:25<00:57,  8.16s/it]Config A_hide80:  40%|████      | 4/10 [00:37<00:57,  9.59s/it]Config A_hide80:  50%|█████     | 5/10 [00:44<00:44,  8.82s/it]Config A_hide80:  60%|██████    | 6/10 [00:49<00:30,  7.63s/it]Config A_hide80:  70%|███████   | 7/10 [00:58<00:23,  7.96s/it]Config A_hide80:  80%|████████  | 8/10 [01:05<00:15,  7.77s/it]Config A_hide80:  90%|█████████ | 9/10 [01:12<00:07,  7.36s/it]Config A_hide80: 100%|██████████| 10/10 [01:18<00:00,  7.03s/it]Config A_hide80: 100%|██████████| 10/10 [01:18<00:00,  7.85s/it]
+
+============================================================
+Running Config A_hide80_audit_dropped  [hiding _hide80 from the receivers, hide_seed=0]
+============================================================
+Config A_hide80_audit_dropped:   0%|          | 0/10 [00:00<?, ?it/s]Config A_hide80_audit_dropped:  10%|█         | 1/10 [00:07<01:10,  7.83s/it]Config A_hide80_audit_dropped:  20%|██        | 2/10 [00:16<01:06,  8.36s/it]Config A_hide80_audit_dropped:  30%|███       | 3/10 [00:26<01:02,  8.95s/it]Config A_hide80_audit_dropped:  40%|████      | 4/10 [00:34<00:52,  8.73s/it]Config A_hide80_audit_dropped:  50%|█████     | 5/10 [00:40<00:39,  7.87s/it]Config A_hide80_audit_dropped:  60%|██████    | 6/10 [00:46<00:28,  7.18s/it]Config A_hide80_audit_dropped:  70%|███████   | 7/10 [00:54<00:21,  7.20s/it]Config A_hide80_audit_dropped:  80%|████████  | 8/10 [01:01<00:14,  7.18s/it]Config A_hide80_audit_dropped:  90%|█████████ | 9/10 [01:07<00:06,  6.76s/it]Config A_hide80_audit_dropped: 100%|██████████| 10/10 [01:13<00:00,  6.68s/it]Config A_hide80_audit_dropped: 100%|██████████| 10/10 [01:13<00:00,  7.35s/it]
+
+Config                | Accuracy | KV/hop (MB) | Comp Ratio | Layers Sent | Latency(s)
+--------------------------------------------------------------------------------------
+A_hidegold1           |    40.0% |   154.17 MB |     1.00x |    28/28     |      9.6s
+                        mean F1: 40.0%
+A_hidegold1_audit_dropped|    40.0% |   100.11 MB |     1.00x |    28/28     |      7.7s
+                        mean F1: 49.7%
+A_hidegold2           |    30.0% |   151.40 MB |     1.00x |    28/28     |      9.2s
+                        mean F1: 37.5%
+A_hidegold2_audit_dropped|    30.0% |    97.34 MB |     1.00x |    28/28     |      7.6s
+                        mean F1: 42.5%
+A_hide20              |    30.0% |   148.82 MB |     1.00x |    28/28     |     10.0s
+                        mean F1: 35.7%
+A_hide20_audit_dropped|    30.0% |    94.17 MB |     1.00x |    28/28     |      7.6s
+                        mean F1: 39.7%
+A_hide50              |    40.0% |   132.78 MB |     1.00x |    28/28     |      9.4s
+                        mean F1: 45.7%
+A_hide50_audit_dropped|    30.0% |    78.25 MB |     1.00x |    28/28     |      7.4s
+                        mean F1: 39.7%
+A_hide80              |    40.0% |   118.76 MB |     1.00x |    28/28     |      7.8s
+                        mean F1: 47.7%
+A_hide80_audit_dropped|    30.0% |    65.71 MB |     1.00x |    28/28     |      7.3s
+                        mean F1: 35.7%
+
+[Evaluator] Results saved to results\necessity_smoke\run_20261116_105730/

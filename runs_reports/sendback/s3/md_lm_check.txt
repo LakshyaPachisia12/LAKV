@@ -1,0 +1,49 @@
+== self-replay validation ==
+GATE: PASS   rule: >= 95 of 100 answers agree AND not_comparable == 0 (cosine is diagnostic only)
+      answers agree: 97 of 100   not_comparable: 0
+DIAGNOSTICS (non-gating; cosine / abs diff / rel L2 of rebuilt vs real caches, raw-text identity, McNemar):
+{
+  "n_pairs": 100,
+  "identical_answer_frac": 0.89,
+  "accuracy_base": 0.56,
+  "accuracy_replay": 0.54,
+  "mcnemar_p": 0.5,
+  "n_discordant": 2,
+  "rebuild_vs_real": {
+    "1": {
+      "n": 100,
+      "min_cosine_worst": 0.9988451600074768,
+      "max_abs_diff_worst": 18.859375,
+      "max_abs_diff_median": 2.83984375,
+      "max_rel_l2_worst": 0.048070210963487625
+    },
+    "2": {
+      "n": 100,
+      "min_cosine_worst": 0.9983819723129272,
+      "max_abs_diff_worst": 17.609375,
+      "max_abs_diff_median": 4.0,
+      "max_rel_l2_worst": 0.056878022849559784
+    }
+  },
+  "n_rebuild_logs": 200
+}
+== A_audit_self_replay ==
+{
+  "n_samples": 100,
+  "n_skipped": 0,
+  "n_substitutions": 200,
+  "skip_reasons": [],
+  "violations": []
+}
+== A_audit_length_matched ==
+{
+  "n_samples": 100,
+  "n_skipped": 8,
+  "n_substitutions": 184,
+  "skip_reasons": [
+    "no donor within 5% of target length"
+  ],
+  "len_ratio_min": 0.9505807814149947,
+  "len_ratio_max": 1.0494991160872127,
+  "violations": []
+}

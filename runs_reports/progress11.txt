@@ -1,0 +1,8 @@
+STEP 1 PASS (CPU): both MuSiQue (dgslibisey, 259MB) and 2WikiMultihopQA (framolfese, 371MB) already in HF cache, nothing downloaded. Chosen: 2WikiMultihopQA validation (12576 q): same 10-passage context.title/sentences layout as HotpotQA, 601 words/context (HotpotQA 910), gold labelled via supporting_facts titles (2 gold in 9825 q, 4 gold in 2751 bridge_comparison q; all gold titles present in context). MuSiQue: 20 passages (~1570 words), 2/3/4 gold, would need a new loader+format. run.py already has load_2wikimultihopqa (no gold_titles yet).
+STEP 1 NOTE: gold-hide code (necessity_curve.py, hidegold1/2) is NOT on exp/fanin-and-malformed; it lives on detached commits 499064a/859e2d2 in worktree relay-necessity-curve (GPU-validated on HotpotQA in overnight 2). Merge conflicts in pipeline.py/run.py/run_metadata.py. Plan: port those two commits' hide code only, by hand, opt-in, with golden-prompt tests as the regression guard.
+STEP 2 PASS: code ported+2wiki gold_titles opt-in; pytest 430 passed; regression A_nopass/A_nopass_audit_dropped n=20 identical to run_20261011_122408 (20/20 each); commits 84ddcab + c0802cb; not pushed
+STEP 3 PASS: 2wiki Qwen2.5 n=20: A 70% (14/20), A_nopass 55% (11/20), A_nopass_dropped 20% (4/20); coherent, 0 empty; ~10.6 s/q. Projection step4 12 arms ~3.3h
+STEP 4 projection check after first arm: 16 min/arm -> ~3.2h total for 12 arms (<4h), continuing. started 21:58:57
+STEP 4 PASS: 12 arms n=100 0 skipped, 3h16m (21:58:57-01:15:07); analysis sendback/s4/v11_2wiki_q25_analysis.txt; archive sendback/s4_v11.tgz
+STEP 5 SKIPPED (time budget): GPU used ~3.5h (regress+gate ~16min, main 3h16m); 6 Mistral arms ~70 min would exceed 4h total
+STEP 6 PASS: final_report11.txt written

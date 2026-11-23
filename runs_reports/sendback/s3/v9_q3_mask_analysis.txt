@@ -1,0 +1,53 @@
+real   n=100 acc=59.0% s/q=11.3 skipped=0
+drop   n=100 acc=23.0% s/q=12.5 skipped=0
+pad    n=100 acc=63.0% s/q=12.1 skipped=0
+padm   n=100 acc=63.0% s/q=11.5 skipped=0
+fill   n=100 acc=55.0% s/q=13.3 skipped=0
+fillm  n=100 acc=55.0% s/q=13.8 skipped=0
+  pad vs drop: +40.0pp p=1.51e-09 (44/4)
+  pad vs real: +4.0pp p=0.125 (4/0)
+  padm vs drop: +40.0pp p=4.21e-09 (45/5)
+  padm vs real: +4.0pp p=0.219 (5/1)
+  fill vs drop: +32.0pp p=1.86e-07 (36/4)
+  fill vs real: -4.0pp p=0.541 (10/14)
+  fillm vs drop: +32.0pp p=6.68e-08 (35/3)
+  fillm vs real: -4.0pp p=0.541 (10/14)
+  padm vs pad: +0.0pp p=1 (2/2)
+  fillm vs fill: +0.0pp p=1 (1/1)
+  drop vs real: -36.0pp p=2.1e-07 (7/43)
+== pad
+  idx 49 | The answer is: English Electric Canberra
+  idx 97 | The answer is: Lev Yilmaz
+  idx 53 | The answer is: Rome.
+  idx  5 | The answer is: YG Entertainment.
+  idx 33 | The answer is: No.
+  idx 65 | The answer is: Charmed.
+  idx 62 | The answer is: Virginia Woolf.
+  idx 51 | The answer is: 1,462
+== padm
+  idx 38 | The answer is: No.
+  idx 61 | The answer is: not explicitly stated
+  idx 45 | The answer is: Yellowcraig
+  idx 74 | The answer is: William Jefferson Clinton
+  idx 27 | The answer is: genus.
+  idx 64 | The answer is: more than 70 countries.
+  idx 17 | The answer is: Opera composers.
+  idx 36 | The answer is: 2000.
+== fill
+  idx 17 | The answer is: Yes.
+  idx 96 | The answer is: IT products and services.
+  idx 12 | The answer is: 1999.
+  idx 79 | The answer is: 1865.
+  idx 32 | The answer is: Charles Nungesser
+  idx 68 | The answer is: Brian Doyle-Murray.
+  idx 90 | The answer is: The Conversation.
+  idx 77 | The answer is: Ais.
+== fillm
+  idx 18 | The answer is: 1969–1974.
+  idx 39 | The answer is: Muncie.
+  idx 12 | The answer is: 1999.
+  idx 93 | The answer is: no.
+  idx  9 | The answer is: United States.
+  idx 87 | The answer is: La Gomera and Tenerife.
+  idx 42 | The answer is: 1962.
+  idx 60 | The answer is: shortest player ever to play in the National Basketball Association.

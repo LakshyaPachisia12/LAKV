@@ -1,0 +1,6 @@
+STEP 3 | zero-mass CPU exit=0 | 12:34:55
+STEP 1 | dose sanity run exit=0 | start 12:31:21 end 12:40:00
+STEP 1 | PASS: 1% not garbage for pad or fill. pad: coherent<=5%, garbage at 10%; fill: coherent through 10%, garbage by 25% (earlier sanity). doses pad 5/7/10, fill 10/15/25 | 12:41:00
+STEP 3 | zero-mass control exit=0 | 12:42:21
+STEP 2 | dose p1 run exit=0 | start 12:41:01 end 15:05:31
+STEP 2 | analysis+archive done | STEP 4 | final_report5.txt written | 15:07:09

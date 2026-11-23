@@ -1,0 +1,9 @@
+Fan-in H3 arms (Qwen2.5, HotpotQA, n=100, aggregator sees only the question), exact McNemar on non-skipped pairs. Saved arms from fanin_lm (kv 37/100, dropped 25/100, both-children LM seed0 11.6% on 95). kv rerun == saved 100/100.
+arm                non-skipped  acc      vs dropped (p, arm-only/dropped-only)   vs real (p, a/b)        s/q
+child0 only (seed0)   98        34.7%    +11.2pp p=0.052 (19/8)                  -3.1pp p=0.25 (0/3)     5.9
+child1 only (seed0)   96        38.5%    +14.6pp p=0.020 (23/9)                  +1.0pp p=1.0 (21/20)    6.1
+both, seed 0 (earlier) 95       11.6%    -11.6pp p=0.0074 (2/13)                 -26.3pp p=4.2e-7 (1/26)  5.5
+both, seed 1          95        18.9%    -4.2pp p=0.39 (4/8)                     -18.9pp p=9.1e-4 (5/23) 5.9
+both, seed 2          95        16.8%    -6.3pp p=0.11 (2/8)                     -21.1pp p=3.3e-4 (5/25) 6.1
+both seed1 vs seed0: +7.4pp p=0.039 (8/1); seed2 vs seed0: +5.3pp p=0.18 (7/2).
+Skipped idx: child0 {13,27}; child1 {7,27,44,99}; seeds 1,2 {7,13,27,44,99} (same as seed 0). Checker PASS on all four (98/96/190/190 substitutions).

@@ -1,0 +1,56 @@
+FINAL REPORT 4 (2026-11-17)  branch exp/fanin-and-malformed (7 commits incl. a56ae65 latency logging), nothing pushed, main checkout clean.
+STEP 1 FAIL (gate)  corruption sanity: pad25, pad50, fill25, fillhead50 produce incoherent output; trunc25/50 coherent. Steps 5-6 of the plan (dose-response) STOPPED as instructed.
+STEP 2 PASS  fan-in probe
+STEP 3 PASS  delegation full run
+STEP 4 PASS  fan-in full run
+STEP 5 SKIPPED (Step 1 gate)
+
+STEP 1  A_nopass, Qwen2.5, 5 questions (idx 0-4), results/sanity_corrupt; full outputs in sendback\s3\sanity_corrupt_report.txt
+ arm            example cache lengths (q0, hop1 / hop2)              modified range (hop1 / hop2)      coherent answers   mean s/q
+ A_nopass       -                                                     -                                5/5                12.4
+ pad25          1534->2045 / 2533->3377                               [1534,2045) / [2533,3377) zeros   0/5 (multilingual/code-token garbage)  24.0
+ pad50          1534->3068 / 3667->7334                               [1534,3068) / [3667,7334) zeros   0/5 (garbage; one repeated-pattern flag)  36.8
+ trunc25        1534->1150 / 1382->1036                               removed [1150,1534) / [1036,1382) 5/5 (short 'The answer is: ...' text)  13.2
+ trunc50        1534->767  / 971->485                                 removed [767,1534) / [485,971)     5/5                12.0
+ fill25         1534->1534 / 1883->1883                               [1150,1534) / [1412,1883) zeroed   1/5 coherent (idx 2); 4/5 garbled   23.3
+ fillhead50     1534->1534 / 1667->1667                               [0,767) / [0,834) zeroed           1/5 coherent (idx 0); 2 zero-run loops ("000..."), 2 garbled   20.9
+ accuracy 0/5 for every corrupted arm (A_nopass 1/5, n=5: not informative). No empty outputs. Rule flags: pad50 idx1 and fillhead50 idx2,3 (repetition patterns); the rest of the garbage passed the simple rules but is plainly incoherent by eye.
+ Position ids verified LIVE (forward pre-hook, sendback\s3\poscheck.txt): at every receiver prefill position_ids start == injected cache length for pad25 (2045, 3377), trunc25 (1150, 1036), fill25 (1534, 1883). The operator logs match their definitions (n_modified, lengths, ranges; K max after zeroing = 0.0).
+ CAUSE (not fixed): the code path and operators are behaving as designed; the garbage is the model's response to zero-filled positions inside the cache (hop 1 garbage then feeds hop 2). Zero-free corruption (truncation) leaves output coherent even at 50%. Same garbled-multilingual signature as the zeroed/random audits. Mechanism (zero K gives attention logit 0, so zeros still receive softmax mass) is a hypothesis, untested. Implication: at 25% pad/fill accuracy is already at the floor, so a 10/25/50 dose-response would show a cliff, not a slope; weaker doses (e.g. 2/5/10/15%) for pad/fill would be needed. I did not run Step 5 because the gate said stop; say if you want it adjusted and run.
+
+STEP 2  fan-in probe (5 questions, pool 20 questions, results/fanin_probe)
+ kv 7.3 s/q, length_matched 7.9 s/q (1/5 skipped = 20%, tiny pool), shift_control 7.8 s/q (1/5 skipped). Checker RESULT: PASS (8 substitutions, 0 pad/trunc, ratios 0.954-0.989). Pool 2.3 GB for 20 questions = about 115 MB/question (11 GB for 100, confirmed in Step 4: 11 GB). Full-run estimate was 1.1 GPU-h; actual 46 min.
+
+STEP 3  delegation (RLM+KV), Qwen2.5 HotpotQA, n=100 sessions, pool = 100 held-out sessions (idx 100-199) -> 135 answer regions, 319 MB, built in 21 min (12.6 s/session). Run 10:40-11:40 (60 min incl. pool). Skip 5/100 (5%, under 30%). Checker PASS (139 substitutions). Archived s3_rlm_lm.tgz; pool deleted.
+ new run: real kv EM 23.0% (100); length_matched 21.1% non-skipped (95), 20.0% full-n. Reproducibility: new real kv raw_answer identical to saved run_20260916_203322 on 49/50 sessions (EM 24.0% = 24.0%).
+ Paired exact McNemar, length_matched vs saved baseline arms (idx 0-49, 48 non-skipped pairs), EM:
+   arm                 baseline acc  lm acc   diff     p        (baseline-only / lm-only)
+   real kv (saved)     22.9%         22.9%    0.0pp    1.0      2 / 2
+   text                22.9%         22.9%    0.0pp    1.0      2 / 2
+   zeroed              8.3%          22.9%    +14.6pp  0.0156   0 / 7
+   random              6.2%          22.9%    +16.7pp  0.0078   0 / 8
+   old padded mismatched 10.4%       22.9%    +12.5pp  0.031    0 / 6
+   this-run real kv (95 pairs): 23.2% vs 21.1%, -2.1pp, p=0.73 (5 / 3)
+ Finished-without-timeout: lm 70.8% vs real 77.1% (p=0.51), text 85.4% (p=0.065), zeroed 29.2% (p=1e-5), random 25.0% (p=5e-7), old padded mismatched 56.2% (p=0.19; this-run real 76.8% vs lm 74.7%, p=0.82). Timeouts lm 24/95.
+ Reading: with a length-matched wrong answer region the delegation loop behaves like real (EM and completion), and significantly better than zeroed, random and the old padded arm. mean s/session: kv 12.3, length_matched 10.6.
+
+STEP 4  fan-in (results/fanin_lm, n=100, pool 100 questions = 11 GB, deleted after archive s3_fanin_lm.tgz). Run 11:40-12:26 (46 min incl. pool). Skip 5/100 for length_matched and shift_control (checker PASS, 190 substitutions). kv reproduced the saved run_20261009_125426 100/100 bit-identically (EM 37.0, dropped 25.0).
+ arm                      n scored  EM        mean F1  s/q
+ real kv                  100       37.0%     0.466    5.4
+ dropped                  100       25.0%     0.334    5.4
+ length_matched           95        11.6%     0.187    5.5   (full-n, skips wrong: 11.0%)
+ shift_control            95        40.0%     0.496    5.4   (38.0% full-n)
+ saved old padded mismatched (run_20261009_125426)  8.0% (7.4% on the 95)
+ Paired exact McNemar on the 95 non-skipped:
+   length_matched vs real 37.9% -> 11.6%: -26.3pp p=4.2e-07 (26 / 1);  vs dropped 23.2%: -11.6pp p=0.0074 (13 / 2);  vs old padded mismatched 7.4%: +4.2pp p=0.125 (0 / 4)
+   shift_control  vs real: +2.1pp p=0.5 (0 / 2);  vs dropped: +16.8pp p=0.007 (8 / 24);  vs old padded: +32.6pp p=8e-9
+   length_matched vs shift_control: -28.4pp p=1.1e-07 (28 / 1)
+ Reading: in the fan-in a clean, unpadded wrong cache is still far below no cache (11.6% vs 23.2%), so the fan-in "wrong is worse than none" result does NOT disappear with length matching (unlike the sequential chain, where length-matched equalled dropped). The up-to-5% RoPE position drift is ruled out as the cause (shift_control = real).
+
+FREE DISK C: 59.8 GB. Pools kept (tiny): fanin_probe 2.3 GB, rlm_probe. Pools deleted: rlm_lm, fanin_lm.
+UNVERIFIED / CAVEATS
+ - Step 1 used 5 questions; the garbled/coherent split is clear but accuracy numbers are not usable. Incoherence rule was applied by eye plus a crude loop rule.
+ - fan-in length_matched donors come from different questions' child caches; ~0.99 length ratio but different passage halves; a wrong-content effect and a "donor child cache with a different prompt" effect are not separated.
+ - Delegation: only 48 pairs against the saved baseline (n=50) and the saved arms ran on a different machine; 49/50 identical real sessions.
+ - No dose-response data exist; Step 5 not run. The pad/fill collapse at 25% means the planned doses would need revising.
+ - Mistral/Qwen3 not tested for the new fan-in/delegation arms.

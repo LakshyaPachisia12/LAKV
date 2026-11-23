@@ -1,0 +1,71 @@
+== self-replay validation ==
+GATE: PASS   rule: >= 9 of 10 answers agree AND not_comparable == 0 (cosine is diagnostic only)
+      answers agree: 9 of 10   not_comparable: 0
+DIAGNOSTICS (non-gating; cosine / abs diff / rel L2 of rebuilt vs real caches, raw-text identity, McNemar):
+{
+  "n_pairs": 10,
+  "identical_answer_frac": 0.9,
+  "accuracy_base": 0.4,
+  "accuracy_replay": 0.4,
+  "mcnemar_p": 1.0,
+  "n_discordant": 0,
+  "rebuild_vs_real": {
+    "1": {
+      "n": 10,
+      "min_cosine_worst": 0.999323844909668,
+      "max_abs_diff_worst": 4.9296875,
+      "max_abs_diff_median": 2.62890625,
+      "max_rel_l2_worst": 0.03676891699433327
+    },
+    "2": {
+      "n": 10,
+      "min_cosine_worst": 0.9991762638092041,
+      "max_abs_diff_worst": 7.78125,
+      "max_abs_diff_median": 4.0,
+      "max_rel_l2_worst": 0.040589891374111176
+    }
+  },
+  "n_rebuild_logs": 20
+}
+== A_audit_length_matched ==
+{
+  "n_samples": 10,
+  "n_skipped": 0,
+  "n_substitutions": 20,
+  "skip_reasons": [],
+  "len_ratio_min": 0.9522184300341296,
+  "len_ratio_max": 1.0437956204379562,
+  "violations": []
+}
+== A_audit_matched_passages ==
+{
+  "n_samples": 10,
+  "n_skipped": 0,
+  "n_substitutions": 20,
+  "skip_reasons": [],
+  "len_ratio_min": 0.9662594531704479,
+  "len_ratio_max": 1.0116206030150754,
+  "hop0_differs_from_greedy_rate": 1.0,
+  "violations": []
+}
+== A_audit_matched_wrong_answer ==
+{
+  "n_samples": 10,
+  "n_skipped": 6,
+  "n_substitutions": 8,
+  "skip_reasons": [
+    "distractor_failed"
+  ],
+  "len_ratio_min": 0.9488074461896452,
+  "len_ratio_max": 1.0807419530823785,
+  "defends_distractor_rate": 0.75,
+  "violations": []
+}
+== A_audit_self_replay ==
+{
+  "n_samples": 10,
+  "n_skipped": 0,
+  "n_substitutions": 20,
+  "skip_reasons": [],
+  "violations": []
+}

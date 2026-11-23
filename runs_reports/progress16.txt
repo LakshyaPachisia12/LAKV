@@ -1,0 +1,5 @@
+STEP 1 SKIPPED (user request)
+STEP 2 PASS (only OS build changed across the reboot; GPU driver version unrecorded)
+STEP 3 q25_2wiki | ident rc=0 | 07:17:45-07:46:01
+STEP 3 q3_2wiki | ident rc=0 | 07:46:01-08:22:08
+STEP 3 mis_hotpot | ident rc=0 | 08:22:08-08:44:06

@@ -1,0 +1,6 @@
+mistral HotpotQA n=100 (visible/all-hidden rows reused from saved runs where noted in the log)
+level                    real  dropped  gap      p        discordant(real-only/dropped-only)
+0 (visible A)              53%     49%    +4pp  p=0.454    10 / 6   (n=100)
+1 gold hidden              48%     32%   +16pp  p=0.00154  20 / 4   (n=100)
+2 gold hidden              44%     24%   +20pp  p=0.000821 27 / 7   (n=100)
+all hidden (A_nopass)      51%     23%   +28pp  p=8.36e-06 34 / 6   (n=100)

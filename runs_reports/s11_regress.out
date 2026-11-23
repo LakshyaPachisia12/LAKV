@@ -1,0 +1,4 @@
+run exit=0
+check A_nopass exit=0
+check A_nopass_audit_dropped exit=0
+DONE

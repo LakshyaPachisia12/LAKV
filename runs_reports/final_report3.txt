@@ -1,0 +1,54 @@
+FINAL REPORT 3 (2026-11-17)
+STEP 1 PASS  padding-size analysis (CPU); malformed_cache_design.md updated (section 6b, pad definition, fillhead, pass 1 = 11 arms). Dose levels 10/25/50 unchanged.
+STEP 2 PASS  length scan (CPU)
+STEP 3 PASS  branch exp/fanin-and-malformed (from exp/matched-donor 885f614), 5 commits, NOT pushed: 121abd1 corruption operators, db332ae fan-in length_matched + shift_control, d9b68b3 RLM answer-region donors, 908ab83 RLM script, 02ca3b9 checker. Full pytest: 323 passed (277 original unchanged + 46 new). Chain length_matched arm unchanged (regression-guard test: log keys, unmodified donor, skip, names).
+STEP 4 PASS  10-session RLM probe ran end to end (exit 0), checker RESULT: PASS (4 substitutions, 0 pad/trunc, all within 5%).
+
+STEP 1 TABLE: old mismatched arm, fraction of target positions padded or truncated (|donor-target|/target; target lengths exact, donor lengths ESTIMATED: exact donor prompt + median generated length). Pooled over runs, hop1/hop2:
+ model        <10%     10-25%   25-50%   >50%    median      p90
+ Qwen2.5-7B   29/33%   34/31%   28/27%   9/9%    17.6/17.3%  48.6/47.2%
+ Mistral-7B   28/33%   34/31%   27/26%   10/10%  19.0/17.1%  50.7/49.9%
+ Qwen3-8B     25/37%   35/34%   28/22%   12/7%   20.4/14.1%  52.2/45.6%
+ About half padded, half truncated (50:50 to 61:39). 10/25/50% covers the range (10 = lower third, 25 = upper middle, 50 = about p90); only about 9-10% of old substitutions exceeded 50%. Files: padding_analysis.md, padding_distribution.md.
+
+STEP 2 TABLE: expected skip rate at strict 5% (CPU simulation, ESTIMATES)
+ Fan-in (pool = held-out questions, 2 children each; a question skips if either child has no donor):  50: 12.3%   75: 9.3%   100: 6.4%   150: 5.8%
+   child lengths exact prompt + saved generated; held-out generation lengths resampled; target mean child cache about 1,000 tokens.
+ Delegation (pool = answer regions; per-session skip if any call unmatched):  50: 13.5%   75: 7.5%   100: 3.5%   150: 1.8%  (per-call miss 11.4/5.0/2.1/1.1%)
+   answer lengths from the saved run_20260916_203322: 69 calls, mean 39 tokens; 19% of calls under 20 tokens (5% window = exact match only).
+
+STEP 4 MEASUREMENT (Qwen2.5, HotpotQA, results/rlm_lm_probe, pool dir pools/rlm_probe 21 regions, kept):
+ pool pre-pass: 20 held-out sessions, 10.0 s/session mean, 21 answer regions (1.05 regions/session; saved scored runs showed 1.38 calls/session)
+ scored kv: 10 sessions, 9.1 s/session mean; scored kv_audit_length_matched: 10 sessions, 5.2 s/session (skipped sessions are cheap)
+ real skip rate with this tiny pool: 4/10 sessions (40%); nearest donors were 16-83 tokens away. Expected, not representative: the pool had 21 regions, simulation at 21 would also be high. At 100 regions the simulation says 3.5%; NOT measured.
+ EM (3/10 real, 1/6 non-skipped length-matched): not interpretable at this n.
+ => my earlier RLM time estimate (40-90 s/session) was about 5-8x too high.
+
+COMMANDS FOR THE FULL RUNS (run from the matched-donor worktree on branch exp/fanin-and-malformed; source env.sh first)
+ 0) regression first (20 questions, hidden chain, checks the new code did not change the chain):
+    python run.py --mode experiment $COMMON --n_samples 20 --output_dir results/regress_new --configs A_nopass
+    python scripts/check_regression_vs_baseline.py "$(latest results/regress_new)/experiment_results.json" /c/Users/Student5/Projects/LAKV/results/run_20261011_122408/experiment_results.json --config A_nopass
+ 1) delegation (about 0.5 GPU-h; measured session times): 
+    python scripts/rlm_repl_kv_check.py --n 50 --channels kv kv_audit_dropped kv_audit_length_matched --length_matched_pool_size 100 --max_pool_sessions 150 --donor_pool_dir $POOLS/rlm_lm --output_dir results/rlm_lm
+    python scripts/check_new_arms.py $(latest results/rlm_lm)/transcripts.json
+    compare against run_20260916_203322 (same 50 idx; real/zeroed/random/mismatched there). Estimate: pool about 95 sessions x 10 s = 16 min, scored 3 channels x 50 x about 7 s = 18 min.
+ 2) fan-in (about 1.5-2 GPU-h; NOT measured, earlier runs logged no latency; pool about 12-24 GB):
+    python scripts/recursive_poc_check.py --n 100 --channels kv kv_audit_dropped kv_audit_length_matched kv_audit_shift_control --length_matched_pool_size 100 --donor_pool_dir $POOLS/fanin_lm --output_dir results/fanin_lm
+    python scripts/check_new_arms.py $(latest results/fanin_lm)/transcripts.json
+    baseline: recursive_poc_check/run_20261009_125426 (real 37 / dropped 25 / mismatched 8, n=100). Delete the pool afterwards.
+ 3) dose-response pass 1 (11 arms, hidden chain, n=100; about 2.4-3.1 GPU-h [estimate]; run fill/fillhead last):
+    python run.py --mode experiment $COMMON --n_samples 100 --output_dir results/corrupt_p1 --configs A_nopass_audit_real_trunc10 A_nopass_audit_real_trunc25 A_nopass_audit_real_trunc50 A_nopass_audit_real_pad10 A_nopass_audit_real_pad25 A_nopass_audit_real_pad50 A_nopass_audit_real_fill10 A_nopass_audit_real_fill25 A_nopass_audit_real_fill50 A_nopass_audit_real_fillhead25 A_nopass_audit_real_fillhead50
+    python scripts/check_new_arms.py $(latest results/corrupt_p1)/experiment_results.json
+    paired tests vs saved A_nopass / A_nopass_audit_dropped of results/run_20261011_122408 with paired.py.
+    (wrong-cache arms A_nopass_audit_lm_* are implemented but not scheduled; they need the 20 GB lm pool.)
+
+UNVERIFIED (read before trusting any new result)
+ - Fan-in length_matched, shift_control and the corruption operators have never run on a GPU; only CPU tests and the RLM probe exist.
+ - Corruption on the chain: the receiver's positions come from the injected cache length (believed from the code, not run) -- confirm pad/trunc arms generate coherent text on 3-5 questions before the full pass.
+ - The RLM length_matched path was exercised on 10 sessions only (4 substitutions, 4 skips); no accuracy conclusion can be drawn. Measured 1.05 regions/session vs 1.38 saved.
+ - Padding distribution uses ESTIMATED donor lengths (generated length of donors is not stored); the 25%+ share has about +-10 points of uncertainty.
+ - Fan-in/delegation skip rates in Step 2 are simulations; fan-in assumes held-out generated lengths resampled from 100 saved children.
+ - shift_control: relative-geometry equivalence proven in a CPU test; whether up-to-5% drift moves accuracy is unknown until run.
+ - donor RNG for the new fan-in/RLM modes is per-question crc32-seeded (the chain arm still uses its shared stream, unchanged), so draws are not comparable to the chain's.
+ - Git warns LF->CRLF on new files (autocrlf); harmless.
+Free disk C: 62 GB. pools\rlm_probe (tiny) kept. Main checkout unmodified. Nothing pushed.

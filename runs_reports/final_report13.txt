@@ -1,0 +1,85 @@
+OVERNIGHT 13 FINAL REPORT (branch exp/fanin-and-malformed, HEAD c0802cb == origin, no new commits, nothing pushed; no source edits)
+Run window 2026-11-19 11:36 to 2026-11-20 02:45. GPU wall time about 12.5 h (cap 18 h). A machine REBOOT at 18:30:42 killed the job during Step 3; I noticed at 21:11 and resumed from the checkpoint (about 2 h 40 min GPU idle, see INCIDENT). Free disk C: 49 GB at the end (61 GB at the start; the 12 GB drift is NOT explained by the results folders, sendback is 70 MB and worktree results 0.5 GB; I did not trace it).
+
+STEP 1  PASS (4 cells)  clean length-matched wrong cache, hidden setting A_nopass, n=100. Each cell: 20-q A_nopass identity check vs the saved run (20/20 in all four), LM arm only, donor checker, saved real/dropped reused. Pairs exclude skipped questions. Pool = floor((free-14)/GB_per_donor), cap 64 (100 for Qwen2.5); pools archived with results, then deleted. Donors from question indices 100+.
+  cell                 pool (donors, GB on disk)  skipped  real   dropped  LM     LM vs real                      LM vs dropped                  s/q (LM)
+  1a Mistral/HotpotQA  64, 29.3 GB               11%      50.6   23.6     14.6   -36.0pp p=1.9e-8 (34 vs 2)      -9.0pp p=0.077 (12 vs 4)       7.8
+  1b Qwen3/HotpotQA    58, 27.9 GB                13%      60.9   21.8     18.4   -42.5pp p=5.7e-8 (43 vs 6)      -3.4pp p=0.51 (6 vs 3)         9.9
+  1c Qwen2.5/2Wiki     100, 15.1 GB               5%       45.3   25.3     24.2   -21.1pp p=8.8e-5 (23 vs 3)      -1.1pp p=1.0 (8 vs 7)          7.9
+  1d Mistral/2Wiki     64, 23.3 GB               9%       35.2   26.4     15.4   -19.8pp p=0.0039 (27 vs 9)      -11.0pp p=0.0213 (13 vs 3)     7.9
+  Checkers: PASS on all four, 0 violations, length ratios 0.950-1.050 (substitutions 178 / 179 / 191 / 182). Skip rates all under the 30% flag.
+  Reading: Qwen cells show no difference from no cache; both Mistral cells are below no cache (borderline on HotpotQA; p=0.021 on 2Wiki, uncorrected across four cells). The grouping by model is post-hoc (row 56).
+
+STEP 2  PASS  Qwen2.5-7B, HotpotQA, n=300 (saved n=100 + questions 100-299). Gate: A_nopass rerun on questions 0-99 identical 100/100. Method: the saved n=100 arms were assembled into a checkpoint file (status "running", 100 samples; questions verified identical across the six saved arms) and resumed from question 100 with --resume_dir; the LM arm was run fresh on all 300 with a new pool (100 donors from index 300+, 18.9 GB; checker PASS, 576 substitutions). Arm times 7.3-12.9 s/q. Bootstrap CI: 10000 resamples, seed 0.
+  arm                    acc     s/q    vs dropped (18.7%)                                   vs real (51.7%)
+  real                   51.7    9.0    +33.0pp p=3.0e-21 (111/12) CI [+26.7,+39.3]          -
+  dropped                18.7    7.7    -                                                    -33.0pp
+  length_matched (288)   13.9    7.3    -3.5pp p=0.087 (9/19) CI [-6.9,0.0]                  -36.8pp p=5.0e-24 (10/116) CI [-43.4,-30.6]
+  pad10                  19.3    11.9   +0.7pp p=0.91 (38/36) CI [-5.0,+6.3]                 -32.3pp p=1.4e-24 (5/102) CI [-38.0,-26.7]
+  pad10_maskzero         55.0    8.2    +36.3pp p=2.3e-25 (118/9) CI [+30.3,+42.3]           +3.3pp p=0.076 (18/8) CI [0.0,+6.7]
+  fill15                 8.7     12.9   -10.0pp p=7.3e-5 (13/43) CI [-15.0,-5.3]             -43.0pp p=1.9e-35 (3/132) CI [-48.7,-37.0]
+  fill15_maskzero        48.7    8.5    +30.0pp p=3.6e-18 (104/14) CI [+23.7,+36.3]          -3.0pp p=0.34 (30/39) CI [-8.3,+2.3]
+  (discordant = first-arm-only vs second-arm-only correct; LM arm: 12 skipped = 4%.) First-100 subset of the merged file reproduces the saved numbers (52 / 20 / 22 / 58 / 11 / 56).
+  New at n=300: unmasked fill15 is significantly below no cache (it was -9pp p=0.064 at n=100); LM vs dropped is -3.5pp (borderline; n=100 said -1pp p=1), so "LM equals no cache" should be worded "not distinguishable, a few pp deficit not excluded".
+
+STEP 3  PASS (after resume)  Qwen3-8B on 2Wiki, n=100, hidden setting. Gate (20 q): A_nopass 14/20 fluent, 0 empty; dropped 4/20. Pool 46 donors (floor((51-14)/0.80)=46; free disk was 51 GB). Interrupted by the reboot (A_nopass complete, dropped arm at question 3); resumed 21:11-22:56 from the checkpoint with the same pool (dropped re-run from question 0). Checker PASS (185 substitutions); LM skipped 8%.
+  arm                    acc     s/q    vs dropped (20.0%)                    vs real (54.0%)
+  real                   54.0    10.9   +34.0pp p=5.4e-9 (36/2)               -
+  dropped                20.0    11.5   -                                     -
+  length_matched (92)    21.7    9.2    0.0pp p=1 (7/7)                       -34.8pp p=4.7e-10 (0/32)
+  pad10                  52.0    10.4   +32.0pp p=1.9e-8 (34/2)               -2.0pp p=0.5 (0/2)
+  pad10_maskzero         53.0    9.5    +33.0pp p=1.0e-8 (35/2)               -1.0pp p=1 (0/1)
+  fill15                 34.0    11.4   +14.0pp p=0.0125 (21/7)              -20.0pp p=1.8e-4 (4/24)
+  fill15_maskzero        36.0    10.7   +16.0pp p=0.0037 (22/6)               -18.0pp p=0.0014 (6/24)
+  Finding to check: on 2Wiki Qwen3 is unharmed by padding but fill15 costs 20pp and the mask does NOT repair it, unlike Qwen3 on HotpotQA (fill15 55 vs real 59). No zero-attention gate was run, so the mechanism is open (row 60).
+
+STEP 4  PASS  need curve with A_hidegold1 / A_hidegold2 real and dropped, HotpotQA n=100. Hide check: real and dropped hid identical passages for 100/100 questions at both gold levels, both models (v13_hidecheck.py; check_hide_run.py was not ported, my own check). Visible rows: Mistral visible real reused (mistral_lm, 53%), Mistral visible dropped run new; Qwen3 visible real and dropped run new (no saved n=100). All-hidden rows reused (m7_mask, v9_q3_mask). Mistral 56 min, Qwen3 1 h 52 min.
+  Mistral   level        real  dropped  gap     p        discordant
+            visible      53    49       +4pp    0.45     10/6
+            1 gold       48    32       +16pp   0.0015   20/4
+            2 gold       44    24       +20pp   0.0008   27/7
+            all hidden   51    23       +28pp   8.4e-6   34/6
+  Qwen3     visible      63    62       +1pp    1.0      12/11
+            1 gold       60    44       +16pp   0.0090   25/9
+            2 gold       58    21       +37pp   2.5e-8   42/5
+            all hidden   59    23       +36pp   2.1e-7   43/7
+  Arm times: Mistral 5.8-7.7 s/q, Qwen3 9.5-12.6 s/q. Gap rises with hidden passages on both (Qwen3 flattens after 2 gold). [POST-HOC, uncorrected] real-arm shape: Mistral 53/48/44/51 (all vs gold2 +7pp p=0.17), Qwen3 63/60/58/59 (+1pp p=1): the Qwen2.5 non-monotone rebound (row 49) is model dependent (row 63).
+
+STEP 5  PASS  region ablation, n=100, 0 skipped. Real/dropped reused from saved runs (v11_2wiki_q25, v9_q3_mask).
+  Qwen2.5/2Wiki (28 min)   passages_only 31.0%  vs real 45.0 -14pp p=0.0125 (21/7); vs dropped 24.0 +7pp p=0.19 (14/7)       8.5 s/q
+                            reasoning_only 40.0%  vs real -5pp p=0.18 (7/2); vs dropped +16pp p=0.0015 (20/4)                 8.3 s/q
+  Qwen3/HotpotQA (33 min)  passages_only 58.0%  vs real 59.0 -1pp p=1 (11/10); vs dropped 23.0 +35pp p=1.8e-7 (41/6)       10.5 s/q
+                            reasoning_only 63.0%  vs real +4pp p=0.125 (0/4); vs dropped +40pp p=4.2e-9 (45/5)               9.3 s/q
+  Qwen3/HotpotQA matches the row 41 pattern (redundant); Qwen2.5/2Wiki does not for the passages-only arm.
+
+STEP 6  PASS (CPU)  step6_hf_cache.txt. Cached: Qwen2.5 0.5B/1.5B/3B/7B, Qwen3 1.7B/4B/8B, Mistral-7B-Instruct-v0.3, Phi-3.5-mini-instruct (+ C2C_Fuser, LaBSE, non-LLM). Only non-Qwen/non-Mistral instruct model: Phi-3.5-mini (phi3, 32 layers, 32 q = 32 kv heads), about 3.8B, NOT 7-8B (the size is from memory, not from the config). No 7-8B model outside Qwen/Mistral is cached. Q/K normalisation: present only in the Qwen3 modeling code (q_norm, k_norm); qwen2, mistral, phi3 have none (grep of transformers 5.16.1). Nothing run on any of them.
+
+STEP 7  PASS (CPU)  claims_table_v5.md, 68 rows. Rows 1-51 byte-identical to v4 (checked by script); new section I rows 52-68; no existing status changed. New statuses: SUPPORTED 57, 66, 67, 68; WEAK 52-56, 58-62, 64, 65; OPEN 63. Notes in the file: cross-references to rows 17, 21, 28-29, 34, 41, 42, 43, 46-47, 49, 50; a section listing which earlier rows the new data upgrade or overturn (no formal upgrade; overturned: none; row 42 and row 41 generalisations are narrowed, row 17 wording should be softened, row 50 grouping weakens to 1 of 6 cells); change list v5; and the coverage grid (model x dataset x experiment). Post-hoc/uncorrected flags: rows 55, 56, 63, 64.
+  Coverage grid (n=100 unless stated; numbers are rows in claims_table_v5.md; "-" = not run):
+  model / dataset      real v dropped  visible  LM        pad+mask     fill+mask    need curve  region  multidose  layer    fan-in
+  Qwen2.5 / HotpotQA   7, 57 (n=300)   18       17, 58    28-29, 68    28-29, 68    21          41      28         40 conf. 22, 24, 36-39
+  Qwen2.5 / 2Wiki      46              48       54        46           46           48          64      -          -        -
+  Mistral / HotpotQA   8, 35           20       52        35           35           61          41      - (44)     -        -
+  Mistral / 2Wiki      47              -        55        47           47           -           -       -          -        -
+  Qwen3 / HotpotQA     12, 42          62       53        42           42           62          65      -          -        -
+  Qwen3 / 2Wiki        60              -        59        60           60           -           -       -          -        -
+  Filled tonight: LM on five cells, all Qwen3/2Wiki arms, need curve on Mistral and Qwen3 HotpotQA, region ablation on Qwen2.5/2Wiki and Qwen3/HotpotQA, Qwen2.5/HotpotQA at n=300. Still empty: need curve and region on the 2Wiki cells of Mistral and Qwen3, visible chain on two cells, fan-in outside Qwen2.5/HotpotQA, multi-dose sweeps, the layer band (confounded), any model family beyond Qwen/Mistral.
+  results_summary_for_paper.md was NOT updated to v5 (not asked); it still reflects v4.
+
+STEP 8  PASS (CPU)  C:\Users\Student5\Projects\LAKV_runs\LAKV_runs_backup_2026-11-20.zip, 69.3 MB (plus final_report13.txt added afterwards). 186 files: all .md and .txt in LAKV_runs (reports, claims tables, design docs, logs), all 25 sendback\*.tgz archives, and the .md/.txt/.json/.csv files in sendback\s*\ folders. Skipped (over 200 MB): none. NOT included: the sendback\logs run logs, scripts (.py/.sh), the worktree results\ folders, the HF cache, model weights.
+
+STEP 9  SKIPPED (by the rule) - no new commits (git range origin/exp/fanin-and-malformed..HEAD = 0, git status clean, HEAD c0802cb). Nothing pushed.
+
+INCIDENT  The machine rebooted at 18:30:42 (Windows update likely; the OS build number changed) and killed the job, its watchers and the master script during Step 3. I did not notice until 21:11, so about 2 h 40 min of GPU time was lost (not counted in the 12.5 h). Recovery: Step 3 resumed from its checkpoint, steps 4-5 chained; I made steps 4-5 resumable (resume or skip finished runs) and added a watchdog (relaunches if no log is written for 10 min). A watchdog cannot survive a reboot. To protect against another reboot: pause Windows updates, or I can register a startup task for LAKV_runs\s13_resume.sh (not done; a system change).
+
+UNVERIFIED / NOT DONE
+ - Every cell is a single run: one donor draw (seed 0), one hide seed, no seed repeats; n=100 except Qwen2.5/HotpotQA (n=300).
+ - No zero-attention gate on 2Wiki or on Qwen3/2Wiki; the Qwen3/2Wiki fill result (mask does not repair) has no mechanism.
+ - The Mistral LM deficits (rows 52, 55) are borderline and uncorrected; the model grouping (row 56) is post-hoc.
+ - Step 2 splice: the first 100 saved answers were not re-generated for the dropped/pad/fill arms (only A_nopass was re-run and compared, 100/100 identical); the resumed arms are the saved ones by construction. The LM arm at n=300 uses a different donor pool from the earlier n=100 LM run.
+ - Step 3 dropped arm was re-run from question 0 after the reboot; no comparison was made to an uninterrupted run.
+ - Pool sizes: formula applied with GB-per-donor estimates (0.715 Mistral, 0.80 Qwen3, 0.115 Qwen2.5); measured: Mistral 0.46 (HotpotQA) / 0.36 (2Wiki), Qwen3 0.48, Qwen2.5/2Wiki 0.15, Qwen2.5/HotpotQA 0.19 GB/donor, all below the estimates. Pools smaller than disk allowed for Qwen3 (58 and 46).
+ - The 12 GB of disk drift is unexplained.
+ - Rows 1-51 numbers were not re-derived; Phi-3.5-mini size from memory; type mix of the 2Wiki questions not examined.
+ - The visible rows for Mistral (visible dropped) and Qwen3 (both) were run new because no saved n=100 rows existed; the Mistral visible real row is reused from mistral_lm.
+ Per-arm times are in the tables above. Free disk C: 49 GB.

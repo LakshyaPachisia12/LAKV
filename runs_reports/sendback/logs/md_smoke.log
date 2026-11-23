@@ -1,0 +1,83 @@
+[run] Results will be saved to: results\matched_smoke\run_20261116_103128
+[run] Loading model: Qwen/Qwen2.5-7B-Instruct (attn_implementation=sdpa) …
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:00<04:25,  1.28it/s]Loading weights:   2%|▏         | 6/339 [00:00<00:38,  8.58it/s]Loading weights:   5%|▌         | 18/339 [00:01<00:11, 27.29it/s]Loading weights:   9%|▊         | 29/339 [00:01<00:07, 42.67it/s]Loading weights:  12%|█▏        | 41/339 [00:01<00:05, 56.43it/s]Loading weights:  15%|█▌        | 52/339 [00:01<00:04, 61.24it/s]Loading weights:  19%|█▉        | 65/339 [00:01<00:03, 70.76it/s]Loading weights:  23%|██▎       | 77/339 [00:01<00:03, 78.35it/s]Loading weights:  26%|██▋       | 89/339 [00:01<00:02, 84.19it/s]Loading weights:  30%|██▉       | 101/339 [00:01<00:02, 88.71it/s]Loading weights:  33%|███▎      | 113/339 [00:02<00:02, 90.50it/s]Loading weights:  37%|███▋      | 125/339 [00:02<00:02, 92.57it/s]Loading weights:  40%|████      | 137/339 [00:02<00:02, 96.94it/s]Loading weights:  44%|████▍     | 150/339 [00:02<00:01, 95.68it/s]Loading weights:  47%|████▋     | 160/339 [00:02<00:01, 96.30it/s]Loading weights:  51%|█████     | 173/339 [00:02<00:01, 100.31it/s]Loading weights:  55%|█████▍    | 185/339 [00:02<00:01, 100.84it/s]Loading weights:  58%|█████▊    | 197/339 [00:02<00:01, 102.95it/s]Loading weights:  62%|██████▏   | 209/339 [00:02<00:01, 107.13it/s]Loading weights:  65%|██████▍   | 220/339 [00:03<00:01, 98.86it/s] Loading weights:  68%|██████▊   | 232/339 [00:03<00:01, 98.71it/s]Loading weights:  72%|███████▏  | 244/339 [00:03<00:00, 96.50it/s]Loading weights:  75%|███████▍  | 254/339 [00:03<00:00, 89.58it/s]Loading weights:  79%|███████▉  | 268/339 [00:03<00:00, 97.42it/s]Loading weights:  83%|████████▎ | 280/339 [00:03<00:00, 95.36it/s]Loading weights:  86%|████████▌ | 290/339 [00:03<00:00, 90.75it/s]Loading weights:  88%|████████▊ | 300/339 [00:04<00:00, 76.27it/s]Loading weights:  91%|█████████ | 308/339 [00:04<00:00, 74.68it/s]Loading weights:  94%|█████████▍| 318/339 [00:04<00:00, 71.55it/s]Loading weights:  97%|█████████▋| 330/339 [00:04<00:00, 79.17it/s]Loading weights: 100%|██████████| 339/339 [00:04<00:00, 76.20it/s]
+Using the latest cached version of the dataset since hotpotqa/hotpot_qa couldn't be found on the Hugging Face Hub (offline mode is enabled).
+Found the latest cached dataset configuration 'distractor' at C:\Users\Student5\.cache\huggingface\datasets\hotpotqa___hotpot_qa\distractor\0.0.0\1908d6afbbead072334abe2965f91bd2709910ab (last modified on Wed Sep  2 11:55:50 2026).
+[Evaluator] Building causal-audit KV pool for 'A' from 20 held-out examples (never among the 10 scored)...
+[transformers] The following generation flags are not valid and may be ignored: ['temperature', 'top_p']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+[Evaluator] Building disk-backed length_matched pool for 'A': 30 held-out chains -> C:\Users\Student5\Projects\LAKV_runs\pools\smoke\A\length_matched
+  [pool] 10/30
+  [pool] 20/30
+  [pool] 30/30
+[Evaluator] Generating matched_passages donor traces for 'A' (10 scored questions) -> C:\Users\Student5\Projects\LAKV_runs\pools\smoke\A\matched_passages_seed0
+  [donor] matched_passages: 10/10 traces
+[Evaluator] matched_passages traces: {'written': 10, 'reused': 0, 'unavailable': 0}
+[Evaluator] Generating matched_wrong_answer donor traces for 'A' (10 scored questions) -> C:\Users\Student5\Projects\LAKV_runs\pools\smoke\A\matched_wrong_answer
+  [donor] q0: distractor rejected ('Yes, they were' vs gold 'yes')
+  [donor] q4: distractor rejected ('Greenwich Village' vs gold 'Greenwich Village, New York City')
+  [donor] q5: distractor rejected ('YG Entertainment' vs gold 'YG Entertainment')
+  [donor] q6: distractor rejected ('Eenasul Fateh' vs gold 'Eenasul Fateh')
+  [donor] q8: distractor rejected ('Terry Richardson' vs gold 'Terry Richardson')
+  [donor] q9: distractor rejected ('Yes, they are both American bands' vs gold 'yes')
+[Evaluator] matched_wrong_answer traces: {'written': 4, 'reused': 0, 'unavailable': 6}
+
+============================================================
+Running Config A
+============================================================
+Config A:   0%|          | 0/10 [00:00<?, ?it/s]Config A:  10%|█         | 1/10 [00:09<01:23,  9.30s/it]Config A:  20%|██        | 2/10 [00:22<01:31, 11.42s/it]Config A:  30%|███       | 3/10 [00:34<01:22, 11.79s/it]Config A:  40%|████      | 4/10 [00:45<01:08, 11.50s/it]Config A:  50%|█████     | 5/10 [00:53<00:50, 10.14s/it]Config A:  60%|██████    | 6/10 [00:59<00:35,  9.00s/it]Config A:  70%|███████   | 7/10 [01:10<00:28,  9.35s/it]Config A:  80%|████████  | 8/10 [01:22<00:20, 10.28s/it]Config A:  90%|█████████ | 9/10 [01:30<00:09,  9.52s/it]Config A: 100%|██████████| 10/10 [01:37<00:00,  8.70s/it]Config A: 100%|██████████| 10/10 [01:37<00:00,  9.71s/it]
+
+============================================================
+Running Config A_audit_dropped
+============================================================
+Config A_audit_dropped:   0%|          | 0/10 [00:00<?, ?it/s]Config A_audit_dropped:  10%|█         | 1/10 [00:06<01:00,  6.67s/it]Config A_audit_dropped:  20%|██        | 2/10 [00:15<01:05,  8.13s/it]Config A_audit_dropped:  30%|███       | 3/10 [00:23<00:56,  8.01s/it]Config A_audit_dropped:  40%|████      | 4/10 [00:32<00:48,  8.15s/it]Config A_audit_dropped:  50%|█████     | 5/10 [00:39<00:38,  7.80s/it]Config A_audit_dropped:  60%|██████    | 6/10 [00:44<00:27,  6.90s/it]Config A_audit_dropped:  70%|███████   | 7/10 [00:53<00:22,  7.51s/it]Config A_audit_dropped:  80%|████████  | 8/10 [01:01<00:15,  7.63s/it]Config A_audit_dropped:  90%|█████████ | 9/10 [01:07<00:07,  7.40s/it]Config A_audit_dropped: 100%|██████████| 10/10 [01:13<00:00,  6.93s/it]Config A_audit_dropped: 100%|██████████| 10/10 [01:13<00:00,  7.38s/it]
+
+============================================================
+Running Config A_audit_mismatched
+============================================================
+Config A_audit_mismatched:   0%|          | 0/10 [00:00<?, ?it/s]Config A_audit_mismatched:  10%|█         | 1/10 [00:09<01:21,  9.09s/it]Config A_audit_mismatched:  20%|██        | 2/10 [00:20<01:22, 10.32s/it]Config A_audit_mismatched:  30%|███       | 3/10 [00:52<02:21, 20.26s/it]Config A_audit_mismatched:  40%|████      | 4/10 [01:03<01:39, 16.65s/it]Config A_audit_mismatched:  50%|█████     | 5/10 [01:12<01:09, 13.98s/it]Config A_audit_mismatched:  60%|██████    | 6/10 [01:18<00:44, 11.18s/it]Config A_audit_mismatched:  70%|███████   | 7/10 [01:44<00:48, 16.01s/it]Config A_audit_mismatched:  80%|████████  | 8/10 [02:15<00:41, 20.71s/it]Config A_audit_mismatched:  90%|█████████ | 9/10 [02:23<00:16, 16.68s/it]Config A_audit_mismatched: 100%|██████████| 10/10 [02:48<00:00, 19.33s/it]Config A_audit_mismatched: 100%|██████████| 10/10 [02:48<00:00, 16.83s/it]
+
+============================================================
+Running Config A_audit_length_matched
+============================================================
+Config A_audit_length_matched:   0%|          | 0/10 [00:00<?, ?it/s]Config A_audit_length_matched:  10%|█         | 1/10 [00:08<01:15,  8.34s/it]Config A_audit_length_matched:  20%|██        | 2/10 [00:17<01:10,  8.80s/it]Config A_audit_length_matched:  30%|███       | 3/10 [00:25<00:57,  8.28s/it]Config A_audit_length_matched:  40%|████      | 4/10 [00:37<01:00, 10.03s/it]Config A_audit_length_matched:  50%|█████     | 5/10 [00:46<00:46,  9.37s/it]Config A_audit_length_matched:  60%|██████    | 6/10 [00:51<00:32,  8.14s/it]Config A_audit_length_matched:  70%|███████   | 7/10 [01:00<00:25,  8.35s/it]Config A_audit_length_matched:  80%|████████  | 8/10 [01:12<00:19,  9.52s/it]Config A_audit_length_matched:  90%|█████████ | 9/10 [01:21<00:09,  9.20s/it]Config A_audit_length_matched: 100%|██████████| 10/10 [01:29<00:00,  8.99s/it]Config A_audit_length_matched: 100%|██████████| 10/10 [01:29<00:00,  8.96s/it]
+
+============================================================
+Running Config A_audit_matched_passages
+============================================================
+Config A_audit_matched_passages:   0%|          | 0/10 [00:00<?, ?it/s]Config A_audit_matched_passages:  10%|█         | 1/10 [00:11<01:47, 11.89s/it]Config A_audit_matched_passages:  20%|██        | 2/10 [00:21<01:26, 10.83s/it]Config A_audit_matched_passages:  30%|███       | 3/10 [00:31<01:10, 10.06s/it]Config A_audit_matched_passages:  40%|████      | 4/10 [00:44<01:08, 11.42s/it]Config A_audit_matched_passages:  50%|█████     | 5/10 [00:53<00:51, 10.33s/it]Config A_audit_matched_passages:  60%|██████    | 6/10 [01:00<00:36,  9.20s/it]Config A_audit_matched_passages:  70%|███████   | 7/10 [01:10<00:28,  9.47s/it]Config A_audit_matched_passages:  80%|████████  | 8/10 [02:27<01:02, 31.13s/it]Config A_audit_matched_passages:  90%|█████████ | 9/10 [02:36<00:24, 24.21s/it]Config A_audit_matched_passages: 100%|██████████| 10/10 [02:44<00:00, 19.15s/it]Config A_audit_matched_passages: 100%|██████████| 10/10 [02:44<00:00, 16.44s/it]
+
+============================================================
+Running Config A_audit_matched_wrong_answer
+============================================================
+Config A_audit_matched_wrong_answer:   0%|          | 0/10 [00:00<?, ?it/s]  [skip] Config A_audit_matched_wrong_answer sample 0: distractor_failed
+Config A_audit_matched_wrong_answer:  10%|█         | 1/10 [00:05<00:48,  5.34s/it]Config A_audit_matched_wrong_answer:  20%|██        | 2/10 [00:17<01:12,  9.11s/it]Config A_audit_matched_wrong_answer:  30%|███       | 3/10 [00:27<01:07,  9.67s/it]Config A_audit_matched_wrong_answer:  40%|████      | 4/10 [00:37<00:58,  9.75s/it]  [skip] Config A_audit_matched_wrong_answer sample 4: distractor_failed
+Config A_audit_matched_wrong_answer:  50%|█████     | 5/10 [00:41<00:38,  7.76s/it]  [skip] Config A_audit_matched_wrong_answer sample 5: distractor_failed
+Config A_audit_matched_wrong_answer:  60%|██████    | 6/10 [00:44<00:24,  6.01s/it]  [skip] Config A_audit_matched_wrong_answer sample 6: distractor_failed
+Config A_audit_matched_wrong_answer:  70%|███████   | 7/10 [00:48<00:16,  5.37s/it]Config A_audit_matched_wrong_answer:  80%|████████  | 8/10 [02:12<01:00, 30.44s/it]  [skip] Config A_audit_matched_wrong_answer sample 8: distractor_failed
+Config A_audit_matched_wrong_answer:  90%|█████████ | 9/10 [02:16<00:22, 22.17s/it]  [skip] Config A_audit_matched_wrong_answer sample 9: distractor_failed
+Config A_audit_matched_wrong_answer: 100%|██████████| 10/10 [02:20<00:00, 16.58s/it]Config A_audit_matched_wrong_answer: 100%|██████████| 10/10 [02:20<00:00, 14.04s/it]
+
+============================================================
+Running Config A_audit_self_replay
+============================================================
+Config A_audit_self_replay:   0%|          | 0/10 [00:00<?, ?it/s]Config A_audit_self_replay:  10%|█         | 1/10 [00:10<01:30, 10.08s/it]Config A_audit_self_replay:  20%|██        | 2/10 [00:25<01:46, 13.29s/it]Config A_audit_self_replay:  30%|███       | 3/10 [00:38<01:32, 13.28s/it]Config A_audit_self_replay:  40%|████      | 4/10 [00:50<01:14, 12.48s/it]Config A_audit_self_replay:  50%|█████     | 5/10 [00:57<00:53, 10.75s/it]Config A_audit_self_replay:  60%|██████    | 6/10 [01:05<00:38,  9.60s/it]Config A_audit_self_replay:  70%|███████   | 7/10 [01:16<00:30, 10.13s/it]Config A_audit_self_replay:  80%|████████  | 8/10 [02:34<01:03, 31.62s/it]Config A_audit_self_replay:  90%|█████████ | 9/10 [02:42<00:24, 24.52s/it]Config A_audit_self_replay: 100%|██████████| 10/10 [02:50<00:00, 19.39s/it]Config A_audit_self_replay: 100%|██████████| 10/10 [02:50<00:00, 17.09s/it]
+
+Config                | Accuracy | KV/hop (MB) | Comp Ratio | Layers Sent | Latency(s)
+--------------------------------------------------------------------------------------
+A                     |    40.0% |   157.04 MB |     1.00x |    28/28     |      9.7s
+                        mean F1: 47.5%
+A_audit_dropped       |    50.0% |   102.69 MB |     1.00x |    28/28     |      7.4s
+                        mean F1: 57.9%
+A_audit_mismatched    |    20.0% |   157.91 MB |     1.00x |    28/28     |     16.8s
+                        mean F1: 29.7%
+A_audit_length_matched|    30.0% |   155.68 MB |     1.00x |    28/28     |      9.0s
+                        mean F1: 38.6%
+A_audit_matched_passages|    50.0% |   156.39 MB |     1.00x |    28/28     |     16.4s
+                        mean F1: 55.7%
+A_audit_matched_wrong_answer|    50.0% |   175.09 MB |     1.00x |    28/28     |     29.0s
+                        mean F1: 50.0%
+A_audit_self_replay   |    40.0% |   157.17 MB |     1.00x |    28/28     |     17.1s
+                        mean F1: 47.5%
+
+[Evaluator] Results saved to results\matched_smoke\run_20261116_103128/

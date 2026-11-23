@@ -1,0 +1,9 @@
+n questions in file: real 100
+A_nopass                               n=100 skipped=  0 acc= 54.0%  10.9s/q | vs dropped:  +34.0pp p=5.4e-09 (36 vs 2) CI[+24.0,+44.0]
+A_nopass_audit_dropped                 n=100 skipped=  0 acc= 20.0%  11.5s/q | vs real:  -34.0pp p=5.4e-09 (2 vs 36) CI[-44.0,-24.0]
+A_nopass_audit_length_matched          n= 92 skipped=  8 acc= 21.7%   9.2s/q | vs dropped:   +0.0pp p=1 (7 vs 7) CI[-7.6,+7.6] | vs real:  -34.8pp p=4.66e-10 (0 vs 32) CI[-44.6,-25.0]
+   (on the 92 non-skipped questions: real 56.5%, dropped 21.7%)
+A_nopass_audit_real_pad10              n=100 skipped=  0 acc= 52.0%  10.4s/q | vs dropped:  +32.0pp p=1.94e-08 (34 vs 2) CI[+22.0,+42.0] | vs real:   -2.0pp p=0.5 (0 vs 2) CI[-5.0,+0.0]
+A_nopass_audit_real_pad10_maskzero     n=100 skipped=  0 acc= 53.0%   9.5s/q | vs dropped:  +33.0pp p=1.02e-08 (35 vs 2) CI[+23.0,+43.0] | vs real:   -1.0pp p=1 (0 vs 1) CI[-3.0,+0.0]
+A_nopass_audit_real_fill15             n=100 skipped=  0 acc= 34.0%  11.4s/q | vs dropped:  +14.0pp p=0.0125 (21 vs 7) CI[+4.0,+24.0] | vs real:  -20.0pp p=0.00018 (4 vs 24) CI[-30.0,-11.0]
+A_nopass_audit_real_fill15_maskzero    n=100 skipped=  0 acc= 36.0%  10.7s/q | vs dropped:  +16.0pp p=0.00372 (22 vs 6) CI[+6.0,+26.0] | vs real:  -18.0pp p=0.00143 (6 vs 24) CI[-28.0,-8.0]

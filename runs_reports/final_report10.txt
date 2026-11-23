@@ -1,0 +1,39 @@
+OVERNIGHT 10 FINAL REPORT (branch exp/fanin-and-malformed; no code changed, no commits, no pushes)
+
+STEP 1  PASS  (Qwen3-8B silent-failure check; Qwen2.5 run in the same way for comparison)
+ Setup: hidden setting A_nopass, first 5 HotpotQA validation questions, arms A_nopass_audit_real_pad10 and A_nopass_audit_real_fill15 (unmasked), greedy. Generation ran with sdpa as in the experiments; the attention measurement is a separate forward on a clone of the injected cache with the model switched to eager attention for that call only. "First generated token" = the last input position of the receiving hop (the position that emits the first generated token); attention is the mean over heads, summed over the zeroed positions, averaged within layer groups (Qwen3: 36 layers = 9/9/9/9; Qwen2.5: 28 layers = 7/7/7/7). Script LAKV_runs/v10_zero_check.py; per-hop rows in sendback/s3/v10_zero_check_<model>.txt/.json.
+ Operator applied? YES on both models, every hop, every question: the zeroed range has max|K| = 0.0 and max|V| = 0.0 over all layers, the range is entirely all-zero, and no other all-zero positions exist at hop 1. At hop 2 the cache additionally contains hop 1's carried zero positions (hence the larger "all-zero positions" count in the second table block). Cache lengths and ranges per hop (Qwen3), e.g. q0: pad10 hop1 1446 -> 1607, zero [1446,1607); hop2 1751 -> 1946, zero [1751,1946); fill15 hop1 length 1446 (unchanged), zero [1229,1446); hop2 1717, zero [1459,1717). Full 20 rows per model in the sendback files.
+
+ Mean over the 5 questions. "new" = mass on the positions the operator zeroed at that hop; "all-zero" = mass on every all-zero position in the cache (new + carried from hop 1). Uniform share = fraction of all keys that are zero positions (what uniform attention would put there).
+ Qwen3-8B (36 layers):
+   arm     hop  max|K|,|V|  mass new, all layers  all-zero mass by layer group (L0-8 / 9-17 / 18-26 / 27-35)   all-zero mass, all layers  uniform share (all-zero)
+   pad10   1    0 / 0       0.008                  0.014 / 0.015 / 0.001 / 0.002                                0.008                      0.095
+   pad10   2    0 / 0       0.008                  0.025 / 0.022 / 0.003 / 0.005                                0.014                      0.172
+   fill15  1    0 / 0       0.011                  0.020 / 0.020 / 0.002 / 0.003                                0.011                      0.141
+   fill15  2    0 / 0       0.011                  0.035 / 0.030 / 0.005 / 0.008                                0.020                      0.245
+ Qwen2.5-7B (28 layers), same procedure:
+   pad10   1    0 / 0       0.430                  0.370 / 0.546 / 0.124 / 0.682                                0.430                      0.095
+   pad10   2    0 / 0       0.242                  0.385 / 0.574 / 0.141 / 0.592                                0.423                      0.168
+   fill15  1    0 / 0       0.462                  0.376 / 0.588 / 0.131 / 0.753                                0.462                      0.142
+   fill15  2    0 / 0       0.266                  0.390 / 0.617 / 0.146 / 0.668                                0.455                      0.246
+ Reading (no interpretation of why): on Qwen3 the first generated token puts 0.8-2.0% of its attention on the zero positions, far below the share uniform attention would give them (9.5-24.5%); on Qwen2.5 it puts 42-46% (in the range 0.34-0.44 you quoted, slightly above it for fill15). Qwen3 therefore does attend to the zero positions, but very little (about 1-4% per layer in the early layer groups, ~0.1-0.8% in the later ones). Nothing indicates the operator was not applied on Qwen3: lengths change as designed, ranges are exactly zero, the same code path produced the Qwen2.5 numbers. Final answers on these 5 questions were fluent on both arms (e.g. Qwen3 fill15 q3 answered "Ortaköy" instead of "No"; pad10 answers all matched real).
+ Caveats: 5 questions; one position (the last input position) and one hop type; layer groups are equal-width, not model-specific; hop-2 "new" mass is measured at the second corruption only.
+
+STEP 2  PASS
+ claims_table_v3.md (LAKV_runs): rows 1-35 copied verbatim from claims_table_verified.md (columns, numbers, statuses, verification text untouched); new section G rows 36-45:
+   36 fan-in one wrong child harmless (WEAK)           37 fan-in seed dependence 11.6/18.9/16.8 (WEAK)
+   38 [POOLED][POST-HOC] pooled fan-in -7.4pp vs dropped, CI [-13.7,-1.4] (WEAK)     39 [POST-HOC] fan-in free check: no donor copying, abstentions (WEAK)
+   40 [CONFOUNDED - NOT USABLE] layer-band ablation (OPEN)                            41 region ablation, Qwen2.5 + Mistral (WEAK)
+   42 Qwen3 mask replication, no harm from pad/fill (WEAK, [NEW BASELINE])             43 Qwen3 operator applied, low attention on zeros (WEAK, 5 questions)
+   44 Mistral has only two doses, not a dose-response (OPEN)                          45 LayerProfile bug, no paper number affected (SUPPORTED)
+ No existing status changed; older rows 24, 32, 33, 34 are qualified through a cross-reference list (not edited). No new row is SUPPORTED on a new experiment.
+ Interpretation to confirm: "the Mistral dose-response" = the two Mistral doses (pad10, fill15, masked and unmasked) in row 35; no multi-dose Mistral sweep was ever run, so I added row 44 rather than call it a dose-response. If you meant something else, tell me.
+ Correction to final_report9.txt (made in the file): it said unmasked Qwen2.5 pad10/fill15 were 4.0% / 0.0%; those are the Mistral numbers. Qwen2.5 unmasked is 22.0% / 11.0% (masked 58 / 56). The Qwen3 conclusion (not harmed) is unaffected.
+
+STEP 3  PASS (this file)
+
+UNVERIFIED / NOT DONE
+ - Step 1 uses 5 questions and one measurement position; it does not show that Qwen3's robustness comes from low attention to zeros, only that the attention is low.
+ - The values in claims_table_v3.md rows 36-45 were copied from this week's analysis files; I re-checked the Step 1 numbers against the JSON but did not re-run the fan-in, layer-band, region or Qwen3 analyses for v3.
+ - Rows 9-11, 13-14, 23, 26-27, 31 (SUPERSEDED/OPEN) and C2C rows 15-16 remain unverified, as before.
+ GPU time tonight: about 6 minutes (two model loads, 4 pipeline passes x 5 questions each). Free disk C: see df, about 62 GB at last check.

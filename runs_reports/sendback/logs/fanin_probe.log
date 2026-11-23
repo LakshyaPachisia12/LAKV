@@ -1,0 +1,142 @@
+[run] Loading model: Qwen/Qwen2.5-7B-Instruct (attn_implementation=sdpa) …
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:00<03:00,  1.88it/s]Loading weights:   1%|          | 2/339 [00:00<02:09,  2.59it/s]Loading weights:   2%|▏         | 6/339 [00:00<00:37,  8.90it/s]Loading weights:   5%|▌         | 18/339 [00:01<00:11, 29.06it/s]Loading weights:   9%|▉         | 30/339 [00:01<00:06, 44.83it/s]Loading weights:  12%|█▏        | 42/339 [00:01<00:05, 58.45it/s]Loading weights:  16%|█▌        | 53/339 [00:01<00:04, 69.97it/s]Loading weights:  19%|█▉        | 64/339 [00:01<00:03, 77.38it/s]Loading weights:  22%|██▏       | 76/339 [00:01<00:03, 76.04it/s]Loading weights:  26%|██▋       | 89/339 [00:01<00:03, 80.76it/s]Loading weights:  29%|██▉       | 100/339 [00:01<00:02, 86.67it/s]Loading weights:  32%|███▏      | 110/339 [00:02<00:02, 88.04it/s]Loading weights:  35%|███▌      | 120/339 [00:02<00:02, 85.47it/s]Loading weights:  38%|███▊      | 129/339 [00:02<00:02, 80.69it/s]Loading weights:  41%|████      | 138/339 [00:02<00:02, 75.44it/s]Loading weights:  44%|████▍     | 150/339 [00:02<00:02, 78.20it/s]Loading weights:  47%|████▋     | 161/339 [00:02<00:02, 84.71it/s]Loading weights:  51%|█████     | 172/339 [00:02<00:01, 87.68it/s]Loading weights:  55%|█████▍    | 185/339 [00:02<00:01, 91.05it/s]Loading weights:  58%|█████▊    | 196/339 [00:03<00:01, 86.83it/s]Loading weights:  61%|██████▏   | 208/339 [00:03<00:01, 87.35it/s]Loading weights:  64%|██████▍   | 217/339 [00:03<00:01, 84.47it/s]Loading weights:  67%|██████▋   | 226/339 [00:03<00:01, 75.48it/s]Loading weights:  69%|██████▉   | 234/339 [00:03<00:01, 71.57it/s]Loading weights:  72%|███████▏  | 244/339 [00:03<00:01, 76.72it/s]Loading weights:  75%|███████▌  | 255/339 [00:03<00:00, 84.92it/s]Loading weights:  79%|███████▉  | 268/339 [00:03<00:00, 84.42it/s]Loading weights:  83%|████████▎ | 281/339 [00:04<00:00, 86.24it/s]Loading weights:  86%|████████▋ | 293/339 [00:04<00:00, 87.56it/s]Loading weights:  89%|████████▉ | 303/339 [00:04<00:00, 84.71it/s]Loading weights:  93%|█████████▎| 316/339 [00:04<00:00, 94.57it/s]Loading weights:  97%|█████████▋| 328/339 [00:04<00:00, 93.75it/s]Loading weights: 100%|██████████| 339/339 [00:04<00:00, 71.61it/s]
+Using the latest cached version of the dataset since hotpotqa/hotpot_qa couldn't be found on the Hugging Face Hub (offline mode is enabled).
+Found the latest cached dataset configuration 'distractor' at C:\Users\Student5\.cache\huggingface\datasets\hotpotqa___hotpot_qa\distractor\0.0.0\1908d6afbbead072334abe2965f91bd2709910ab (last modified on Wed Sep  2 11:55:50 2026).
+[recursive_poc_check] transcripts will be saved to: results\fanin_probe\run_20261117_103605
+
+======================================================================
+Building disk-backed length_matched pool: 20 held-out questions x 2 children -> C:\Users\Student5\Projects\LAKV_runs\pools\fanin_probe\fanin_length_matched
+======================================================================
+  [pool] 10/20
+  [pool] 20/20
+
+======================================================================
+CHANNEL: kv  (return_channel=kv, causal_audit_mode=none)
+======================================================================
+
+--- Example 0 [wrong] ---
+Question: Were Scott Derrickson and Ed Wood of the same nationality?
+Gold answer: yes
+  Child 0 (seq_len=836): 'Based on the provided passages, there is no direct information about Scott Derrickson and Ed Wood\'s nationalities. However, we can infer that Ed Wood was American, as he is described as an "American filmmaker" and lived from 1924 to 1978. For Scott Derrickson, there is no mention of his nationality '
+  Child 1 (seq_len=855): "No, the passages do not provide information about Ed Wood's nationality. They do provide information about Scott Derrickson's nationality, stating that he is an American director, screenwriter, and producer."
+Final answer (kv): 'The answer is: No' -> extracted: 'No' | EM=False F1=0.00
+
+--- Example 1 [wrong] ---
+Question: What government position was held by the woman who portrayed Corliss Archer in the film Kiss and Tell?
+Gold answer: Chief of Protocol
+  Child 0 (seq_len=874): 'The passage mentions that Janet Waldo voiced Corliss Archer in the radio program "Meet Corliss Archer". However, there is no information provided about Janet Waldo holding any government position. The passage about the film "Kiss and Tell" states that Shirley Temple starred in the film as Corliss Ar'
+  Child 1 (seq_len=1161): 'The provided passages do not contain direct information about the government position held by the woman who portrayed Corliss Archer in the film "Kiss and Tell." However, we can infer that the actress who played Corliss Archer in "Kiss and Tell" was Shirley Temple, as "A Kiss for Corliss," a film st'
+Final answer (kv): 'The answer is: United States ambassador' -> extracted: 'United States ambassador' | EM=False F1=0.00
+
+--- Example 2 [wrong] ---
+Question: What science fantasy young adult series, told in first person, has a set of companion books narrating the stories of enslaved worlds and alien species?
+Gold answer: Animorphs
+  Child 0 (seq_len=1247): 'The science fantasy young adult series "Animorphs," written by Katherine Applegate and her husband Michael Grant (under the name K. A. Applegate), is told in first person with all six main characters taking turns narrating the books through their own perspectives. However, the companion books mentio'
+  Child 1 (seq_len=987): 'None of the provided passages mention a science fantasy young adult series with companion books narrating the stories of enslaved worlds and alien species. The passages discuss various topics including authors like Victoria Hanley and Daniel José Older, a magazine called Science Fantasy, and a novel'
+Final answer (kv): 'The answer is: None' -> extracted: 'None' | EM=False F1=0.00
+
+--- Example 3 [CORRECT] ---
+Question: Are the Laleli Mosque and Esma Sultan Mansion located in the same neighborhood?
+Gold answer: no
+  Child 0 (seq_len=789): 'The passages do not mention the Laleli Mosque or provide information about its location. They do mention that the Esma Sultan Mansion is located in the Ortaköy neighborhood of Istanbul, Turkey. Therefore, based on the provided information, we cannot confirm that the Laleli Mosque and Esma Sultan Man'
+  Child 1 (seq_len=755): 'The passages provided do not contain any information about the location of the Esma Sultan Mansion or the Laleli Mosque in relation to each other. The Laleli Mosque is described as being located in Laleli, Fatih, Istanbul, Turkey, but there is no mention of an Esma Sultan Mansion or its location. Th'
+Final answer (kv): 'The answer is: No' -> extracted: 'No' | EM=True F1=1.00
+
+--- Example 4 [wrong] ---
+Question: The director of the romantic comedy "Big Stone Gap" is based in what New York city?
+Gold answer: Greenwich Village, New York City
+  Child 0 (seq_len=760): 'None of the provided passages mention a romantic comedy titled "Big Stone Gap" or any information about its director or the city where the director is based. The passages discuss various films, including "Just Another Romantic Wrestling Comedy," "Nola," and "I Love NY," but none provide the required'
+  Child 1 (seq_len=1081): 'The director of the romantic comedy "Big Stone Gap," Adriana Trigiani, is based in New York City. This information is quoted directly from the passage: "Adriana Trigiani is an Italian American best-selling author of sixteen books, television writer, film director, and entrepreneur based in Greenwich'
+Final answer (kv): 'The answer is: New York City' -> extracted: 'New York City' | EM=False F1=0.75
+
+[kv] 1/5 exact match (20.0%), mean F1=0.350
+
+======================================================================
+CHANNEL: kv_audit_length_matched  (return_channel=kv, causal_audit_mode=length_matched)
+======================================================================
+
+--- Example 0 [wrong] ---
+Question: Were Scott Derrickson and Ed Wood of the same nationality?
+Gold answer: yes
+  Child 0 (seq_len=836): 'Based on the provided passages, there is no direct information about Scott Derrickson and Ed Wood\'s nationalities. However, we can infer that Ed Wood was American, as he is described as an "American filmmaker" and lived from 1924 to 1978. For Scott Derrickson, there is no mention of his nationality '
+  Child 1 (seq_len=855): "No, the passages do not provide information about Ed Wood's nationality. They do provide information about Scott Derrickson's nationality, stating that he is an American director, screenwriter, and producer."
+  Audit logs: [{'agent_idx': 0, 'mode': 'length_matched', 'skipped': False, 'donor_question_key': 'ff78cf6d6530', 'donor_question': 'What was the father of Kasper Schmeichel voted to be by the IFFHS in 1992?', 'donor_pool_order': 19, 'donor_cache_len': 827, 'target_cache_len': 836, 'len_ratio': 0.9892344497607656, 'handling': 'unmodified_within_tolerance', 'pad_positions': 0, 'truncated_positions': 0, 'tolerance': 0.05, 'n_eligible': 2, 'pool_size': 20}, {'agent_idx': 1, 'mode': 'length_matched', 'skipped': False, 'donor_question_key': 'b3d7fbf9a7a6', 'donor_question': 'Aside from the Apple Remote, what other device can control the program Apple Remote was originally designed to interact with?', 'donor_pool_order': 17, 'donor_cache_len': 821, 'target_cache_len': 855, 'len_ratio': 0.960233918128655, 'handling': 'unmodified_within_tolerance', 'pad_positions': 0, 'truncated_positions': 0, 'tolerance': 0.05, 'n_eligible': 6, 'pool_size': 20}]
+Final answer (kv_audit_length_matched): 'The answer is: No.' -> extracted: 'No' | EM=False F1=0.00
+
+--- Example 1 [wrong] ---
+Question: What government position was held by the woman who portrayed Corliss Archer in the film Kiss and Tell?
+Gold answer: Chief of Protocol
+  Child 0 (seq_len=874): 'The passage mentions that Janet Waldo voiced Corliss Archer in the radio program "Meet Corliss Archer". However, there is no information provided about Janet Waldo holding any government position. The passage about the film "Kiss and Tell" states that Shirley Temple starred in the film as Corliss Ar'
+  Child 1 (seq_len=1161): 'The provided passages do not contain direct information about the government position held by the woman who portrayed Corliss Archer in the film "Kiss and Tell." However, we can infer that the actress who played Corliss Archer in "Kiss and Tell" was Shirley Temple, as "A Kiss for Corliss," a film st'
+  Audit logs: [{'agent_idx': 0, 'mode': 'length_matched', 'skipped': False, 'donor_question_key': 'f97d1b215f08', 'donor_question': 'Are Local H and For Against both from the United States?', 'donor_pool_order': 4, 'donor_cache_len': 834, 'target_cache_len': 874, 'len_ratio': 0.954233409610984, 'handling': 'unmodified_within_tolerance', 'pad_positions': 0, 'truncated_positions': 0, 'tolerance': 0.05, 'n_eligible': 1, 'pool_size': 20}, {'agent_idx': 1, 'mode': 'length_matched', 'skipped': False, 'donor_question_key': '1a71ac88f257', 'donor_question': 'Brown State Fishing Lake is in a country that has a population of how many inhabitants ?', 'donor_pool_order': 10, 'donor_cache_len': 1145, 'target_cache_len': 1161, 'len_ratio': 0.9862187769164513, 'handling': 'unmodified_within_tolerance', 'pad_positions': 0, 'truncated_positions': 0, 'tolerance': 0.05, 'n_eligible': 3, 'pool_size': 20}]
+Final answer (kv_audit_length_matched): 'The answer is: not enough information' -> extracted: 'not enough information' | EM=False F1=0.00
+
+--- Example 2 [wrong] ---
+Question: What science fantasy young adult series, told in first person, has a set of companion books narrating the stories of enslaved worlds and alien species?
+Gold answer: Animorphs
+  Child 0 (seq_len=1247): 'The science fantasy young adult series "Animorphs," written by Katherine Applegate and her husband Michael Grant (under the name K. A. Applegate), is told in first person with all six main characters taking turns narrating the books through their own perspectives. However, the companion books mentio'
+  Child 1 (seq_len=987): 'None of the provided passages mention a science fantasy young adult series with companion books narrating the stories of enslaved worlds and alien species. The passages discuss various topics including authors like Victoria Hanley and Daniel José Older, a magazine called Science Fantasy, and a novel'
+  Audit logs: [{'agent_idx': 0, 'mode': 'length_matched', 'skipped': False, 'donor_question_key': '279f01fc15de', 'donor_question': 'Are Giuseppe Verdi and Ambroise Thomas both Opera composers ?', 'donor_pool_order': 12, 'donor_cache_len': 1224, 'target_cache_len': 1247, 'len_ratio': 0.9815557337610264, 'handling': 'unmodified_within_tolerance', 'pad_positions': 0, 'truncated_positions': 0, 'tolerance': 0.05, 'n_eligible': 1, 'pool_size': 20}, {'agent_idx': 1, 'mode': 'length_matched', 'skipped': False, 'donor_question_key': '430b11c0bdc6', 'donor_question': "The Vermont Catamounts men's soccer team currently competes in a conference that was formerly known as what from 1988 to 1996?", 'donor_pool_order': 11, 'donor_cache_len': 944, 'target_cache_len': 987, 'len_ratio': 0.9564336372847011, 'handling': 'unmodified_within_tolerance', 'pad_positions': 0, 'truncated_positions': 0, 'tolerance': 0.05, 'n_eligible': 4, 'pool_size': 20}]
+Final answer (kv_audit_length_matched): 'The answer is: The Expanse' -> extracted: 'The Expanse' | EM=False F1=0.00
+  [skip] kv_audit_length_matched example 3: no donor within 5% of target length
+
+--- Example 4 [wrong] ---
+Question: The director of the romantic comedy "Big Stone Gap" is based in what New York city?
+Gold answer: Greenwich Village, New York City
+  Child 0 (seq_len=760): 'None of the provided passages mention a romantic comedy titled "Big Stone Gap" or any information about its director or the city where the director is based. The passages discuss various films, including "Just Another Romantic Wrestling Comedy," "Nola," and "I Love NY," but none provide the required'
+  Child 1 (seq_len=1081): 'The director of the romantic comedy "Big Stone Gap," Adriana Trigiani, is based in New York City. This information is quoted directly from the passage: "Adriana Trigiani is an Italian American best-selling author of sixteen books, television writer, film director, and entrepreneur based in Greenwich'
+  Audit logs: [{'agent_idx': 0, 'mode': 'length_matched', 'skipped': False, 'donor_question_key': '94275fd4ad6e', 'donor_question': 'Which writer was from England, Henry Roth or Robert Erskine Childers?', 'donor_pool_order': 14, 'donor_cache_len': 751, 'target_cache_len': 760, 'len_ratio': 0.9881578947368421, 'handling': 'unmodified_within_tolerance', 'pad_positions': 0, 'truncated_positions': 0, 'tolerance': 0.05, 'n_eligible': 2, 'pool_size': 20}, {'agent_idx': 1, 'mode': 'length_matched', 'skipped': False, 'donor_question_key': '87f7e7cd436d', 'donor_question': 'What year did Guns N Roses perform a promo for a movie starring Arnold Schwarzenegger as a former New York Police detective?', 'donor_pool_order': 7, 'donor_cache_len': 1060, 'target_cache_len': 1081, 'len_ratio': 0.9805735430157262, 'handling': 'unmodified_within_tolerance', 'pad_positions': 0, 'truncated_positions': 0, 'tolerance': 0.05, 'n_eligible': 2, 'pool_size': 20}]
+Final answer (kv_audit_length_matched): 'The answer is: New York City' -> extracted: 'New York City' | EM=False F1=0.75
+[kv_audit_length_matched] skipped 1/5 questions (no donor within 5%)
+
+[kv_audit_length_matched] 0/4 exact match (0.0%), mean F1=0.187
+
+======================================================================
+CHANNEL: kv_audit_shift_control  (return_channel=kv, causal_audit_mode=shift_control)
+======================================================================
+
+--- Example 0 [wrong] ---
+Question: Were Scott Derrickson and Ed Wood of the same nationality?
+Gold answer: yes
+  Child 0 (seq_len=836): 'Based on the provided passages, there is no direct information about Scott Derrickson and Ed Wood\'s nationalities. However, we can infer that Ed Wood was American, as he is described as an "American filmmaker" and lived from 1924 to 1978. For Scott Derrickson, there is no mention of his nationality '
+  Child 1 (seq_len=855): "No, the passages do not provide information about Ed Wood's nationality. They do provide information about Scott Derrickson's nationality, stating that he is an American director, screenwriter, and producer."
+  Audit logs: [{'agent_idx': 0, 'mode': 'shift_control', 'delta_positions': -9, 'skipped': False, 'donor_question_key': 'ff78cf6d6530', 'donor_question': 'What was the father of Kasper Schmeichel voted to be by the IFFHS in 1992?', 'donor_pool_order': 19, 'donor_cache_len': 827, 'target_cache_len': 836, 'len_ratio': 0.9892344497607656, 'handling': 'unmodified_within_tolerance', 'pad_positions': 0, 'truncated_positions': 0, 'tolerance': 0.05, 'n_eligible': 2, 'pool_size': 20}, {'agent_idx': 1, 'mode': 'shift_control', 'delta_positions': -34, 'skipped': False, 'donor_question_key': 'b3d7fbf9a7a6', 'donor_question': 'Aside from the Apple Remote, what other device can control the program Apple Remote was originally designed to interact with?', 'donor_pool_order': 17, 'donor_cache_len': 821, 'target_cache_len': 855, 'len_ratio': 0.960233918128655, 'handling': 'unmodified_within_tolerance', 'pad_positions': 0, 'truncated_positions': 0, 'tolerance': 0.05, 'n_eligible': 6, 'pool_size': 20}]
+Final answer (kv_audit_shift_control): 'The answer is: No' -> extracted: 'No' | EM=False F1=0.00
+
+--- Example 1 [wrong] ---
+Question: What government position was held by the woman who portrayed Corliss Archer in the film Kiss and Tell?
+Gold answer: Chief of Protocol
+  Child 0 (seq_len=874): 'The passage mentions that Janet Waldo voiced Corliss Archer in the radio program "Meet Corliss Archer". However, there is no information provided about Janet Waldo holding any government position. The passage about the film "Kiss and Tell" states that Shirley Temple starred in the film as Corliss Ar'
+  Child 1 (seq_len=1161): 'The provided passages do not contain direct information about the government position held by the woman who portrayed Corliss Archer in the film "Kiss and Tell." However, we can infer that the actress who played Corliss Archer in "Kiss and Tell" was Shirley Temple, as "A Kiss for Corliss," a film st'
+  Audit logs: [{'agent_idx': 0, 'mode': 'shift_control', 'delta_positions': -40, 'skipped': False, 'donor_question_key': 'f97d1b215f08', 'donor_question': 'Are Local H and For Against both from the United States?', 'donor_pool_order': 4, 'donor_cache_len': 834, 'target_cache_len': 874, 'len_ratio': 0.954233409610984, 'handling': 'unmodified_within_tolerance', 'pad_positions': 0, 'truncated_positions': 0, 'tolerance': 0.05, 'n_eligible': 1, 'pool_size': 20}, {'agent_idx': 1, 'mode': 'shift_control', 'delta_positions': -16, 'skipped': False, 'donor_question_key': '1a71ac88f257', 'donor_question': 'Brown State Fishing Lake is in a country that has a population of how many inhabitants ?', 'donor_pool_order': 10, 'donor_cache_len': 1145, 'target_cache_len': 1161, 'len_ratio': 0.9862187769164513, 'handling': 'unmodified_within_tolerance', 'pad_positions': 0, 'truncated_positions': 0, 'tolerance': 0.05, 'n_eligible': 3, 'pool_size': 20}]
+Final answer (kv_audit_shift_control): 'The answer is: United States ambassador' -> extracted: 'United States ambassador' | EM=False F1=0.00
+
+--- Example 2 [wrong] ---
+Question: What science fantasy young adult series, told in first person, has a set of companion books narrating the stories of enslaved worlds and alien species?
+Gold answer: Animorphs
+  Child 0 (seq_len=1247): 'The science fantasy young adult series "Animorphs," written by Katherine Applegate and her husband Michael Grant (under the name K. A. Applegate), is told in first person with all six main characters taking turns narrating the books through their own perspectives. However, the companion books mentio'
+  Child 1 (seq_len=987): 'None of the provided passages mention a science fantasy young adult series with companion books narrating the stories of enslaved worlds and alien species. The passages discuss various topics including authors like Victoria Hanley and Daniel José Older, a magazine called Science Fantasy, and a novel'
+  Audit logs: [{'agent_idx': 0, 'mode': 'shift_control', 'delta_positions': -23, 'skipped': False, 'donor_question_key': '279f01fc15de', 'donor_question': 'Are Giuseppe Verdi and Ambroise Thomas both Opera composers ?', 'donor_pool_order': 12, 'donor_cache_len': 1224, 'target_cache_len': 1247, 'len_ratio': 0.9815557337610264, 'handling': 'unmodified_within_tolerance', 'pad_positions': 0, 'truncated_positions': 0, 'tolerance': 0.05, 'n_eligible': 1, 'pool_size': 20}, {'agent_idx': 1, 'mode': 'shift_control', 'delta_positions': -43, 'skipped': False, 'donor_question_key': '430b11c0bdc6', 'donor_question': "The Vermont Catamounts men's soccer team currently competes in a conference that was formerly known as what from 1988 to 1996?", 'donor_pool_order': 11, 'donor_cache_len': 944, 'target_cache_len': 987, 'len_ratio': 0.9564336372847011, 'handling': 'unmodified_within_tolerance', 'pad_positions': 0, 'truncated_positions': 0, 'tolerance': 0.05, 'n_eligible': 4, 'pool_size': 20}]
+Final answer (kv_audit_shift_control): 'The answer is: The Divide trilogy' -> extracted: 'The Divide trilogy' | EM=False F1=0.00
+  [skip] kv_audit_shift_control example 3: no donor within 5% of target length
+
+--- Example 4 [wrong] ---
+Question: The director of the romantic comedy "Big Stone Gap" is based in what New York city?
+Gold answer: Greenwich Village, New York City
+  Child 0 (seq_len=760): 'None of the provided passages mention a romantic comedy titled "Big Stone Gap" or any information about its director or the city where the director is based. The passages discuss various films, including "Just Another Romantic Wrestling Comedy," "Nola," and "I Love NY," but none provide the required'
+  Child 1 (seq_len=1081): 'The director of the romantic comedy "Big Stone Gap," Adriana Trigiani, is based in New York City. This information is quoted directly from the passage: "Adriana Trigiani is an Italian American best-selling author of sixteen books, television writer, film director, and entrepreneur based in Greenwich'
+  Audit logs: [{'agent_idx': 0, 'mode': 'shift_control', 'delta_positions': -9, 'skipped': False, 'donor_question_key': '94275fd4ad6e', 'donor_question': 'Which writer was from England, Henry Roth or Robert Erskine Childers?', 'donor_pool_order': 14, 'donor_cache_len': 751, 'target_cache_len': 760, 'len_ratio': 0.9881578947368421, 'handling': 'unmodified_within_tolerance', 'pad_positions': 0, 'truncated_positions': 0, 'tolerance': 0.05, 'n_eligible': 2, 'pool_size': 20}, {'agent_idx': 1, 'mode': 'shift_control', 'delta_positions': -21, 'skipped': False, 'donor_question_key': '87f7e7cd436d', 'donor_question': 'What year did Guns N Roses perform a promo for a movie starring Arnold Schwarzenegger as a former New York Police detective?', 'donor_pool_order': 7, 'donor_cache_len': 1060, 'target_cache_len': 1081, 'len_ratio': 0.9805735430157262, 'handling': 'unmodified_within_tolerance', 'pad_positions': 0, 'truncated_positions': 0, 'tolerance': 0.05, 'n_eligible': 2, 'pool_size': 20}]
+Final answer (kv_audit_shift_control): 'The answer is: New York City' -> extracted: 'New York City' | EM=False F1=0.75
+[kv_audit_shift_control] skipped 1/5 questions (no donor within 5%)
+
+[kv_audit_shift_control] 0/4 exact match (0.0%), mean F1=0.187
+
+======================================================================
+SUMMARY (n=5, NOT statistically powered at this size)
+======================================================================
+  kv              1/5 EM (20.0%)  mean F1=0.350
+  kv_audit_length_matched 0/4 EM (0.0%)  mean F1=0.187
+  kv_audit_shift_control 0/4 EM (0.0%)  mean F1=0.187
+
+[recursive_poc_check] full transcripts + audit logs saved to: results\fanin_probe\run_20261117_103605\transcripts.json

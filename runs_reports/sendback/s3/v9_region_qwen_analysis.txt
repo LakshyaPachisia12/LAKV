@@ -1,0 +1,30 @@
+passage_region_only (A_nopass_region_passages_only): n=100 acc=(54, 100) s/q=8.6 MB=104 layers=28.0
+   vs dropped n=100 54/100=54.0% vs 20/100=20.0% diff +34.0pp p=1.95e-08 (37/3)
+   vs real    n=100 54/100=54.0% vs 52/100=52.0% diff +2.0pp p=0.832 (12/10)
+   finalizer cache: mean len 1934, mean hidden 293 (15%)
+reasoning_region_only (A_nopass_region_reasoning_only): n=100 acc=(56, 100) s/q=8.5 MB=104 layers=28.0
+   vs dropped n=100 56/100=56.0% vs 20/100=20.0% diff +36.0pp p=4.41e-08 (41/5)
+   vs real    n=100 56/100=56.0% vs 52/100=52.0% diff +4.0pp p=0.344 (7/3)
+   finalizer cache: mean len 1934, mean hidden 1426 (74%)
+passage-only vs reasoning-only n=100 54/100=54.0% vs 56/100=56.0% diff -2.0pp p=0.832 (10/12)
+baselines in saved run: real (52, 100) dropped (20, 100)
+== passage_region_only
+   49 gold='English Electric Canberra'    | 'The answer is: English Electric Canberra.' | True
+   97 gold='Levni Yilmaz'                 | 'The answer is: Lev Yilmaz' | False
+   53 gold='Rome'                         | 'The answer is: Rome.' | True
+    5 gold='YG Entertainment'             | 'The answer is: YG Entertainment' | True
+   33 gold='no'                           | 'The answer is: No. "Freakonomics" is a spin-off of a book and a podcast, not a documentary, while "In the Real' | False
+   65 gold='Charmed'                      | 'The answer is: Charmed' | True
+   62 gold='Adeline Virginia Woolf'       | 'The answer is: Virginia Woolf' | False
+   51 gold='1,462'                        | 'The answer is: 1,462.' | True
+== reasoning_region_only
+   38 gold='no'                           | 'The answer is: No' | True
+   61 gold='Ronald Shusett'               | 'The answer is: Jack Schwartzman' | False
+   45 gold='Yellowcraig'                  | 'The answer is: Yellowcraigs' | False
+   74 gold='William Jefferson Clinton'    | 'The answer is: William Jefferson Clinton' | True
+   27 gold='yes'                          | 'The answer is: Yes' | True
+   64 gold='more than 70 countries'       | 'The answer is: more than 70' | False
+   17 gold='yes'                          | 'The answer is: Yes.' | True
+   36 gold='2000'                         | 'The answer is: 2000' | True
+passage_region_only approx abstention-like finals: 0 / 100 | empty/unparsed: 0
+reasoning_region_only approx abstention-like finals: 3 / 100 | empty/unparsed: 0

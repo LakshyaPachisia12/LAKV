@@ -1,0 +1,23 @@
+== date
+Mon Nov 16 09:44:16 IST 2026
+== nvidia-smi
+name, driver_version, memory.total [MiB], memory.used [MiB]
+NVIDIA GeForce RTX 4090, 610.60, 24564 MiB, 792 MiB
+== python
+Python 3.12.9
+/c/Users/Student5/Projects/LAKV/.venv/Scripts/python
+== pins vs installed (/c/Users/Student5/Projects/LAKV_wt/matched-donor/requirements.txt)
+OK   torch: pinned 2.11.0, installed 2.11.0+cu128
+OK   transformers: pinned 5.16.1, installed 5.16.1
+OK   datasets: pinned 5.0.1, installed 5.0.1
+torch build: 2.11.0+cu128 | CUDA runtime: 12.8 | cuda available: True
+GPU: NVIDIA GeForce RTX 4090 | memory GB: 24.0
+pincheck exit=0
+== disk
+Filesystem      Size  Used Avail Use% Mounted on
+C:              952G  889G   64G  94% /c
+C:              952G  889G   64G  94% /c
+== heads
+885f614
+4fdf64d
+== status

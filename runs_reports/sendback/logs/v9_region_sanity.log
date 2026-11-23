@@ -1,0 +1,26 @@
+[run] Results will be saved to: results\v9_region_sanity\run_20261118_111033
+[run] Loading model: Qwen/Qwen2.5-7B-Instruct (attn_implementation=sdpa) …
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:00<04:14,  1.33it/s]Loading weights:   3%|▎         | 11/339 [00:00<00:19, 17.01it/s]Loading weights:   6%|▌         | 21/339 [00:00<00:09, 32.33it/s]Loading weights:   9%|▉         | 30/339 [00:01<00:07, 43.80it/s]Loading weights:  12%|█▏        | 42/339 [00:01<00:04, 59.41it/s]Loading weights:  16%|█▌        | 54/339 [00:01<00:03, 72.52it/s]Loading weights:  19%|█▉        | 66/339 [00:01<00:03, 82.22it/s]Loading weights:  23%|██▎       | 78/339 [00:01<00:02, 90.70it/s]Loading weights:  27%|██▋       | 90/339 [00:01<00:02, 95.90it/s]Loading weights:  30%|███       | 102/339 [00:01<00:02, 100.17it/s]Loading weights:  33%|███▎      | 113/339 [00:01<00:02, 99.44it/s] Loading weights:  37%|███▋      | 126/339 [00:01<00:02, 105.40it/s]Loading weights:  42%|████▏     | 142/339 [00:02<00:01, 116.85it/s]Loading weights:  45%|████▌     | 154/339 [00:02<00:01, 115.33it/s]Loading weights:  49%|████▉     | 166/339 [00:02<00:01, 114.27it/s]Loading weights:  53%|█████▎    | 178/339 [00:02<00:01, 112.90it/s]Loading weights:  56%|█████▌    | 190/339 [00:02<00:01, 113.54it/s]Loading weights:  60%|██████    | 204/339 [00:02<00:01, 115.55it/s]Loading weights:  64%|██████▎   | 216/339 [00:02<00:01, 114.54it/s]Loading weights:  67%|██████▋   | 228/339 [00:02<00:00, 112.03it/s]Loading weights:  71%|███████   | 240/339 [00:02<00:00, 112.40it/s]Loading weights:  74%|███████▍  | 252/339 [00:03<00:00, 108.98it/s]Loading weights:  78%|███████▊  | 263/339 [00:03<00:00, 109.02it/s]Loading weights:  81%|████████  | 274/339 [00:03<00:00, 104.43it/s]Loading weights:  84%|████████▍ | 286/339 [00:03<00:00, 108.08it/s]Loading weights:  88%|████████▊ | 297/339 [00:03<00:00, 106.77it/s]Loading weights:  91%|█████████ | 308/339 [00:03<00:00, 105.05it/s]Loading weights:  94%|█████████▍| 319/339 [00:03<00:00, 102.70it/s]Loading weights:  97%|█████████▋| 330/339 [00:03<00:00, 97.87it/s] Loading weights: 100%|██████████| 339/339 [00:03<00:00, 88.55it/s]
+Using the latest cached version of the dataset since hotpotqa/hotpot_qa couldn't be found on the Hugging Face Hub (offline mode is enabled).
+Found the latest cached dataset configuration 'distractor' at C:\Users\Student5\.cache\huggingface\datasets\hotpotqa___hotpot_qa\distractor\0.0.0\1908d6afbbead072334abe2965f91bd2709910ab (last modified on Wed Sep  2 11:55:50 2026).
+
+============================================================
+Running Config A_nopass_region_passages_only
+============================================================
+Config A_nopass_region_passages_only:   0%|          | 0/5 [00:00<?, ?it/s][transformers] The following generation flags are not valid and may be ignored: ['temperature', 'top_p']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+Config A_nopass_region_passages_only:  20%|██        | 1/5 [00:09<00:37,  9.31s/it]Config A_nopass_region_passages_only:  40%|████      | 2/5 [00:20<00:30, 10.18s/it]Config A_nopass_region_passages_only:  60%|██████    | 3/5 [00:28<00:18,  9.23s/it]Config A_nopass_region_passages_only:  80%|████████  | 4/5 [00:39<00:10, 10.20s/it]Config A_nopass_region_passages_only: 100%|██████████| 5/5 [00:47<00:00,  9.27s/it]Config A_nopass_region_passages_only: 100%|██████████| 5/5 [00:47<00:00,  9.50s/it]
+
+============================================================
+Running Config A_nopass_region_reasoning_only
+============================================================
+Config A_nopass_region_reasoning_only:   0%|          | 0/5 [00:00<?, ?it/s]Config A_nopass_region_reasoning_only:  20%|██        | 1/5 [00:10<00:40, 10.17s/it]Config A_nopass_region_reasoning_only:  40%|████      | 2/5 [00:26<00:41, 13.77s/it]Config A_nopass_region_reasoning_only:  60%|██████    | 3/5 [00:35<00:23, 11.67s/it]Config A_nopass_region_reasoning_only:  80%|████████  | 4/5 [00:50<00:12, 12.77s/it]Config A_nopass_region_reasoning_only: 100%|██████████| 5/5 [00:58<00:00, 11.11s/it]Config A_nopass_region_reasoning_only: 100%|██████████| 5/5 [00:58<00:00, 11.65s/it]
+
+Config                | Accuracy | KV/hop (MB) | Comp Ratio | Layers Sent | Latency(s)
+--------------------------------------------------------------------------------------
+A_nopass_region_passages_only|    20.0% |    99.84 MB |     1.00x |    28/28     |      9.5s
+                        mean F1: 35.0%
+A_nopass_region_reasoning_only|    20.0% |   101.83 MB |     1.00x |    28/28     |     11.7s
+                        mean F1: 31.4%
+
+[Evaluator] Results saved to results\v9_region_sanity\run_20261118_111033/

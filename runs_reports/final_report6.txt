@@ -1,0 +1,56 @@
+FINAL REPORT - OVERNIGHT 6 (attention-mask the modified cache positions; A_nopass hidden setting, Qwen2.5-7B, HotpotQA)
+Branch exp/fanin-and-malformed (worktree LAKV_wt/matched-donor). Nothing pushed, no result files committed, no `git add .`.
+Free disk C: ~65 GB. Archives: sendback\s3_mask_p1.tgz (mask_p1 + sanity_mask), sendback\s3\mask_p1_analysis.txt, zeromass_masked_table.txt.
+
+STEP 1  PASS  feasibility (step1_feasibility6.txt). Non-invasive: opt-in kwarg on two methods, default None.
+  Receiver mask construction: lakv/pipeline.py prime masks torch.ones at ~971 (_generate) and ~1185 (_generate_intermediate_with_hidden),
+  decode handoff masks at ~1008 / ~1257 passed to model.generate(attention_mask=...).
+  CORRECTION to my memo: I claimed generate() would derive shifted positions from mask.cumsum (generation/utils.py:751-765).
+  Tested on the installed transformers 5.16.1: with zeros in the mask the forward still receives position_ids=None and uses
+  cache positions, identical to the all-ones case. So that hazard does not occur here. The flag nevertheless passes explicit
+  position_ids (equal to what the unmasked path uses; asserted in a test) as a guard.
+STEP 2  PASS  flag mask_modified_positions, config suffix _maskzero (A chain with _audit_real_*/_audit_lm_*/_audit_mismatched only; anything else raises).
+  13 tests (tests/test_maskzero.py): default-off identical (all-False mask == no mask; unmasked path still all-ones mask), mask covers exactly the
+  modified range (pad tail / fill range / trunc none / mismatched padded tail), position ids unchanged, masking == deleting the keys
+  with the same positions (logits allclose, and differs from unmasked), full run() flag off/on, offset-correction rejected.
+  Full suite 336 passed (323 + 13). Commits: fc6bca2, 331653b, 9a6c189, a3cb837, plus the bug-fix commit below. Not pushed.
+  Design choice (please confirm): for real_* arms the mask is CARRIED to hop 2, i.e. hop-1's zeroed/padded positions, which stay inside the
+  Verifier's output cache, remain hidden at the Finalizer as well as the new hop-2 modification. Mismatched replaces the whole cache, so only
+  its zero-padded tail (not truncated donors) is hidden. Offset-corrected configs unsupported (they pass no mask in decode).
+STEP 3  PASS  5 questions (idx 0-4), pad10/fill15/fill25 with mask on.
+  Answers fluent (e.g. "The answer is: Animorphs", "no.", long-form "yes. The context states ..."); no flags for empty/loop/long.
+  Attention mass of the last prompt position on the modified positions (CPU, eager, same question/cache as overnight 5):
+    arm               all layers  (L0-6 / 7-13 / 14-20 / 21-27)
+    pad10 unmasked    0.3893      0.358 / 0.512 / 0.122 / 0.565
+    pad10 MASKED      0.000000    all four groups 0, max single weight 0
+    fill15 unmasked   0.4206      0.365 / 0.552 / 0.130 / 0.635
+    fill15 MASKED     0.000000    0, max 0
+    fill25 unmasked   0.4446      0.375 / 0.581 / 0.138 / 0.684
+    fill25 MASKED     0.000000    0, max 0
+STEP 4  PASS with one incident. n=100, same idx as run_20261011_122408, hidden A_nopass. Saved baselines reused: real 52.0%, dropped 20.0%,
+  old padded mismatched 7.0% (NOTE: saved value is 7.0%, not 7.6%; I used the saved arm).
+  Incident: the first run completed the 3 corruption arms but crashed at the 4th (mismatched_maskzero): my held-out-pool pre-pass in
+  lakv/evaluator.py did not strip _maskzero, so no mismatched pool was built. One-line fix committed; resumed only that arm. Not covered by a unit test
+  (verified by the successful rerun). Donors identical to the saved unmasked mismatched arm on 100/100 questions (logged donor_question).
+  arm (masked)         acc    vs dropped (diff, p, arm-only/other)   vs real                     vs UNMASKED same arm          s/q
+  pad10_maskzero       58.0%  +38pp p=1.4e-8 (43/5)                  +6pp  p=0.070 (7/1)         +36pp p=2.8e-10 (37/1)  [22.0%]   7.9
+  fill15_maskzero      56.0%  +36pp p=5.6e-9 (39/3)                  +4pp  p=0.56  (15/11)       +45pp p=6.8e-13 (46/1)  [11.0%]   8.2
+  fill25_maskzero      45.0%  +25pp p=4.1e-5 (31/6)                  -7pp  p=0.27  (11/18)       +37pp p=7.8e-10 (39/2)  [ 8.0%]   8.2
+  mismatched_maskzero  17.0%  -3pp  p=0.55  (4/7)                    -35pp p=1.1e-8 (3/38)       +10pp p=0.013  (12/2)   [ 7.0%]   6.6
+  Coherence (my read, random 10 per arm): pad10 10/10, fill15 10/10, fill25 10/10, mismatched 10/10 fluent English (wrong answers are plausible, e.g. "Bob Seger").
+  Wall time: 3 arms 18:45-19:26 (~41 min), mismatched arm resume 19:27-19:41 (incl. pool pre-pass).
+STEP 5  pre-registered predictions
+  1. masked pad10, fill15, fill25 reach at least about 20%:  HELD, by a wide margin (58 / 56 / 45%). They do not just recover to the dropped level;
+     pad10 and fill15 are statistically indistinguishable from real (52%; p=0.070 and 0.56), fill25 is below real by 7pp (p=0.27, n.s.).
+  2. old padded mismatched arm moves from 7.6% to about 20%:  HELD ROUGHLY. 7.0% -> 17.0% (+10pp, p=0.013); 17.0% is not distinguishable from
+     dropped 20.0% (p=0.55) but is 3pp under the "about 20" target; the baseline was 7.0%, not 7.6%.
+Descriptive observations (no mechanism claimed): once the zero positions are hidden from attention, the corruption arms recover fluency and most or all of
+  real-cache accuracy; the damage in the unmasked arms therefore sits in attention to the zero positions rather than in the loss of the other positions.
+  The masked mismatched arm lands at the dropped level, as the earlier length-matched result suggested for a wrong cache without padding artifacts.
+UNVERIFIED / CAVEATS
+  - Masked pad10 equals deleting the padded keys, so pad10_maskzero ~ real is expected (the test shows mask == deletion on a tiny model); fill masks remove real context for the receiver (the masked content is lost), so fill15/25 being near real says the lost 15-25% of tail positions mattered little for these questions.
+  - The carry-forward of hop-1's mask to hop 2 is my design choice (see Step 2); without it hop 2 would still see hop-1's zeros.
+  - Zero-mass table (Step 3) is a single question on the fan-in aggregator prompt, not a chain hop; masked == 0 there is structural, I did not measure masked mass inside the live GPU chain.
+  - The _maskzero pool-selection fix has no unit test.
+  - One model/dataset, n=100, greedy; coherence is a subjective read of 10 answers per arm. Saved baselines were not re-run.
+  - Unmasked comparison arms for pad10/fill15/fill25 come from the overnight-5 run (results/dose_p1), mismatched from the saved baseline run; same idx, same code except the opt-in flag.

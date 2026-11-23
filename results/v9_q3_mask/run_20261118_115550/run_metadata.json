@@ -1,0 +1,165 @@
+{
+  "timestamp": "20261118_115551",
+  "mode": "experiment",
+  "git_commit": "9ac93f27112c6221892d95f7debc46b8b6598ed9",
+  "git_branch": "exp/fanin-and-malformed",
+  "git_dirty": false,
+  "model": "Qwen/Qwen3-8B",
+  "dataset": "hotpotqa",
+  "split": "validation",
+  "n_samples": 100,
+  "configs": [
+    "A_nopass",
+    "A_nopass_audit_dropped",
+    "A_nopass_audit_real_pad10",
+    "A_nopass_audit_real_pad10_maskzero",
+    "A_nopass_audit_real_fill15",
+    "A_nopass_audit_real_fill15_maskzero"
+  ],
+  "arch": "legacy",
+  "greedy": false,
+  "profile_path": "C:/Users/Student5/Projects/LAKV/profiles/run_20260909_141104/qwen3-8b_hotpotqa.json",
+  "profile_sha256": "63706d2e25d60d1c409cf1791d78851f647d7f6ddea596f01dfa270720da13ab",
+  "datasets_version": "5.0.1",
+  "transformers_version": "5.16.1",
+  "torch_version": "2.11.0+cu128",
+  "libraries": {
+    "python": "3.12.9",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "torch": "2.11.0+cu128",
+    "transformers": "5.16.1",
+    "datasets": "5.0.1",
+    "accelerate": "1.14.0",
+    "numpy": "2.5.2",
+    "scipy": "1.18.1",
+    "cuda": "12.8",
+    "gpu": "NVIDIA GeForce RTX 4090"
+  },
+  "global_seed": null,
+  "audit_donor_seed": 0,
+  "audit_pool_size": null,
+  "decoding_per_config": {
+    "A_nopass": {
+      "base": "A",
+      "audit_mode": "none",
+      "receiver_sees_passages": false,
+      "final_max_new_tokens": 512,
+      "intermediate_max_new_tokens": 512,
+      "compression_mode": "none",
+      "use_layer_selection": false,
+      "use_offset_correction": false,
+      "reconstruction_strategy": "zeros",
+      "n_agents": 3,
+      "generation_kwargs": {
+        "do_sample": false,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "num_beams": 1,
+        "repetition_penalty": 1.05
+      },
+      "repetition_penalty": 1.05
+    },
+    "A_nopass_audit_dropped": {
+      "base": "A",
+      "audit_mode": "dropped",
+      "receiver_sees_passages": false,
+      "final_max_new_tokens": 512,
+      "intermediate_max_new_tokens": 512,
+      "compression_mode": "none",
+      "use_layer_selection": false,
+      "use_offset_correction": false,
+      "reconstruction_strategy": "zeros",
+      "n_agents": 3,
+      "generation_kwargs": {
+        "do_sample": false,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "num_beams": 1,
+        "repetition_penalty": 1.05
+      },
+      "repetition_penalty": 1.05
+    },
+    "A_nopass_audit_real_pad10": {
+      "base": "A",
+      "audit_mode": "real_pad10",
+      "receiver_sees_passages": false,
+      "final_max_new_tokens": 512,
+      "intermediate_max_new_tokens": 512,
+      "compression_mode": "none",
+      "use_layer_selection": false,
+      "use_offset_correction": false,
+      "reconstruction_strategy": "zeros",
+      "n_agents": 3,
+      "generation_kwargs": {
+        "do_sample": false,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "num_beams": 1,
+        "repetition_penalty": 1.05
+      },
+      "repetition_penalty": 1.05
+    },
+    "A_nopass_audit_real_pad10_maskzero": {
+      "base": "A",
+      "audit_mode": "real_pad10",
+      "receiver_sees_passages": false,
+      "final_max_new_tokens": 512,
+      "intermediate_max_new_tokens": 512,
+      "compression_mode": "none",
+      "use_layer_selection": false,
+      "use_offset_correction": false,
+      "reconstruction_strategy": "zeros",
+      "n_agents": 3,
+      "generation_kwargs": {
+        "do_sample": false,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "num_beams": 1,
+        "repetition_penalty": 1.05
+      },
+      "repetition_penalty": 1.05
+    },
+    "A_nopass_audit_real_fill15": {
+      "base": "A",
+      "audit_mode": "real_fill15",
+      "receiver_sees_passages": false,
+      "final_max_new_tokens": 512,
+      "intermediate_max_new_tokens": 512,
+      "compression_mode": "none",
+      "use_layer_selection": false,
+      "use_offset_correction": false,
+      "reconstruction_strategy": "zeros",
+      "n_agents": 3,
+      "generation_kwargs": {
+        "do_sample": false,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "num_beams": 1,
+        "repetition_penalty": 1.05
+      },
+      "repetition_penalty": 1.05
+    },
+    "A_nopass_audit_real_fill15_maskzero": {
+      "base": "A",
+      "audit_mode": "real_fill15",
+      "receiver_sees_passages": false,
+      "final_max_new_tokens": 512,
+      "intermediate_max_new_tokens": 512,
+      "compression_mode": "none",
+      "use_layer_selection": false,
+      "use_offset_correction": false,
+      "reconstruction_strategy": "zeros",
+      "n_agents": 3,
+      "generation_kwargs": {
+        "do_sample": false,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "num_beams": 1,
+        "repetition_penalty": 1.05
+      },
+      "repetition_penalty": 1.05
+    }
+  },
+  "length_matched_pool_size": 100,
+  "donor_pool_dir": null
+}

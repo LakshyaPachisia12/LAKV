@@ -1,0 +1,15 @@
+STEP 6 (CPU only; nothing run, nothing downloaded). HF cache C:\Users\Student5\.cache\huggingface\hub, read from config.json and the installed transformers 5.16.1 modeling files.
+
+Model                              family    layers  q heads  kv heads  hidden  q/k-norm in attention (modeling code)
+Qwen/Qwen2.5-0.5B-Instruct         qwen2     24      14       2         896     no
+Qwen/Qwen2.5-1.5B-Instruct         qwen2     28      12       2         1536    no
+Qwen/Qwen2.5-3B-Instruct           qwen2     36      16       2         2048    no
+Qwen/Qwen2.5-7B-Instruct           qwen2     28      28       4         3584    no
+Qwen/Qwen3-1.7B                    qwen3     28      16       8         2048    yes (q_norm, k_norm)
+Qwen/Qwen3-4B                      qwen3     36      32       8         2560    yes
+Qwen/Qwen3-8B                      qwen3     36      32       8         4096    yes
+mistralai/Mistral-7B-Instruct-v0.3 mistral   32      32       8         4096    no
+microsoft/Phi-3.5-mini-instruct    phi3      32      32       32        3072    no
+(non-LLM, not usable as a relay model: nics-efc/C2C_Fuser, sentence-transformers/LaBSE)
+
+Answer: the only non-Qwen, non-Mistral instruct LLM in the cache is Phi-3.5-mini-instruct (phi3, 32 layers, 3.8B parameters, kv heads = q heads = 32, i.e. full multi-head attention). It is NOT a 7-8B model, so no 7-8B model outside Qwen/Mistral is present. Its attention has no query/key normalisation (no q_norm/k_norm in modeling_phi3.py; config has no such field). QK-norm is present only in the Qwen3 family, which is the family that was unharmed by padding/fill. Nothing was run on any of these.

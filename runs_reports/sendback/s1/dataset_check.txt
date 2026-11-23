@@ -1,0 +1,13 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+results/run_20261009_113254/experiment_results.json first 100 questions identical: True
+results/run_20261011_122408/experiment_results.json first 100 questions identical: True
+gold titles per item (first 100): [2]
+{
+ "datasets_version": "5.0.1",
+ "num_rows_split": 7405,
+ "fingerprint": "6d38dc5e932fe842",
+ "cache_revision_dirs": [
+  "1908d6afbbead072334abe2965f91bd2709910ab"
+ ],
+ "questions_answers_sha256": "001d377ed9af34522052ee83de7268c2f09a30287a338c382692ed710246286e"
+}

@@ -1,0 +1,80 @@
+{
+  "timestamp": "20261119_132936",
+  "mode": "experiment",
+  "git_commit": "c0802cb1d087f1e958d1ed9824bdb84c15a89139",
+  "git_branch": "exp/fanin-and-malformed",
+  "git_dirty": false,
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "dataset": "hotpotqa",
+  "split": "validation",
+  "n_samples": 100,
+  "configs": [
+    "A_nopass"
+  ],
+  "arch": "legacy",
+  "greedy": false,
+  "profile_path": "profiles/qwen_gsm8k.json",
+  "profile_sha256": "8192db0481629b88ebca485aa6ca49f2ed24f798379be4cf851c175ef8efb8e5",
+  "datasets_version": "5.0.1",
+  "transformers_version": "5.16.1",
+  "torch_version": "2.11.0+cu128",
+  "libraries": {
+    "python": "3.12.9",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "torch": "2.11.0+cu128",
+    "transformers": "5.16.1",
+    "datasets": "5.0.1",
+    "accelerate": "1.14.0",
+    "numpy": "2.5.2",
+    "scipy": "1.18.1",
+    "cuda": "12.8",
+    "gpu": "NVIDIA GeForce RTX 4090"
+  },
+  "global_seed": null,
+  "audit_donor_seed": 0,
+  "audit_pool_size": null,
+  "decoding_per_config": {
+    "A_nopass": {
+      "base": "A",
+      "audit_mode": "none",
+      "receiver_sees_passages": false,
+      "final_max_new_tokens": 512,
+      "intermediate_max_new_tokens": 512,
+      "compression_mode": "none",
+      "use_layer_selection": false,
+      "use_offset_correction": false,
+      "reconstruction_strategy": "zeros",
+      "n_agents": 3,
+      "generation_kwargs": {
+        "do_sample": false,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "num_beams": 1,
+        "repetition_penalty": 1.05
+      },
+      "repetition_penalty": 1.05
+    }
+  },
+  "length_matched_pool_size": 100,
+  "donor_pool_dir": null,
+  "hide_seed": 0,
+  "dataset_provenance": {
+    "hf_id": "hotpotqa/hotpot_qa",
+    "config": "distractor",
+    "split": "validation",
+    "num_rows_split": 7405,
+    "fingerprint": "6d38dc5e932fe842",
+    "info_version": "0.0.0",
+    "builder_name": "parquet",
+    "cache_files": [
+      "0.0.0/1908d6afbbead072334abe2965f91bd2709910ab/hotpot_qa-validation.arrow"
+    ],
+    "cache_revision_dirs": [
+      "1908d6afbbead072334abe2965f91bd2709910ab"
+    ],
+    "datasets_version": "5.0.1",
+    "n_loaded": 100,
+    "questions_answers_sha256": "2fc885fb6a93452e460998ea0e05a87cfa0d61f40fd8f8f6f19c41d8570e79a9",
+    "gold_titles_sha256": "b26c074e552429331bd1b8cbf322228f12f05bfc7f31cb10da78376886a4c352"
+  }
+}

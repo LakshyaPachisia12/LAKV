@@ -1,0 +1,59 @@
+{
+  "configs": {
+    "A_hidegold1": {
+      "axis": "gold",
+      "level": 1,
+      "n": 100,
+      "mean_gold_hidden": 1.0,
+      "nominal_gold_hidden": 1.0,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    },
+    "A_hidegold1_audit_dropped": {
+      "axis": "gold",
+      "level": 1,
+      "n": 100,
+      "mean_gold_hidden": 1.0,
+      "nominal_gold_hidden": 1.0,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    },
+    "A_hidegold2": {
+      "axis": "gold",
+      "level": 2,
+      "n": 100,
+      "mean_gold_hidden": 2.0,
+      "nominal_gold_hidden": 2.0,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    },
+    "A_hidegold2_audit_dropped": {
+      "axis": "gold",
+      "level": 2,
+      "n": 100,
+      "mean_gold_hidden": 2.0,
+      "nominal_gold_hidden": 2.0,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    }
+  },
+  "pairs_identical": [
+    [
+      "A_hidegold1",
+      "A_hidegold1_audit_dropped",
+      100
+    ],
+    [
+      "A_hidegold2",
+      "A_hidegold2_audit_dropped",
+      100
+    ]
+  ],
+  "violations": [],
+  "warnings": [],
+  "seeds": [
+    0
+  ],
+  "n_hide_configs": 4
+}
+RESULT: PASS

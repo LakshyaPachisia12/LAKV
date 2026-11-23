@@ -1,0 +1,17 @@
+07:10:38 overnight8 start
+07:13:58 STEP 1 | claims_table_verified.md written; 2 UNVERIFIED, 7 rows corrected
+07:15:16 STEP 2 | free fan-in check done: donor echo 0/95, abstention dropped 0 vs real 15 vs LM 23
+07:15:34 STEP 3 | launching H3 arms (child0 incl kv regression, child1, seeds 1,2); decisions: (1) 1 GPU-h yes (2) no prompt-changing H5 arm (3) keep pool
+STEP 3 | fanin child0 exit=0 check_exit=0 | start 07:15:34 end 07:46:12
+STEP 3 | fanin child1 exit=0 check_exit=0 | start 07:46:12 end 07:56:32
+STEP 3 | fanin seed1 exit=0 check_exit=0 | start 07:56:32 end 08:06:37
+STEP 3 | fanin seed2 exit=0 check_exit=0 | start 08:06:37 end 08:17:04
+STEP 3 | all fanin arms finished
+STEP 4 | regress A_nopass n=20 check_exit=0 | start 08:17:25 end 08:21:07
+STEP 4 | layers sanity n=5 exit=1 | start 08:21:07 end 08:21:18
+08:22:13 STEP 4 | sanity crashed: pre-existing missing LayerProfile import in ablation branch; fixed+test (347 pass), rerunning sanity
+08:26:46 STEP 4 | sanity ok (first3/mid3 garbled, last3 coherent); launching n=100; region ablation NOT run (needs new operator)
+08:27:03 STEP 3 | fan-in H3 analysis done: one-child 34.7/38.5, both seeds 11.6/18.9/16.8
+STEP 4 | layers n=100 exit=0 | start 08:26:46 end 09:46:42
+09:47:31 STEP 4 | layers analysed
+09:47:54 STEP 5 | final_report8.txt written

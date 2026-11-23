@@ -1,0 +1,30 @@
+passage_region_only (A_nopass_region_passages_only): n=100 acc=(47, 100) s/q=6.8 MB=251 layers=32.0
+   vs dropped n=100 47/100=47.0% vs 23/100=23.0% diff +24.0pp p=3.86e-05 (29/5)
+   vs real    n=100 47/100=47.0% vs 51/100=51.0% diff -4.0pp p=0.481 (7/11)
+   finalizer cache: mean len 2018, mean hidden 215 (11%)
+reasoning_region_only (A_nopass_region_reasoning_only): n=100 acc=(51, 100) s/q=7.0 MB=251 layers=32.0
+   vs dropped n=100 51/100=51.0% vs 23/100=23.0% diff +28.0pp p=4.26e-06 (33/5)
+   vs real    n=100 51/100=51.0% vs 51/100=51.0% diff +0.0pp p=1 (6/6)
+   finalizer cache: mean len 2018, mean hidden 1583 (78%)
+passage-only vs reasoning-only n=100 47/100=47.0% vs 51/100=51.0% diff -4.0pp p=0.541 (10/14)
+baselines in saved run: real (51, 100) dropped (23, 100)
+== passage_region_only
+   49 gold='English Electric Canberra'    | 'The answer is: English Electric Canberra.' | True
+   97 gold='Levni Yilmaz'                 | 'The answer is: Lev Yilmaz.' | False
+   53 gold='Rome'                         | 'The answer is: Rome.' | True
+    5 gold='YG Entertainment'             | 'The answer is: YG Entertainment.' | True
+   33 gold='no'                           | 'The answer is: Yes.' | False
+   65 gold='Charmed'                      | 'The answer is: Charmed.' | True
+   62 gold='Adeline Virginia Woolf'       | 'The answer is: Virginia Woolf.' | False
+   51 gold='1,462'                        | 'The answer is: 1,462 (Carrefour)' | False
+== reasoning_region_only
+   38 gold='no'                           | 'The answer is: No.' | True
+   61 gold='Ronald Shusett'               | 'The answer is: Steven Spielberg (for the film Innerspace, but this information is not directly related to the ' | False
+   45 gold='Yellowcraig'                  | 'The answer is: Dirleton.' | False
+   74 gold='William Jefferson Clinton'    | 'The answer is: President Bill Clinton.' | False
+   27 gold='yes'                          | 'The answer is: Yes.' | True
+   64 gold='more than 70 countries'       | 'The answer is: We cannot definitively say.' | False
+   17 gold='yes'                          | 'The answer is: Yes.' | True
+   36 gold='2000'                         | 'The answer is: 2000.' | True
+passage_region_only approx abstention-like finals: 0 / 100 | empty/unparsed: 0
+reasoning_region_only approx abstention-like finals: 2 / 100 | empty/unparsed: 0

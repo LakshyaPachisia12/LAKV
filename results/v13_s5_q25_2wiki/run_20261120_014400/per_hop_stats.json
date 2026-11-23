@@ -1,0 +1,4006 @@
+{
+  "A_nopass_region_passages_only": [
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 69.730304,
+        "compressed_mb": 69.730304,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.6388149000013073
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 84.811776,
+        "compressed_mb": 84.811776,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.1377101999969454
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 84.29568,
+        "compressed_mb": 84.29568,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.095940600000176
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 94.158848,
+        "compressed_mb": 94.158848,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.8938975000019127
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 82.460672,
+        "compressed_mb": 82.460672,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.509806699999899
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 105.111552,
+        "compressed_mb": 105.111552,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.359680600002321
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 64.339968,
+        "compressed_mb": 64.339968,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.136602999999013
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 81.42848,
+        "compressed_mb": 81.42848,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.835998500002461
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 98.287616,
+        "compressed_mb": 98.287616,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.212155499997607
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 108.322816,
+        "compressed_mb": 108.322816,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.1665506999997888
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 132.75136,
+        "compressed_mb": 132.75136,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.811085499997716
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 149.897216,
+        "compressed_mb": 149.897216,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.243184399998427
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 112.795648,
+        "compressed_mb": 112.795648,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.697343499999988
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 123.748352,
+        "compressed_mb": 123.748352,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.42879560000074
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 70.877184,
+        "compressed_mb": 70.877184,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.7559134000002814
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 84.29568,
+        "compressed_mb": 84.29568,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.2626889999992272
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 82.690048,
+        "compressed_mb": 82.690048,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 8.139179000001604
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 102.301696,
+        "compressed_mb": 102.301696,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.97043499999927
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 79.306752,
+        "compressed_mb": 79.306752,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.140479400000913
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 89.74336,
+        "compressed_mb": 89.74336,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.2175164000000223
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 80.338944,
+        "compressed_mb": 80.338944,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.2571115999999165
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 99.893248,
+        "compressed_mb": 99.893248,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.829746100000193
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 57.860096,
+        "compressed_mb": 57.860096,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.752017700000579
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 70.81984,
+        "compressed_mb": 70.81984,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.277487499999552
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 92.438528,
+        "compressed_mb": 92.438528,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.269496299999446
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 106.717184,
+        "compressed_mb": 106.717184,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.7181364000025496
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 47.88224,
+        "compressed_mb": 47.88224,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.4743085999980394
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 55.853056,
+        "compressed_mb": 55.853056,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.2092812999981106
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 153.10848,
+        "compressed_mb": 153.10848,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.344959399997606
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 163.14368,
+        "compressed_mb": 163.14368,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.08549370000037
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 66.23232,
+        "compressed_mb": 66.23232,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.479495899999165
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 80.2816,
+        "compressed_mb": 80.2816,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.679584099998465
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 97.4848,
+        "compressed_mb": 97.4848,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.463593399999809
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 109.985792,
+        "compressed_mb": 109.985792,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.080868000000919
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 67.264512,
+        "compressed_mb": 67.264512,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.066675199999736
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 80.85504,
+        "compressed_mb": 80.85504,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.1980560000010883
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 58.318848,
+        "compressed_mb": 58.318848,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.319481700000324
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 70.303744,
+        "compressed_mb": 70.303744,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.0728000000017346
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 73.170944,
+        "compressed_mb": 73.170944,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 10.08037620000323
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 92.151808,
+        "compressed_mb": 92.151808,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.790264000002935
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 57.286656,
+        "compressed_mb": 57.286656,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.6498631999966165
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 72.769536,
+        "compressed_mb": 72.769536,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.215632200000982
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 63.594496,
+        "compressed_mb": 63.594496,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.736926699999458
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 74.031104,
+        "compressed_mb": 74.031104,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.325295199996617
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 85.614592,
+        "compressed_mb": 85.614592,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 8.701221100000112
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 97.714176,
+        "compressed_mb": 97.714176,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.8631939999977476
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 81.600512,
+        "compressed_mb": 81.600512,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.02115639999829
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 99.033088,
+        "compressed_mb": 99.033088,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.097596900002827
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 70.303744,
+        "compressed_mb": 70.303744,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.8778419999980542
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 81.084416,
+        "compressed_mb": 81.084416,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.1216138000017963
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 61.93152,
+        "compressed_mb": 61.93152,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.7193055000025197
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 71.221248,
+        "compressed_mb": 71.221248,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.7458336999989115
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 64.454656,
+        "compressed_mb": 64.454656,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.3884996000015235
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 85.098496,
+        "compressed_mb": 85.098496,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.357489400001214
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 60.153856,
+        "compressed_mb": 60.153856,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.265756600001623
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 73.457664,
+        "compressed_mb": 73.457664,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.3918663000004017
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 95.248384,
+        "compressed_mb": 95.248384,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.7978706999965652
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 110.157824,
+        "compressed_mb": 110.157824,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.160641899998154
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 38.592512,
+        "compressed_mb": 38.592512,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.630885399998078
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 52.355072,
+        "compressed_mb": 52.355072,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.3123930000001565
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 45.531136,
+        "compressed_mb": 45.531136,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.877776500001346
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 56.082432,
+        "compressed_mb": 56.082432,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.080949500003044
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 85.385216,
+        "compressed_mb": 85.385216,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.907697999999073
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 97.828864,
+        "compressed_mb": 97.828864,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.8706658000010066
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 90.947584,
+        "compressed_mb": 90.947584,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 8.042778399998497
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 105.627648,
+        "compressed_mb": 105.627648,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.858482899999217
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 53.90336,
+        "compressed_mb": 53.90336,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.380571800000325
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 65.544192,
+        "compressed_mb": 65.544192,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.5928645999993023
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 68.296704,
+        "compressed_mb": 68.296704,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.7787148999996134
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 77.643776,
+        "compressed_mb": 77.643776,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.8220266999996966
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 147.6608,
+        "compressed_mb": 147.6608,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.389689700001327
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 162.398208,
+        "compressed_mb": 162.398208,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.39519570000266
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 69.95968,
+        "compressed_mb": 69.95968,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.861580900000263
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 93.872128,
+        "compressed_mb": 93.872128,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.898614500001713
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 38.191104,
+        "compressed_mb": 38.191104,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.6249905999975454
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 51.380224,
+        "compressed_mb": 51.380224,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.171457399999781
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 54.247424,
+        "compressed_mb": 54.247424,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.199653399999079
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 68.583424,
+        "compressed_mb": 68.583424,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.6998700000003737
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 78.503936,
+        "compressed_mb": 78.503936,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.165183700002672
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 88.252416,
+        "compressed_mb": 88.252416,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.855876099998568
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 66.633728,
+        "compressed_mb": 66.633728,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.105692499997531
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 83.43552,
+        "compressed_mb": 83.43552,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.712208799999644
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 70.762496,
+        "compressed_mb": 70.762496,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.8862692000002426
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 88.252416,
+        "compressed_mb": 88.252416,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.139022600000317
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 54.935552,
+        "compressed_mb": 54.935552,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.966837400002987
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 68.354048,
+        "compressed_mb": 68.354048,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.405877999997756
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 73.744384,
+        "compressed_mb": 73.744384,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.589154299999791
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 87.621632,
+        "compressed_mb": 87.621632,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.654017200002272
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 42.663936,
+        "compressed_mb": 42.663936,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.4941351999987091
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 56.541184,
+        "compressed_mb": 56.541184,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.499303399999917
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 65.08544,
+        "compressed_mb": 65.08544,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 9.93290579999666
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 79.192064,
+        "compressed_mb": 79.192064,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.4505654999993567
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 68.354048,
+        "compressed_mb": 68.354048,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.596264299998438
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 81.944576,
+        "compressed_mb": 81.944576,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.4991038999978628
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 99.033088,
+        "compressed_mb": 99.033088,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 8.898229499998706
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 117.956608,
+        "compressed_mb": 117.956608,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.889130600000499
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 37.044224,
+        "compressed_mb": 37.044224,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.209021999999095
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 48.685056,
+        "compressed_mb": 48.685056,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.5693514999984473
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 60.669952,
+        "compressed_mb": 60.669952,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.066488099997514
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 68.8128,
+        "compressed_mb": 68.8128,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.092620600000373
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 75.005952,
+        "compressed_mb": 75.005952,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.966859100000875
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 89.055232,
+        "compressed_mb": 89.055232,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.7766569000013988
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 51.150848,
+        "compressed_mb": 51.150848,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.055076900000131
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 71.507968,
+        "compressed_mb": 71.507968,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.005439799999294
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 75.808768,
+        "compressed_mb": 75.808768,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.969204999997601
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 89.341952,
+        "compressed_mb": 89.341952,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.7037694999999076
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 69.67296,
+        "compressed_mb": 69.67296,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.0445300999999745
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 82.518016,
+        "compressed_mb": 82.518016,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.267075100000511
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 120.823808,
+        "compressed_mb": 120.823808,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.976429199999984
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 136.421376,
+        "compressed_mb": 136.421376,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.458446599997842
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 59.465728,
+        "compressed_mb": 59.465728,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.115045200000168
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 71.909376,
+        "compressed_mb": 71.909376,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.0175084000002244
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 44.269568,
+        "compressed_mb": 44.269568,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.545181999998022
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 61.702144,
+        "compressed_mb": 61.702144,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.125459200000478
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 71.794688,
+        "compressed_mb": 71.794688,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.9476336000006995
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 81.829888,
+        "compressed_mb": 81.829888,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.0158981999993557
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 65.028096,
+        "compressed_mb": 65.028096,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.0413360000020475
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 80.052224,
+        "compressed_mb": 80.052224,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.2598815000019385
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 94.388224,
+        "compressed_mb": 94.388224,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.676744000000326
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 103.964672,
+        "compressed_mb": 103.964672,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.0994150999977137
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 72.54016,
+        "compressed_mb": 72.54016,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.156548800001474
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 85.72928,
+        "compressed_mb": 85.72928,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.240693600000668
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 39.911424,
+        "compressed_mb": 39.911424,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.6710480999972788
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 54.247424,
+        "compressed_mb": 54.247424,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.7002114999995683
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 75.579392,
+        "compressed_mb": 75.579392,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.780110200001218
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 85.270528,
+        "compressed_mb": 85.270528,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.141589800001384
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 57.688064,
+        "compressed_mb": 57.688064,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.250390799999877
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 72.769536,
+        "compressed_mb": 72.769536,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.9158478999997897
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 97.542144,
+        "compressed_mb": 97.542144,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.2162587999991956
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 113.82784,
+        "compressed_mb": 113.82784,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.622978000003059
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 48.283648,
+        "compressed_mb": 48.283648,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.611010399999941
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 60.956672,
+        "compressed_mb": 60.956672,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.0983654000010574
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 73.228288,
+        "compressed_mb": 73.228288,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.699833499998931
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 82.632704,
+        "compressed_mb": 82.632704,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.8174935999995796
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 120.365056,
+        "compressed_mb": 120.365056,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.624368799999502
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 133.3248,
+        "compressed_mb": 133.3248,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.3409081999998307
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 53.32992,
+        "compressed_mb": 53.32992,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.6276434999999765
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 65.37216,
+        "compressed_mb": 65.37216,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.934358800001064
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 88.367104,
+        "compressed_mb": 88.367104,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.4196798999983002
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 103.276544,
+        "compressed_mb": 103.276544,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.832293200001004
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 74.432512,
+        "compressed_mb": 74.432512,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.2503700999986904
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 83.320832,
+        "compressed_mb": 83.320832,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.6610144000005675
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 86.073344,
+        "compressed_mb": 86.073344,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.121115199999622
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 104.07936,
+        "compressed_mb": 104.07936,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.313106199999311
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 28.786688,
+        "compressed_mb": 28.786688,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.8658814000009443
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 42.606592,
+        "compressed_mb": 42.606592,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.394703699999809
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 82.690048,
+        "compressed_mb": 82.690048,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.952858799999376
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 93.356032,
+        "compressed_mb": 93.356032,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.2811097000012523
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 66.461696,
+        "compressed_mb": 66.461696,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.8265805000010005
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 77.586432,
+        "compressed_mb": 77.586432,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.3165853999998944
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 131.719168,
+        "compressed_mb": 131.719168,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.088990699998249
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 147.775488,
+        "compressed_mb": 147.775488,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.413528699999006
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 47.366144,
+        "compressed_mb": 47.366144,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.2927228000007744
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 56.541184,
+        "compressed_mb": 56.541184,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.7747841000018525
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 116.465664,
+        "compressed_mb": 116.465664,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.409223999999085
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 138.084352,
+        "compressed_mb": 138.084352,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.8234069000027375
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 95.707136,
+        "compressed_mb": 95.707136,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.1997073000020464
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 108.494848,
+        "compressed_mb": 108.494848,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.2182434999995166
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 87.392256,
+        "compressed_mb": 87.392256,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.552687999999762
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 98.459648,
+        "compressed_mb": 98.459648,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.739006799998606
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 30.1056,
+        "compressed_mb": 30.1056,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.2056073999992805
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 41.689088,
+        "compressed_mb": 41.689088,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.503257600001234
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 41.230336,
+        "compressed_mb": 41.230336,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.968788800000766
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 53.673984,
+        "compressed_mb": 53.673984,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.8464278999999806
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 80.797696,
+        "compressed_mb": 80.797696,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.253328099999635
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 94.04416,
+        "compressed_mb": 94.04416,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.4173427000023366
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 56.598528,
+        "compressed_mb": 56.598528,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.27135669999916
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 76.152832,
+        "compressed_mb": 76.152832,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.669197300001542
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 108.724224,
+        "compressed_mb": 108.724224,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.677258600000641
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 121.339904,
+        "compressed_mb": 121.339904,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.053037300000142
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 68.124672,
+        "compressed_mb": 68.124672,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 8.719081200000801
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 87.678976,
+        "compressed_mb": 87.678976,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.775184800000716
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 120.651776,
+        "compressed_mb": 120.651776,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 8.815052800000558
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 132.694016,
+        "compressed_mb": 132.694016,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.126555399998324
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 49.831936,
+        "compressed_mb": 49.831936,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.475690499999473
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 58.949632,
+        "compressed_mb": 58.949632,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.6806195999997726
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 47.3088,
+        "compressed_mb": 47.3088,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.9900469000021985
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 58.834944,
+        "compressed_mb": 58.834944,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.4011896999982127
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 96.796672,
+        "compressed_mb": 96.796672,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.67442310000115
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 112.738304,
+        "compressed_mb": 112.738304,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.478203800001211
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 47.423488,
+        "compressed_mb": 47.423488,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.080490099997405
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 67.035136,
+        "compressed_mb": 67.035136,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.850258700000268
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 67.895296,
+        "compressed_mb": 67.895296,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.7747831999986374
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 83.034112,
+        "compressed_mb": 83.034112,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.182307900002343
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 55.222272,
+        "compressed_mb": 55.222272,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.688438800003496
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 67.321856,
+        "compressed_mb": 67.321856,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.1716138000010687
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 75.636736,
+        "compressed_mb": 75.636736,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.0698360999995202
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 85.15584,
+        "compressed_mb": 85.15584,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.7842072999992524
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 47.194112,
+        "compressed_mb": 47.194112,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.372474100000545
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 59.981824,
+        "compressed_mb": 59.981824,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.1287561999997706
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 63.594496,
+        "compressed_mb": 63.594496,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.893753199998173
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 75.751424,
+        "compressed_mb": 75.751424,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.043192299999646
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 71.163904,
+        "compressed_mb": 71.163904,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.660409800002526
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 88.825856,
+        "compressed_mb": 88.825856,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.897583499998291
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 82.632704,
+        "compressed_mb": 82.632704,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.651033800000732
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 93.872128,
+        "compressed_mb": 93.872128,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.511239100000239
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 45.531136,
+        "compressed_mb": 45.531136,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.561698899997282
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 58.49088,
+        "compressed_mb": 58.49088,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.103333399998519
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 101.097472,
+        "compressed_mb": 101.097472,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.258535799999663
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 114.917376,
+        "compressed_mb": 114.917376,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.6951925000030315
+      }
+    ]
+  ],
+  "A_nopass_region_reasoning_only": [
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 69.730304,
+        "compressed_mb": 69.730304,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.4567000000024564
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 82.231296,
+        "compressed_mb": 82.231296,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.0169935999983863
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 84.29568,
+        "compressed_mb": 84.29568,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.14546429999973
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 96.395264,
+        "compressed_mb": 96.395264,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.8657879999991565
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 82.460672,
+        "compressed_mb": 82.460672,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.864309600001434
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 101.900288,
+        "compressed_mb": 101.900288,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.011601899997913
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 64.339968,
+        "compressed_mb": 64.339968,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.263156600001821
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 75.866112,
+        "compressed_mb": 75.866112,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.5093745999984094
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 98.287616,
+        "compressed_mb": 98.287616,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.2258990999980597
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 108.38016,
+        "compressed_mb": 108.38016,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.2149664999997185
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 132.75136,
+        "compressed_mb": 132.75136,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.576682300001266
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 146.857984,
+        "compressed_mb": 146.857984,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.9151282999991963
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 112.795648,
+        "compressed_mb": 112.795648,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.691312099999777
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 123.232256,
+        "compressed_mb": 123.232256,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.231067199998506
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 70.877184,
+        "compressed_mb": 70.877184,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.7237129999994067
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 84.86912,
+        "compressed_mb": 84.86912,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.541652299998532
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 82.690048,
+        "compressed_mb": 82.690048,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 8.081824199998664
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 103.276544,
+        "compressed_mb": 103.276544,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.188461199999438
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 79.306752,
+        "compressed_mb": 79.306752,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.369400900002802
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 90.202112,
+        "compressed_mb": 90.202112,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.363511899999139
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 80.338944,
+        "compressed_mb": 80.338944,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.375721199998225
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 102.187008,
+        "compressed_mb": 102.187008,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.1414934000022186
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 57.860096,
+        "compressed_mb": 57.860096,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.701560400000744
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 75.579392,
+        "compressed_mb": 75.579392,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.987900399999489
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 92.438528,
+        "compressed_mb": 92.438528,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.322774399999616
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 110.559232,
+        "compressed_mb": 110.559232,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.27188070000193
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 47.88224,
+        "compressed_mb": 47.88224,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.7965139000007184
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 55.967744,
+        "compressed_mb": 55.967744,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.3896128999986104
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 153.10848,
+        "compressed_mb": 153.10848,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.046693899999809
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 163.315712,
+        "compressed_mb": 163.315712,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.2326275000013993
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 66.23232,
+        "compressed_mb": 66.23232,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.1224105000001146
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 77.185024,
+        "compressed_mb": 77.185024,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.450558700002148
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 97.4848,
+        "compressed_mb": 97.4848,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.740003599999909
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 106.487808,
+        "compressed_mb": 106.487808,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.7697697000003245
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 67.264512,
+        "compressed_mb": 67.264512,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.738142300000618
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 87.506944,
+        "compressed_mb": 87.506944,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.007484400000976
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 58.318848,
+        "compressed_mb": 58.318848,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.296599000001152
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 68.755456,
+        "compressed_mb": 68.755456,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.1656226000013703
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 73.170944,
+        "compressed_mb": 73.170944,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 9.77886899999794
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 94.273536,
+        "compressed_mb": 94.273536,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.452502699998149
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 57.286656,
+        "compressed_mb": 57.286656,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.7182993000024
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 67.207168,
+        "compressed_mb": 67.207168,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.9113201000000117
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 63.594496,
+        "compressed_mb": 63.594496,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.6000889999995707
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 78.331904,
+        "compressed_mb": 78.331904,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.019498400000884
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 85.614592,
+        "compressed_mb": 85.614592,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 8.463567200000398
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 106.94656,
+        "compressed_mb": 106.94656,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.720266800002719
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 81.600512,
+        "compressed_mb": 81.600512,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.350036399999226
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 101.556224,
+        "compressed_mb": 101.556224,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.251835999999457
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 70.303744,
+        "compressed_mb": 70.303744,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.843551000001753
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 86.30272,
+        "compressed_mb": 86.30272,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.357553300000291
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 61.93152,
+        "compressed_mb": 61.93152,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.879479300001549
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 70.2464,
+        "compressed_mb": 70.2464,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.4181709000004048
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 64.454656,
+        "compressed_mb": 64.454656,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.113311400000384
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 81.543168,
+        "compressed_mb": 81.543168,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.742463400001725
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 60.153856,
+        "compressed_mb": 60.153856,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.287016599999333
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 69.95968,
+        "compressed_mb": 69.95968,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.007176099999924
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 95.248384,
+        "compressed_mb": 95.248384,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.438902900001267
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 110.731264,
+        "compressed_mb": 110.731264,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.43001699999877
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 38.592512,
+        "compressed_mb": 38.592512,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.616553300002124
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 52.125696,
+        "compressed_mb": 52.125696,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.44299989999854
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 45.531136,
+        "compressed_mb": 45.531136,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.9954140999980154
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 59.006976,
+        "compressed_mb": 59.006976,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.301915799998824
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 85.385216,
+        "compressed_mb": 85.385216,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.967087199998787
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 103.907328,
+        "compressed_mb": 103.907328,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.41666179999811
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 90.947584,
+        "compressed_mb": 90.947584,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.811546900000394
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 109.871104,
+        "compressed_mb": 109.871104,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.654292199997144
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 53.90336,
+        "compressed_mb": 53.90336,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.883825500000967
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 64.22528,
+        "compressed_mb": 64.22528,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.238860499997827
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 68.296704,
+        "compressed_mb": 68.296704,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.9428435999980138
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 78.045184,
+        "compressed_mb": 78.045184,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.0663191999992705
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 147.6608,
+        "compressed_mb": 147.6608,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.417660999999498
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 158.154752,
+        "compressed_mb": 158.154752,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.4396540000016103
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 69.95968,
+        "compressed_mb": 69.95968,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.55985999999757
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 89.227264,
+        "compressed_mb": 89.227264,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.782500600002095
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 38.191104,
+        "compressed_mb": 38.191104,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.8424957000024733
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 49.60256,
+        "compressed_mb": 49.60256,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.565643199999613
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 54.247424,
+        "compressed_mb": 54.247424,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.379521500002738
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 70.418432,
+        "compressed_mb": 70.418432,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.573044900000241
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 78.503936,
+        "compressed_mb": 78.503936,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.929149500003405
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 90.660864,
+        "compressed_mb": 90.660864,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.897493399999803
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 66.633728,
+        "compressed_mb": 66.633728,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.216096399999515
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 87.220224,
+        "compressed_mb": 87.220224,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.2305330999988655
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 70.762496,
+        "compressed_mb": 70.762496,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.626338300000498
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 82.57536,
+        "compressed_mb": 82.57536,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.8422564000029524
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 54.935552,
+        "compressed_mb": 54.935552,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.266028000001825
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 68.927488,
+        "compressed_mb": 68.927488,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.5447825999981433
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 73.744384,
+        "compressed_mb": 73.744384,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.776305899998988
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 82.460672,
+        "compressed_mb": 82.460672,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.5157786999989185
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 42.663936,
+        "compressed_mb": 42.663936,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.5730129999974451
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 51.6096,
+        "compressed_mb": 51.6096,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.6300615000000107
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 65.08544,
+        "compressed_mb": 65.08544,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 9.829879399996571
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 78.733312,
+        "compressed_mb": 78.733312,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.2297209999996994
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 68.354048,
+        "compressed_mb": 68.354048,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.737898800001858
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 79.536128,
+        "compressed_mb": 79.536128,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.5928904000029434
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 99.033088,
+        "compressed_mb": 99.033088,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 9.469525799999246
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 115.892224,
+        "compressed_mb": 115.892224,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.870030199999746
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 37.044224,
+        "compressed_mb": 37.044224,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.2092573000008997
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 46.047232,
+        "compressed_mb": 46.047232,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.583725399999821
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 60.669952,
+        "compressed_mb": 60.669952,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.3696093000035034
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 70.131712,
+        "compressed_mb": 70.131712,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.611945900000137
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 75.005952,
+        "compressed_mb": 75.005952,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.1187320000026375
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 88.997888,
+        "compressed_mb": 88.997888,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.713103999998566
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 51.150848,
+        "compressed_mb": 51.150848,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.859852199999295
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 65.773568,
+        "compressed_mb": 65.773568,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.606524700000591
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 75.808768,
+        "compressed_mb": 75.808768,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.355269499999849
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 93.585408,
+        "compressed_mb": 93.585408,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.074443499997869
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 69.67296,
+        "compressed_mb": 69.67296,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.3403505999995105
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 78.389248,
+        "compressed_mb": 78.389248,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.5298054000013508
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 120.823808,
+        "compressed_mb": 120.823808,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.9057509999984177
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 134.299648,
+        "compressed_mb": 134.299648,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.631224299999303
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 59.465728,
+        "compressed_mb": 59.465728,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.665928999998869
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 72.196096,
+        "compressed_mb": 72.196096,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.023188700000901
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 44.269568,
+        "compressed_mb": 44.269568,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.42351570000028
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 54.534144,
+        "compressed_mb": 54.534144,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.003524699997797
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 71.794688,
+        "compressed_mb": 71.794688,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.0535788999986835
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 80.740352,
+        "compressed_mb": 80.740352,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.632166999999754
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 65.028096,
+        "compressed_mb": 65.028096,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.254747299997689
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 75.177984,
+        "compressed_mb": 75.177984,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.099485700000514
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 94.388224,
+        "compressed_mb": 94.388224,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.452622799999517
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 103.677952,
+        "compressed_mb": 103.677952,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.7973753000005672
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 72.54016,
+        "compressed_mb": 72.54016,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.1025484000019787
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 84.525056,
+        "compressed_mb": 84.525056,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.8871093000016117
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 39.911424,
+        "compressed_mb": 39.911424,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.6547264000000723
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 53.559296,
+        "compressed_mb": 53.559296,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.3758908999989217
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 75.579392,
+        "compressed_mb": 75.579392,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.8050366999996186
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 87.277568,
+        "compressed_mb": 87.277568,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.926649000000907
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 57.688064,
+        "compressed_mb": 57.688064,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.0644468999998935
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 82.345984,
+        "compressed_mb": 82.345984,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.820879299997614
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 97.542144,
+        "compressed_mb": 97.542144,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.513509399999748
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 111.362048,
+        "compressed_mb": 111.362048,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.7405957999981183
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 48.283648,
+        "compressed_mb": 48.283648,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.712200499998289
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 61.472768,
+        "compressed_mb": 61.472768,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.4251064999989467
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 73.228288,
+        "compressed_mb": 73.228288,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.4660086000003503
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 83.664896,
+        "compressed_mb": 83.664896,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.172081699998671
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 120.365056,
+        "compressed_mb": 120.365056,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.767403400001058
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 130.973696,
+        "compressed_mb": 130.973696,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.2493537000009383
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 53.32992,
+        "compressed_mb": 53.32992,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.5643353999985266
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 62.21824,
+        "compressed_mb": 62.21824,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.5513514999984181
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 88.367104,
+        "compressed_mb": 88.367104,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.396468000002642
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 97.886208,
+        "compressed_mb": 97.886208,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.5813580000030925
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 74.432512,
+        "compressed_mb": 74.432512,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.0939589999979944
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 84.926464,
+        "compressed_mb": 84.926464,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.2686973999989277
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 86.073344,
+        "compressed_mb": 86.073344,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.898080000002665
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 103.333888,
+        "compressed_mb": 103.333888,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.468633000000409
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 28.786688,
+        "compressed_mb": 28.786688,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.7854101000011724
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 40.484864,
+        "compressed_mb": 40.484864,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.5549238999992667
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 82.690048,
+        "compressed_mb": 82.690048,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.1030463999995845
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 92.553216,
+        "compressed_mb": 92.553216,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.8718004999973346
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 66.461696,
+        "compressed_mb": 66.461696,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.8208881999998994
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 81.371136,
+        "compressed_mb": 81.371136,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.03378739999971
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 131.719168,
+        "compressed_mb": 131.719168,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.514685900001496
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 151.67488,
+        "compressed_mb": 151.67488,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 6.261145899999974
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 47.366144,
+        "compressed_mb": 47.366144,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.2816807000017434
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 59.236352,
+        "compressed_mb": 59.236352,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.8547589000008884
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 116.465664,
+        "compressed_mb": 116.465664,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.484194200002094
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 133.03808,
+        "compressed_mb": 133.03808,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.919245200002479
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 95.707136,
+        "compressed_mb": 95.707136,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.3748211999991327
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 109.010944,
+        "compressed_mb": 109.010944,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.4566099000003305
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 87.392256,
+        "compressed_mb": 87.392256,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.528437599998142
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 98.975744,
+        "compressed_mb": 98.975744,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.771979699999065
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 30.1056,
+        "compressed_mb": 30.1056,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.380147699997906
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 39.28064,
+        "compressed_mb": 39.28064,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.6744162000031793
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 41.230336,
+        "compressed_mb": 41.230336,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.0874932000006083
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 55.853056,
+        "compressed_mb": 55.853056,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.6934596999999485
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 80.797696,
+        "compressed_mb": 80.797696,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.6886037000003853
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 91.865088,
+        "compressed_mb": 91.865088,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.520628399997804
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 56.598528,
+        "compressed_mb": 56.598528,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.487021400000231
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 79.650816,
+        "compressed_mb": 79.650816,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.15500030000112
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 108.724224,
+        "compressed_mb": 108.724224,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.967125200000737
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 121.454592,
+        "compressed_mb": 121.454592,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.2037752000032924
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 68.124672,
+        "compressed_mb": 68.124672,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 8.196598800001084
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 91.7504,
+        "compressed_mb": 91.7504,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.518771899998683
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 120.651776,
+        "compressed_mb": 120.651776,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 8.582061399996746
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 131.661824,
+        "compressed_mb": 131.661824,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.5597899999993388
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 49.831936,
+        "compressed_mb": 49.831936,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.5164150999989943
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 59.35104,
+        "compressed_mb": 59.35104,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.8153420999988157
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 47.3088,
+        "compressed_mb": 47.3088,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.0707930000025954
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 57.401344,
+        "compressed_mb": 57.401344,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.926461200000631
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 96.796672,
+        "compressed_mb": 96.796672,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.909999199997401
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 112.222208,
+        "compressed_mb": 112.222208,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.284715999998298
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 47.423488,
+        "compressed_mb": 47.423488,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 5.433546299998852
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 63.594496,
+        "compressed_mb": 63.594496,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.739563700000872
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 67.895296,
+        "compressed_mb": 67.895296,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.859658000001218
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 81.371136,
+        "compressed_mb": 81.371136,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.387106500002119
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 55.222272,
+        "compressed_mb": 55.222272,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.5062940000025264
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 64.79872,
+        "compressed_mb": 64.79872,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.8367676999987452
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 75.636736,
+        "compressed_mb": 75.636736,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.012990200000786
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 84.066304,
+        "compressed_mb": 84.066304,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.352711299998191
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 47.194112,
+        "compressed_mb": 47.194112,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.4031958999985363
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 55.853056,
+        "compressed_mb": 55.853056,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.4764863000018522
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 63.594496,
+        "compressed_mb": 63.594496,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.4800424999993993
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 76.668928,
+        "compressed_mb": 76.668928,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.174859999999171
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 71.163904,
+        "compressed_mb": 71.163904,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 7.4673848999991606
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 85.098496,
+        "compressed_mb": 85.098496,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.4847979999976815
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 82.632704,
+        "compressed_mb": 82.632704,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 4.593983599999774
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 92.209152,
+        "compressed_mb": 92.209152,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 1.9263178000001062
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 45.531136,
+        "compressed_mb": 45.531136,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.6760168000000704
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 56.025088,
+        "compressed_mb": 56.025088,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.2689812000025995
+      }
+    ],
+    [
+      {
+        "agent_idx": 0,
+        "original_mb": 101.097472,
+        "compressed_mb": 101.097472,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 2.930566099999851
+      },
+      {
+        "agent_idx": 1,
+        "original_mb": 113.369088,
+        "compressed_mb": 113.369088,
+        "compression_ratio": 1.0,
+        "n_layers_transmitted": 28,
+        "n_layers_total": 28,
+        "latency_seconds": 3.0340525999999954
+      }
+    ]
+  ]
+}

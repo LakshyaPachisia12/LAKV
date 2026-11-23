@@ -1,0 +1,3 @@
+config A_nopass: new=results/v9_regress/run_20261118_111412/experiment_results.json  baseline=C:/Users/Student5/Projects/LAKV/results/run_20261011_122408/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)

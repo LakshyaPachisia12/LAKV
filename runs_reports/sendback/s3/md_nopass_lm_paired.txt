@@ -1,0 +1,7 @@
+A_nopass_audit_length_matched: 100 samples, 8 skipped (8%)
+  A_nopass                     vs A_nopass_audit_length_matched: n_pairs= 92  acc  51.1% vs  19.6%  diff  -31.5 pp  McNemar p=2.43e-06  (baseline-only 34, new-only 5)
+  A_nopass_audit_dropped       vs A_nopass_audit_length_matched: n_pairs= 92  acc  19.6% vs  19.6%  diff   +0.0 pp  McNemar p=1  (baseline-only 3, new-only 3)
+  A_nopass_audit_mismatched    vs A_nopass_audit_length_matched: n_pairs= 92  acc   7.6% vs  19.6%  diff  +12.0 pp  McNemar p=0.0127  (baseline-only 3, new-only 14)
+--- same-run reference (A_nopass this run vs saved baseline A_nopass):
+A_nopass: 100 samples, 0 skipped (0%)
+  A_nopass                     vs A_nopass: n_pairs=100  acc  52.0% vs  52.0%  diff   +0.0 pp  McNemar p=1  (baseline-only 0, new-only 0)

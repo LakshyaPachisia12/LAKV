@@ -1,0 +1,26 @@
+length_matched: 100 sessions, 5 skipped (5%)
+new run n=100: kv EM 23.0%   length_matched full-n (skips wrong) 20.0%   length_matched non-skipped (95) 21.1%
+reproducibility: new `kv` vs saved `kv` raw_answer identical on 49/50 sessions (idx 0-49); EM new 24.0% vs saved 24.0%
+
+EM, length_matched vs saved baseline run_20260916_203322 arms (same idx 0-49, non-skipped):
+  kv (real, saved)             n_pairs= 48   22.9% vs lm  22.9%  diff(lm-base)   +0.0pp  p=1  (base-only 2, lm-only 2)
+  text                         n_pairs= 48   22.9% vs lm  22.9%  diff(lm-base)   +0.0pp  p=1  (base-only 2, lm-only 2)
+  kv_audit_zeroed              n_pairs= 48    8.3% vs lm  22.9%  diff(lm-base)  +14.6pp  p=0.0156  (base-only 0, lm-only 7)
+  kv_audit_random              n_pairs= 48    6.2% vs lm  22.9%  diff(lm-base)  +16.7pp  p=0.00781  (base-only 0, lm-only 8)
+  kv_audit_mismatched          n_pairs= 48   10.4% vs lm  22.9%  diff(lm-base)  +12.5pp  p=0.0312  (base-only 0, lm-only 6)
+
+EM, length_matched vs same-run real `kv` (all 100, non-skipped):
+  kv (real, this run)          n_pairs= 95   23.2% vs lm  21.1%  diff(lm-base)   -2.1pp  p=0.727  (base-only 5, lm-only 3)
+
+Finished-without-timeout (behavioural proxy used in the paper), length_matched vs baselines:
+  kv                           n_pairs= 48   77.1% vs lm  70.8%  diff(lm-base)   -6.2pp  p=0.508  (base-only 6, lm-only 3)
+  text                         n_pairs= 48   85.4% vs lm  70.8%  diff(lm-base)  -14.6pp  p=0.0654  (base-only 9, lm-only 2)
+  kv_audit_zeroed              n_pairs= 48   29.2% vs lm  70.8%  diff(lm-base)  +41.7pp  p=1.1e-05  (base-only 1, lm-only 21)
+  kv_audit_random              n_pairs= 48   25.0% vs lm  70.8%  diff(lm-base)  +45.8pp  p=4.77e-07  (base-only 0, lm-only 22)
+  kv_audit_mismatched          n_pairs= 48   56.2% vs lm  70.8%  diff(lm-base)  +14.6pp  p=0.189  (base-only 7, lm-only 14)
+  kv (this run, 100)           n_pairs= 95   76.8% vs lm  74.7%  diff(lm-base)   -2.1pp  p=0.824  (base-only 11, lm-only 9)
+
+timeouts: lm 24 / 95  real(100) 23 /100;  saved mismatched 21 /50
+
+pool: {'sessions': 100, 'regions': 135, 'mean_s_per_session': 12.590008903004927, 'total_s': 1259.0008903004928}
+mean s/session: kv 12.3  length_matched 10.6

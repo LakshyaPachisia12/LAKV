@@ -1,0 +1,28 @@
+config A: new=results/necessity_regress/run_20261116_100843/experiment_results.json  baseline=results/run_20261009_113254/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0
+config A_audit_dropped: new=results/necessity_regress/run_20261116_100843/experiment_results.json  baseline=results/run_20261009_113254/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0
+config A_nopass: new=results/necessity_regress/run_20261116_100843/experiment_results.json  baseline=results/run_20261011_122408/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0
+config A_nopass_audit_dropped: new=results/necessity_regress/run_20261116_100843/experiment_results.json  baseline=results/run_20261011_122408/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0
+config A_hide100 (baseline config A_nopass): new=results/necessity_regress/run_20261116_100843/experiment_results.json  baseline=results/run_20261011_122408/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0
+config A_hide100_audit_dropped (baseline config A_nopass_audit_dropped): new=results/necessity_regress/run_20261116_100843/experiment_results.json  baseline=results/run_20261011_122408/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0
+config A_hide100 (baseline config A_nopass): new=results/necessity_regress/run_20261116_100843/experiment_results.json  baseline=results/necessity_regress/run_20261116_100843/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0

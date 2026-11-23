@@ -1,0 +1,128 @@
+{
+  "configs": {
+    "A_hidegold1": {
+      "axis": "gold",
+      "level": 1,
+      "n": 10,
+      "mean_gold_hidden": 1.0,
+      "nominal_gold_hidden": 1.0,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    },
+    "A_hidegold1_audit_dropped": {
+      "axis": "gold",
+      "level": 1,
+      "n": 10,
+      "mean_gold_hidden": 1.0,
+      "nominal_gold_hidden": 1.0,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    },
+    "A_hidegold2": {
+      "axis": "gold",
+      "level": 2,
+      "n": 10,
+      "mean_gold_hidden": 2.0,
+      "nominal_gold_hidden": 2.0,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    },
+    "A_hidegold2_audit_dropped": {
+      "axis": "gold",
+      "level": 2,
+      "n": 10,
+      "mean_gold_hidden": 2.0,
+      "nominal_gold_hidden": 2.0,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    },
+    "A_hide20": {
+      "axis": "frac",
+      "level": 20,
+      "n": 10,
+      "mean_gold_hidden": 0.6,
+      "nominal_gold_hidden": 0.4,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    },
+    "A_hide20_audit_dropped": {
+      "axis": "frac",
+      "level": 20,
+      "n": 10,
+      "mean_gold_hidden": 0.6,
+      "nominal_gold_hidden": 0.4,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    },
+    "A_hide50": {
+      "axis": "frac",
+      "level": 50,
+      "n": 10,
+      "mean_gold_hidden": 1.0,
+      "nominal_gold_hidden": 1.0,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    },
+    "A_hide50_audit_dropped": {
+      "axis": "frac",
+      "level": 50,
+      "n": 10,
+      "mean_gold_hidden": 1.0,
+      "nominal_gold_hidden": 1.0,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    },
+    "A_hide80": {
+      "axis": "frac",
+      "level": 80,
+      "n": 10,
+      "mean_gold_hidden": 1.7,
+      "nominal_gold_hidden": 1.6,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    },
+    "A_hide80_audit_dropped": {
+      "axis": "frac",
+      "level": 80,
+      "n": 10,
+      "mean_gold_hidden": 1.7,
+      "nominal_gold_hidden": 1.6,
+      "frac_empty_answer": 0.0,
+      "frac_unparsed_answer": 0.0
+    }
+  },
+  "pairs_identical": [
+    [
+      "A_hidegold1",
+      "A_hidegold1_audit_dropped",
+      10
+    ],
+    [
+      "A_hidegold2",
+      "A_hidegold2_audit_dropped",
+      10
+    ],
+    [
+      "A_hide20",
+      "A_hide20_audit_dropped",
+      10
+    ],
+    [
+      "A_hide50",
+      "A_hide50_audit_dropped",
+      10
+    ],
+    [
+      "A_hide80",
+      "A_hide80_audit_dropped",
+      10
+    ]
+  ],
+  "violations": [],
+  "warnings": [],
+  "seeds": [
+    0
+  ],
+  "n_hide_configs": 10
+}
+RESULT: PASS

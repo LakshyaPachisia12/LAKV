@@ -1,0 +1,62 @@
+OVERNIGHT 11 FINAL REPORT (branch exp/fanin-and-malformed, HEAD c0802cb, 2 local commits, NOT pushed; second dataset: 2WikiMultihopQA validation, first 100 questions, Qwen2.5-7B-Instruct, greedy, sdpa)
+
+STEP 1  PASS (CPU)
+ Both candidates were already in the HF cache; nothing was downloaded: MuSiQue (dgslibisey/MuSiQue, 259 MB) and 2WikiMultihopQA (framolfese/2WikiMultihopQA, 371 MB).
+ Chosen: 2WikiMultihopQA validation (12,576 questions). Why: (1) same field layout and 10 passages per question as HotpotQA, and run.py already had a loader and shared prompt sets for it, so it is a dataset swap with no format change; (2) gold passages are labelled (supporting_facts titles, every gold title is in the context for all 12,576); (3) shorter contexts (about 600 words vs 910 for HotpotQA; MuSiQue about 1,570).
+ Passages / gold per question: 2Wiki 10 passages; 2 gold in 9,825 questions, 4 gold in 2,751 (bridge_comparison type). In the first 100 questions: 79 with 2 gold, 21 with 4 gold. MuSiQue (not used): 17-20 passages (mean 19.99), 2 gold in 1,252, 3 in 760, 4 in 405 of 2,417 dev questions; would need a new loader and a longer prompt format.
+
+STEP 2  PASS (code + CPU tests + GPU regression)
+ Finding: the gold-hide configs (A_hidegold1/2 and the _hide<PCT> axis) were NOT on exp/fanin-and-malformed; they exist only on detached commits 499064a/859e2d2 in worktree relay-necessity-curve (GPU-run on HotpotQA in overnight 2), and a merge conflicts in pipeline.py, run.py and run_metadata.py. So I ported the hide code by hand (my own decision, since Step 4 asks for gold-hide arms; not asked for explicitly). Not ported: requirements.txt pins, check_hide_run.py, necessity stats/figures scripts, check_regression_vs_baseline changes.
+ Commits (local only): 84ddcab "Port passage-hiding logic and receiver_question hook" (lakv/necessity_curve.py + tests + golden prompt fixture; LAKVPipeline.run(..., receiver_question=None) and _agent_input_ids(..., receiver_question=None), default byte-identical); c0802cb "Wire hide configs through evaluator/run.py; opt-in gold_titles for the HotpotQA and 2Wiki loaders" (evaluator, run_metadata, run.py --hide_seed, dataset provenance in run metadata).
+ Deviation from the original port, to keep HotpotQA untouched: gold_titles is OPT-IN (load_dataset_samples(..., with_gold_titles=True), switched on by run.py only when a hide config is requested). With no hide config the HotpotQA and 2Wiki loaders return exactly the old {question, answer} dicts (tested). Side effects to know: run.py now loads the dataset before the model, and writes a dataset_provenance block into run_metadata.json (metadata only).
+ Tests: 24 new/adapted loader+hide tests (tests/test_2wiki_loader.py, tests/test_hide_evaluator_integration.py) including one over ALL 12,576 cached 2Wiki validation questions (blob splits into 10 passages, every gold title matches exactly one passage, gold1/gold2 hide exactly min(level, n_gold) gold passages and no distractor). Full suite: 430 passed (was 358).
+ Regression on HotpotQA, 20 questions vs run_20261011_122408 (GPU): A_nopass 20/20 identical raw answers and predictions; A_nopass_audit_dropped 20/20 identical (RESULT: PASS). Files sendback/s4/v11_regress_check_*.txt.
+
+STEP 3  PASS (GPU gate, 20 questions, 2Wiki, Qwen2.5)
+ A (visible) 70.0% (14/20); A_nopass real 55.0% (11/20); A_nopass dropped 20.0% (4/20). 0 empty answers; outputs fluent ("The answer is: ..."); ordering same as HotpotQA; not near 0, nothing looked broken. About 10 s/question.
+
+STEP 4  PASS (GPU, n=100, 12 arms, 0 skipped; 21:58:57 to 01:15:07 = 3 h 16 min; projection after the first arm 3.2 h, under the 4 h limit)
+ hide_seed 0; real and dropped arms of each gold-hide level hid identical passages for every question (checked). Gold-hide on 4-gold questions hides 1 (or 2) of the 4 gold passages, the rest stay visible (79 questions have 2 gold, 21 have 4).
+ Per-arm accuracy and time (s/question):
+   A_nopass (hidden, real)            45.0%   9.4        A (visible, real)         48.0%   9.1
+   A_nopass dropped                   24.0%   8.4        A dropped                 34.0%   8.8
+   pad10                              13.0%  12.2        A_hidegold1 real          33.0%   9.1
+   pad10_maskzero                     47.0%   9.1        A_hidegold1 dropped       25.0%   8.6
+   fill15                              9.0%  15.7        A_hidegold2 real          27.0%   9.1
+   fill15_maskzero                    35.0%   9.6        A_hidegold2 dropped       18.0%   8.3
+ Hidden-setting corruption arms (exact McNemar, paired by idx; discordant = first-only vs second-only):
+   arm              vs dropped (24.0%)              vs real (45.0%)
+   pad10            -11pp p=0.027 (5 vs 16)         -32pp p=4.7e-10 (0 vs 32)
+   pad10_maskzero   +23pp p=3.4e-5 (27 vs 4)        +2pp p=0.73 (5 vs 3)
+   fill15            -15pp p=0.0041 (5 vs 20)       -36pp p=5.6e-9 (3 vs 39)
+   fill15_maskzero  +11pp p=0.061 (20 vs 9)         -10pp p=0.064 (7 vs 17)
+   real vs dropped (hidden): +21pp p=4.9e-5 (24 vs 3). Masked vs unmasked: pad10 +34pp p=1.2e-10 (34 vs 0); fill15 +26pp p=6.2e-6 (30 vs 4).
+ Raw text (random samples): unmasked pad10/fill15 answers are garbled (token noise, broken sentences, "context is not provided"); masked answers are fluent. 0 empty answers in the arms I read.
+ Curve, real minus dropped by hidden level (receivers' view; exact McNemar, discordant real-only / dropped-only):
+   hidden level          real    dropped   gap      p         discordant
+   0 (visible A)         48.0%   34.0%     +14pp    0.024     24 / 10
+   1 gold hidden         33.0%   25.0%      +8pp    0.185     18 / 10
+   2 gold hidden         27.0%   18.0%      +9pp    0.108     17 / 8
+   all hidden (A_nopass) 45.0%   24.0%     +21pp    4.9e-5    24 / 3
+ Same table on HotpotQA (overnight 2, Qwen2.5, n=100): -3pp (p=0.68) / +8pp (p=0.19) / +18pp (p=0.004) / +32pp (p=4.4e-7).
+
+STEP 5  SKIPPED (time budget, not a failure)
+ GPU time used: about 3.5 h (regression + gate about 16 min, Step 4 3 h 16 min). Six Mistral arms at about 7 s/q is about 70 min, which would end near 4.7 h, over the "under 4 h total" condition. Nothing was run. The Mistral replication on 2Wiki is open.
+
+WHAT REPLICATED (2Wiki vs the HotpotQA results, Qwen2.5, n=100 each; no formal cross-dataset test was done)
+ - Unmasked zero padding/fill is destructive and the mask repairs it: pad10 13% vs 22% on HotpotQA, fill15 9% vs 11%; masked pad10 47% (about real, p=0.73) vs 58% (real 52); the hidden receiver without the mask is below dropped for pad10 (-11pp, p=0.027) and fill15 (-15pp, p=0.004). On HotpotQA Qwen2.5 unmasked arms were not below dropped (22/11 vs 20).
+ - Real beats dropped in the hidden setting: +21pp here, +32pp on HotpotQA (same sign, smaller here).
+ WHAT DID NOT REPLICATE / DIFFERS
+ - fill15_maskzero only partly recovers: 35% (-10pp vs real, p=0.064; +11pp vs dropped, p=0.061; neither borderline test reaches 0.05). On HotpotQA Qwen2.5 it recovered fully (56 vs real 52). This resembles the Mistral/HotpotQA pattern (35%), not Qwen2.5/HotpotQA.
+ - The curve is not the HotpotQA shape. HotpotQA: gap rises with hiding (-3, +8, +18, +32). 2Wiki: +14, +8, +9, +21, with a significant gap at the visible level (opposite sign to HotpotQA's -3) and only the all-hidden gap clearly significant besides it. Real accuracy is non-monotone: 48, 33, 27, 45; the partial-hide arms (1 or 2 gold passages removed from the receivers' view) are lower than all-hidden, while on HotpotQA all-hidden (52) was above hidegold2 (43) too but less sharply. I did not investigate why.
+ - Visible-setting dropped is 34% vs hidden dropped 24%, as expected (passages visible vs not), but real minus dropped at level 0 is +14pp here.
+
+UNVERIFIED / NOT DONE
+ - Single dataset, n=100, one model, one hide seed (0), one donor/chain; no seed repeats; first 100 questions only (type mix of those 100 not examined; 21 are 4-gold bridge_comparison).
+ - Step 5 (Mistral on 2Wiki) not run.
+ - The ported hide code was run on GPU only on 2Wiki (n=100); its HotpotQA path was re-checked only by CPU tests and by the plain-config regression (which does not use hide configs). The golden-prompt fixture was generated against the older tree; it passes on this one.
+ - Qwen2.5 eager-vs-sdpa hop-0 difference from overnight 9 still not investigated. No zero-attention gate was run on 2Wiki (the mask mechanism is the same code as overnight 7/9).
+ - Cross-dataset comparisons above are descriptive; no interaction test was run.
+ - Gold hiding on 4-gold questions is 1 or 2 of 4, so the "1 / 2 gold hidden" levels are not the same fraction of gold content across the 21 four-gold questions.
+ - Nothing pushed. Branch exp/fanin-and-malformed is 2 commits ahead of the pushed 9ac93f2. Results are in worktree results/v11_* (untracked, never committed); archive sendback/s4_v11.tgz (5.2 MB); analysis sendback/s4/v11_2wiki_q25_analysis.txt; scripts LAKV_runs/v11_analysis.py, v11_inspect.py, s11_*.sh.
+ Per-arm times are in the Step 4 table. Free disk C: 62 GB. Total GPU time about 3.5 h.

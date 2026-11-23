@@ -1,0 +1,4 @@
+config,accuracy,mean_compressed_mb,mean_compression_ratio,mean_layers_transmitted,mean_latency_seconds,parse_failures,malformed_output_rate,numeric_grounding_failures,mean_f1,n_correct,n_samples
+A,0.5600,144.3503,1.0000,28.0,8.68,0,0.0000,0,0.6910,56,100
+A_audit_self_replay,0.5400,144.3285,1.0000,28.0,10.32,0,0.0000,0,0.6750,54,100
+A_audit_length_matched,0.5543,146.7988,1.0000,28.0,9.01,0,0.0000,0,0.6859,51,100

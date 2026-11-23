@@ -1,0 +1,12 @@
+== A_nopass_audit_length_matched ==
+{
+  "n_samples": 100,
+  "n_skipped": 8,
+  "n_substitutions": 184,
+  "skip_reasons": [
+    "no donor within 5% of target length"
+  ],
+  "len_ratio_min": 0.9511677282377919,
+  "len_ratio_max": 1.0496350364963503,
+  "violations": []
+}

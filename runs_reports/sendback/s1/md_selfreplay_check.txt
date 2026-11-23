@@ -1,0 +1,37 @@
+== self-replay validation ==
+GATE: PASS   rule: >= 19 of 20 answers agree AND not_comparable == 0 (cosine is diagnostic only)
+      answers agree: 19 of 20   not_comparable: 0
+DIAGNOSTICS (non-gating; cosine / abs diff / rel L2 of rebuilt vs real caches, raw-text identity, McNemar):
+{
+  "n_pairs": 20,
+  "identical_answer_frac": 0.9,
+  "accuracy_base": 0.4,
+  "accuracy_replay": 0.4,
+  "mcnemar_p": 1.0,
+  "n_discordant": 0,
+  "rebuild_vs_real": {
+    "1": {
+      "n": 20,
+      "min_cosine_worst": 0.9990806579589844,
+      "max_abs_diff_worst": 10.12109375,
+      "max_abs_diff_median": 2.83837890625,
+      "max_rel_l2_worst": 0.042883891612291336
+    },
+    "2": {
+      "n": 20,
+      "min_cosine_worst": 0.9991762638092041,
+      "max_abs_diff_worst": 7.78125,
+      "max_abs_diff_median": 3.984375,
+      "max_rel_l2_worst": 0.040589891374111176
+    }
+  },
+  "n_rebuild_logs": 40
+}
+== A_audit_self_replay ==
+{
+  "n_samples": 20,
+  "n_skipped": 0,
+  "n_substitutions": 40,
+  "skip_reasons": [],
+  "violations": []
+}

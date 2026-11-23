@@ -1,0 +1,17 @@
+CELL 1a_mistral_hotpot | run exit=0 checker exit=0 | pool 64 | 11:36:07-12:01:00
+CELL 1b_qwen3_hotpot | run exit=0 checker exit=0 | pool 58 | 12:01:00-12:32:58
+CELL 1c_q25_2wiki | run exit=0 checker exit=0 | pool 100 | 12:32:58-13:05:01
+CELL 1d_mistral_2wiki | run exit=0 checker exit=0 | pool 64 | 13:05:01-13:29:25
+STEP 1 done (see CELL lines)
+STEP 2 group g1_real_dropped | exit 0 | 13:44:07-14:40:42
+STEP 2 group g2_lm | exit 0 | 14:40:42-15:31:08
+STEP 2 group g3_pad | exit 0 | 15:31:10-16:40:05
+STEP 2 group g4_fill | exit 0 | 16:40:05-17:54:52
+STEP 2 done
+REBOOT 18:30 killed run; resuming from STEP 3 checkpoint
+STEP 3 done (resumed after reboot) | exit 0 | pool 46 | 21:11:34-22:56:01
+STEP 4 mistral | exit 0 | 22:56:01-23:51:40
+STEP 4 qwen3 | exit 0 | 23:51:40-01:43:45
+STEP 5 q25 2wiki | exit 0 | 01:43:46-02:12:14
+STEP 5 q3 hotpot | exit 0 | 02:12:14-02:45:27
+STEP 6 PASS; STEP 7 PASS claims_table_v5.md; STEP 8 PASS zip 69.3 MB; STEP 9 SKIPPED (no new commits); final_report13.txt written

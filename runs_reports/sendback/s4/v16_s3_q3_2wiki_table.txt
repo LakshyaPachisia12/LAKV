@@ -1,0 +1,7 @@
+STEP 3 CELL q3_2wiki (07:46:01-08:22:06) ref=/c/Users/Student5/Projects/LAKV_wt/matched-donor/results/v13_s3/run_20261119_180233/experiment_results.json
+IDENT A_nopass: 100/100 raw answers identical to saved run
+trunc15 n=100 acc=34.0%  skipped=0
+  trunc15 vs fill15_maskzero    (fill15_maskzero acc  36.0%):   -2.0pp p=0.754 (trunc-only 4 vs other-only 6) CI[-8.0,+4.0] n=100
+  trunc15 vs real               (real acc  54.0%):  -20.0pp p=0.00018 (trunc-only 4 vs other-only 24) CI[-30.0,-11.0] n=100
+  trunc15 vs dropped            (dropped acc  20.0%):  +14.0pp p=0.00661 (trunc-only 19 vs other-only 5) CI[+5.0,+23.0] n=100
+  trunc15 vs fill15 (unmasked)  (fill15 (unmasked) acc  34.0%):   +0.0pp p=1 (trunc-only 4 vs other-only 4) CI[-5.0,+6.0] n=100

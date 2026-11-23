@@ -1,0 +1,13 @@
+config,accuracy,mean_compressed_mb,mean_compression_ratio,mean_layers_transmitted,mean_latency_seconds,parse_failures,malformed_output_rate,numeric_grounding_failures,mean_f1,n_correct,n_samples
+A_nopass,0.4500,80.0439,1.0000,28.0,9.38,0,0.0000,0,0.5193,45,100
+A_nopass_audit_dropped,0.2400,42.5103,1.0000,28.0,8.39,0,0.0000,0,0.2750,24,100
+A_nopass_audit_real_pad10,0.1300,85.8589,1.0000,28.0,12.20,0,0.0000,0,0.2180,13,100
+A_nopass_audit_real_pad10_maskzero,0.4700,84.0396,1.0000,28.0,9.09,0,0.0000,0,0.5287,47,100
+A_nopass_audit_real_fill15,0.0900,84.0629,1.0000,28.0,15.68,0,0.0000,0,0.1507,9,100
+A_nopass_audit_real_fill15_maskzero,0.3500,80.4055,1.0000,28.0,9.62,0,0.0000,0,0.4189,35,100
+A,0.4800,108.0266,1.0000,28.0,9.13,0,0.0000,0,0.5529,48,100
+A_audit_dropped,0.3400,70.9431,1.0000,28.0,8.78,0,0.0000,0,0.3867,34,100
+A_hidegold1,0.3300,103.0116,1.0000,28.0,9.12,0,0.0000,0,0.4134,33,100
+A_hidegold1_audit_dropped,0.2500,65.8903,1.0000,28.0,8.64,0,0.0000,0,0.3121,25,100
+A_hidegold2,0.2700,98.5428,1.0000,28.0,9.13,0,0.0000,0,0.3297,27,100
+A_hidegold2_audit_dropped,0.1800,61.1233,1.0000,28.0,8.32,0,0.0000,0,0.2436,18,100

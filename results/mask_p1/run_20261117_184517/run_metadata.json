@@ -1,0 +1,123 @@
+{
+  "timestamp": "20261117_184518",
+  "mode": "experiment",
+  "git_commit": "a3cb837f1935d0d6e296850b318d4675360d3828",
+  "git_branch": "exp/fanin-and-malformed",
+  "git_dirty": false,
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "dataset": "hotpotqa",
+  "split": "validation",
+  "n_samples": 100,
+  "configs": [
+    "A_nopass_audit_real_pad10_maskzero",
+    "A_nopass_audit_real_fill15_maskzero",
+    "A_nopass_audit_real_fill25_maskzero",
+    "A_nopass_audit_mismatched_maskzero"
+  ],
+  "arch": "legacy",
+  "greedy": false,
+  "profile_path": "profiles/qwen_gsm8k.json",
+  "profile_sha256": "8192db0481629b88ebca485aa6ca49f2ed24f798379be4cf851c175ef8efb8e5",
+  "datasets_version": "5.0.1",
+  "transformers_version": "5.16.1",
+  "torch_version": "2.11.0+cu128",
+  "libraries": {
+    "python": "3.12.9",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "torch": "2.11.0+cu128",
+    "transformers": "5.16.1",
+    "datasets": "5.0.1",
+    "accelerate": "1.14.0",
+    "numpy": "2.5.2",
+    "scipy": "1.18.1",
+    "cuda": "12.8",
+    "gpu": "NVIDIA GeForce RTX 4090"
+  },
+  "global_seed": null,
+  "audit_donor_seed": 0,
+  "audit_pool_size": null,
+  "decoding_per_config": {
+    "A_nopass_audit_real_pad10_maskzero": {
+      "base": "A",
+      "audit_mode": "real_pad10",
+      "receiver_sees_passages": false,
+      "final_max_new_tokens": 512,
+      "intermediate_max_new_tokens": 512,
+      "compression_mode": "none",
+      "use_layer_selection": false,
+      "use_offset_correction": false,
+      "reconstruction_strategy": "zeros",
+      "n_agents": 3,
+      "generation_kwargs": {
+        "do_sample": false,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "num_beams": 1,
+        "repetition_penalty": 1.05
+      },
+      "repetition_penalty": 1.05
+    },
+    "A_nopass_audit_real_fill15_maskzero": {
+      "base": "A",
+      "audit_mode": "real_fill15",
+      "receiver_sees_passages": false,
+      "final_max_new_tokens": 512,
+      "intermediate_max_new_tokens": 512,
+      "compression_mode": "none",
+      "use_layer_selection": false,
+      "use_offset_correction": false,
+      "reconstruction_strategy": "zeros",
+      "n_agents": 3,
+      "generation_kwargs": {
+        "do_sample": false,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "num_beams": 1,
+        "repetition_penalty": 1.05
+      },
+      "repetition_penalty": 1.05
+    },
+    "A_nopass_audit_real_fill25_maskzero": {
+      "base": "A",
+      "audit_mode": "real_fill25",
+      "receiver_sees_passages": false,
+      "final_max_new_tokens": 512,
+      "intermediate_max_new_tokens": 512,
+      "compression_mode": "none",
+      "use_layer_selection": false,
+      "use_offset_correction": false,
+      "reconstruction_strategy": "zeros",
+      "n_agents": 3,
+      "generation_kwargs": {
+        "do_sample": false,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "num_beams": 1,
+        "repetition_penalty": 1.05
+      },
+      "repetition_penalty": 1.05
+    },
+    "A_nopass_audit_mismatched_maskzero": {
+      "base": "A",
+      "audit_mode": "mismatched",
+      "receiver_sees_passages": false,
+      "final_max_new_tokens": 512,
+      "intermediate_max_new_tokens": 512,
+      "compression_mode": "none",
+      "use_layer_selection": false,
+      "use_offset_correction": false,
+      "reconstruction_strategy": "zeros",
+      "n_agents": 3,
+      "generation_kwargs": {
+        "do_sample": false,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "num_beams": 1,
+        "repetition_penalty": 1.05
+      },
+      "repetition_penalty": 1.05
+    }
+  },
+  "length_matched_pool_size": 100,
+  "donor_pool_dir": null
+}

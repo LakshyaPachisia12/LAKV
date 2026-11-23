@@ -1,0 +1,23 @@
+[run] Loading model: Qwen/Qwen2.5-7B-Instruct (attn_implementation=sdpa) …
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Using the latest cached version of the dataset since hotpotqa/hotpot_qa couldn't be found on the Hugging Face Hub (offline mode is enabled).
+Found the latest cached dataset configuration 'distractor' at C:\Users\Student5\.cache\huggingface\datasets\hotpotqa___hotpot_qa\distractor\0.0.0\1908d6afbbead072334abe2965f91bd2709910ab (last modified on Wed Sep  2 11:55:50 2026).
+[transformers] The following generation flags are not valid and may be ignored: ['temperature', 'top_p']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+A_nopass_audit_real_pad25
+  audit hop 1 length_after 2045
+  audit hop 2 length_after 3377
+  prefill: prompt_tokens=1325 cache_len_at_call=0 position_ids[0]=0 position_ids[-1]=1324  start==cache_len: True
+  prefill: prompt_tokens=88 cache_len_at_call=2045 position_ids[0]=2045 position_ids[-1]=2132  start==cache_len: True
+  prefill: prompt_tokens=88 cache_len_at_call=3377 position_ids[0]=3377 position_ids[-1]=3464  start==cache_len: True
+A_nopass_audit_real_trunc25
+  audit hop 1 length_after 1150
+  audit hop 2 length_after 1036
+  prefill: prompt_tokens=1325 cache_len_at_call=0 position_ids[0]=0 position_ids[-1]=1324  start==cache_len: True
+  prefill: prompt_tokens=88 cache_len_at_call=1150 position_ids[0]=1150 position_ids[-1]=1237  start==cache_len: True
+  prefill: prompt_tokens=88 cache_len_at_call=1036 position_ids[0]=1036 position_ids[-1]=1123  start==cache_len: True
+A_nopass_audit_real_fill25
+  audit hop 1 length_after 1534
+  audit hop 2 length_after 1883
+  prefill: prompt_tokens=1325 cache_len_at_call=0 position_ids[0]=0 position_ids[-1]=1324  start==cache_len: True
+  prefill: prompt_tokens=88 cache_len_at_call=1534 position_ids[0]=1534 position_ids[-1]=1621  start==cache_len: True
+  prefill: prompt_tokens=88 cache_len_at_call=1883 position_ids[0]=1883 position_ids[-1]=1970  start==cache_len: True

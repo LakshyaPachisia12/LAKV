@@ -1,0 +1,8 @@
+results/matched_smoke\run_20261116_103128\experiment_results.json
+  A                                          n=  10 acc= 40.0% f1= 47.5 skipped=  0 oom_skipped= 0 latency=   9.7s status=completed
+  A_audit_dropped                            n=  10 acc= 50.0% f1= 57.9 skipped=  0 oom_skipped= 0 latency=   7.4s status=completed
+  A_audit_mismatched                         n=  10 acc= 20.0% f1= 29.7 skipped=  0 oom_skipped= 0 latency=  16.8s status=completed
+  A_audit_length_matched                     n=  10 acc= 30.0% f1= 38.6 skipped=  0 oom_skipped= 0 latency=   9.0s status=completed
+  A_audit_matched_passages                   n=  10 acc= 50.0% f1= 55.7 skipped=  0 oom_skipped= 0 latency=  16.4s status=completed
+  A_audit_matched_wrong_answer               n=  10 acc= 50.0% f1= 50.0 skipped=  6 oom_skipped= 0 latency=  29.0s status=completed
+  A_audit_self_replay                        n=  10 acc= 40.0% f1= 47.5 skipped=  0 oom_skipped= 0 latency=  17.1s status=completed

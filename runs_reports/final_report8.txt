@@ -1,0 +1,34 @@
+FINAL REPORT - OVERNIGHT 8 (2026-11-18)  branch exp/fanin-and-malformed. Nothing pushed, no result files committed, no git add ., main checkout untouched (clean).
+STEP 1 PASS  claims_table_verified.md. Every SUPPORTED/WEAK row's cited result file reloaded; accuracy, n, exact McNemar recomputed (lakv.stats); model verified by layer count (28 Qwen2.5 / 32 Mistral / 36 Qwen3-8B).
+  Changes: row 1 Mistral is n=50 (run_20260907_130646) not 100; row 2 D-vs-E p is 1e-11 (new) / 4e-7 (old), not "~3e-5" as CLAUDE.md says; row 3 numbers/folders (Qwen A vs D p=0.345 n=100; Mistral 56 vs 22%, p=7.6e-5, F1 -30.5, n=50; Qwen3 p=1.0); row 4/5 folders named, the F1 CI of row 5 not recomputed; row 6 mixed two runs (refreshed: A 8.6 s vs text 7.2 s); row 8 "p<1e-4" holds for Qwen only (Mistral C p=0.002, D p=0.001) and two folder pairs are bit-identical duplicates; row 22 fan-in real vs dropped p=0.0501 (not <0.05); rows 15,16 (C2C) marked UNVERIFIED: no raw result files exist anywhere. Rows 17-21, 24, 25, 28-30, 35 recomputed, no change. Not re-verified: SUPERSEDED/OPEN rows.
+  Counts now: SUPPORTED 13, WEAK 8, SUPERSEDED 8, OPEN 4, UNVERIFIED 2.
+STEP 2 PASS  fanin_free_check_report.txt (CPU, 95 paired fan-in questions). Donor-answer echo: 0/95 genuine (2 spurious yes/no matches); the 13 questions where LM is wrong and dropped right are ordinary same-type wrong guesses. Abstentions ("not enough information", regex, approximate): dropped 0/95, real 15, shift_control 13, length_matched 23; abstentions are never correct; only 1 of the 13 discordant pairs is an abstention. Rules out donor-content echo as a main driver; rules in an abstention channel that exists only when a cache is present plus confident wrong guesses. Does not separate H2/H3/H4.
+STEP 3 PASS  fan-in H3 arms + donor seeds, n=100, checker PASS on all four (98/96/190/190 substitutions, 0 pad/trunc). Run 07:15-08:07, 6 s/q; pool 11 GB kept at pools\fanin_lm2. kv rerun identical to saved 100/100.
+  Decisions taken (my recommendations): (1) ~1 GPU-h: yes; (2) no prompt-changing H5 arm; (3) keep the pool.
+  arm                    non-skipped  acc    vs dropped (p, arm-only/dropped-only)   vs real (p, a/b)       s/q
+  child0 replaced only   98           34.7%  +11.2pp p=0.052 (19/8)                  -3.1pp p=0.25 (0/3)    5.9
+  child1 replaced only   96           38.5%  +14.6pp p=0.020 (23/9)                  +1.0pp p=1.0 (21/20)   6.1
+  both, seed 0 (earlier) 95           11.6%  -11.6pp p=0.0074 (2/13)                 -26.3pp p=4.2e-7 (1/26) 5.5
+  both, seed 1           95           18.9%  -4.2pp p=0.39 (4/8)                     -18.9pp p=9.1e-4 (5/23) 5.9
+  both, seed 2           95           16.8%  -6.3pp p=0.11 (2/8)                     -21.1pp p=3.3e-4 (5/25) 6.1
+  Seed spread: seed1 vs seed0 +7.4pp p=0.039 (8/1); seed2 vs seed0 +5.3pp p=0.18 (7/2).
+  Pre-registered readings: (H3) both one-child arms >= dropped (~20%) and both-children LM low: HELD for one-child (34.7/38.5, ~real); replacing one child is harmless, replacing both is not. (Seeds) neither pre-registered row fits cleanly: spread 5-7 pp (not within +-4, not >8). Honest read: the original 11.6% (p=0.0074 below dropped) was partly a donor-draw effect; seeds 1 and 2 are 17-19% and NOT significantly below dropped, though all three both-children draws are far below real. Do not cite 11.6% as a point value.
+  Archive sendback\s3_fanin_h3.tgz, sendback\s3\fanin_h3_analysis.txt and fanin_h3_*_check.txt.
+STEP 4 PASS (layer ablation); region ablation NOT RUN.
+  Code: LAYER_BAND_CONFIGS + 'third' spec in lakv/evaluator.py (A_nopass_layers_first3/mid3/last3; 28 layers -> 0-8 / 9-18 / 19-27), run_metadata updated, separate from ABLATION_CONFIGS so legacy presets/tests are untouched; 8 new CPU tests; full suite 347 passed. Commits 3abe980 and 3069fe5. Found and fixed a pre-existing bug: the ablation branch used LayerProfile without importing it, so every ablation config (including legacy C_top20 etc.) crashed whenever --profile_path was given; fix = one import, with a test. This is the only existing-path change, crash -> working.
+  GPU regression: A_nopass n=20 vs saved run_20261011_122408: 20/20 identical. Sanity n=5: last3 coherent, first3/mid3 largely garbled (expected, see below).
+  Decisions taken: layer ablation run the paper's way (other layers zero-filled and attended, caveat stated); region ablation NOT run because it needs a new corruption operator, region boundaries and a tokenizer offset helper = source change beyond the existing mask mechanism (your condition); the order/positions-0-3/reasoning-region decisions apply only to that region ablation, not taken.
+  Run 08:26-09:46 (1.3 h), baselines reused (real 52.0, dropped 20.0).
+  arm                    layers kept  acc    vs dropped (p, a/d)        vs real (p, a/r)      s/q  MB/q
+  layers_first3 (0-8)    9            2.0%   -18pp p=4.0e-5 (1/19)     -50pp p=1.8e-15 (0/50) 21.8 36
+  layers_mid3 (9-18)     10           2.0%   -18pp p=7.6e-6 (0/18)     -50pp p=1.8e-15 (0/50) 15.3 38
+  layers_last3 (19-27)   9            9.0%   -11pp p=0.019 (4/15)      -43pp p=2.6e-12 (1/44) 10.7 34
+  between bands: first vs mid p=1 (1/1); mid vs last p=0.0156 (0/7); first vs last p=0.0156 (0/7).
+  Pre-registration: all three are at or below dropped (20%), the row "falls below dropped: zero-filled other layers hurt (zero-attention effect), do not read as this band is harmful" applies. first3/mid3 outputs are garbled (multilingual/code garbage), last3 is fluent but mostly wrong (9%). No depth localisation can be read from this: the zero-attention confound dominates, exactly the risk flagged in the design. A real "rest absent" arm needs a per-layer mask (not supported by the single 2D HF attention mask).
+  Archive sendback\s3_layers.tgz, analysis sendback\s3\layers_analysis.txt.
+UNVERIFIED / CAVEATS
+  - Claims verification: C2C rows unverifiable; row 5's CI not recomputed; SUPERSEDED/OPEN rows not re-checked; CLAUDE.md figures that differ from saved files (row 2) are reported as found.
+  - Fan-in: one dataset/model; abstention counts are regex-based; skipped sets differ slightly per arm so pairs are not identical across arms; donor-draw spread means the both-children level is uncertain (11.6-18.9%).
+  - H2 (foreign question text), H4 (aggregator sees passages) not tested.
+  - Layer ablation: single model, n=100, zero-fill confound; says nothing about which band carries content.
+  - Pool at pools\fanin_lm2 kept (11 GB). Free disk C: ~50 GB.

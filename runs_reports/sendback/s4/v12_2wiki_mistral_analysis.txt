@@ -1,0 +1,18 @@
+== per-arm (config, n, correct, acc, s/q, skipped, status)
+A_nopass                                   n=100  35  35.0%    9.6 s/q  skipped=0  completed
+A_nopass_audit_dropped                     n=100  25  25.0%    8.8 s/q  skipped=0  completed
+A_nopass_audit_real_pad10                  n=100   1   1.0%   12.6 s/q  skipped=0  completed
+A_nopass_audit_real_pad10_maskzero         n=100  35  35.0%    9.8 s/q  skipped=0  completed
+A_nopass_audit_real_fill15                 n=100   0   0.0%   18.4 s/q  skipped=0  completed
+A_nopass_audit_real_fill15_maskzero        n=100  26  26.0%    9.2 s/q  skipped=0  completed
+
+== hidden setting (A_nopass); real vs dropped: +10.0pp p=0.0987 (20 vs 10)
+pad10            vs dropped -24.0pp p=8.05e-07 (1 vs 25)               | vs real -34.0pp p=1.16e-10 (0 vs 34)
+pad10_maskzero   vs dropped +10.0pp p=0.0755 (18 vs 8)                 | vs real +0.0pp p=1 (4 vs 4)
+fill15           vs dropped -25.0pp p=5.96e-08 (0 vs 25)               | vs real -35.0pp p=5.82e-11 (0 vs 35)
+fill15_maskzero  vs dropped +1.0pp p=1 (12 vs 11)                      | vs real -9.0pp p=0.108 (8 vs 17)
+pad10 masked vs unmasked +34.0pp p=1.16e-10 (34 vs 0)
+fill15 masked vs unmasked +26.0pp p=2.98e-08 (26 vs 0)
+
+== necessity curve (real minus dropped by hidden level; receivers' view)
+all hidden (A_nopass)    real  35.0%  dropped  25.0%  real-dropped +10.0pp p=0.0987 (20 vs 10)

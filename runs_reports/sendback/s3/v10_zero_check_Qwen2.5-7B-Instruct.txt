@@ -1,0 +1,31 @@
+arm | q | hop | len before | len after | zeroed range | max|K| | max|V| | range all-zero | other zero pos | mass L0-6 | mass L7-13 | mass L14-20 | mass L21-27 | mass all | uniform share | n all-zero pos (carried+new) | allzero mass L0-6 | allzero mass L7-13 | allzero mass L14-20 | allzero mass L21-27 | allzero mass all | allzero uniform share
+pad10 | 0 | 1 | 1534 | 1704 | [1534,1704) | 0.0 | 0.0 | True | 0 | 0.368 | 0.538 | 0.124 | 0.661 | 0.423 | 0.095 | 170 | 0.368 | 0.538 | 0.124 | 0.661 | 0.423 | 0.095
+pad10 | 0 | 2 | 1978 | 2198 | [1978,2198) | 0.0 | 0.0 | True | found outside range | 0.217 | 0.319 | 0.079 | 0.327 | 0.235 | 0.096 | 390 | 0.384 | 0.566 | 0.140 | 0.580 | 0.417 | 0.171
+pad10 | 1 | 1 | 1719 | 1910 | [1719,1910) | 0.0 | 0.0 | True | 0 | 0.371 | 0.558 | 0.125 | 0.698 | 0.438 | 0.095 | 191 | 0.371 | 0.558 | 0.125 | 0.698 | 0.438 | 0.095
+pad10 | 1 | 2 | 2297 | 2552 | [2297,2552) | 0.0 | 0.0 | True | found outside range | 0.220 | 0.335 | 0.078 | 0.359 | 0.248 | 0.096 | 446 | 0.385 | 0.585 | 0.136 | 0.629 | 0.434 | 0.168
+pad10 | 2 | 1 | 1833 | 2037 | [1833,2037) | 0.0 | 0.0 | True | 0 | 0.373 | 0.555 | 0.124 | 0.661 | 0.428 | 0.095 | 204 | 0.373 | 0.555 | 0.124 | 0.661 | 0.428 | 0.095
+pad10 | 2 | 2 | 2553 | 2837 | [2553,2837) | 0.0 | 0.0 | True | found outside range | 0.227 | 0.341 | 0.085 | 0.356 | 0.252 | 0.097 | 488 | 0.389 | 0.586 | 0.146 | 0.612 | 0.433 | 0.166
+pad10 | 3 | 1 | 1370 | 1522 | [1370,1522) | 0.0 | 0.0 | True | 0 | 0.368 | 0.532 | 0.121 | 0.670 | 0.423 | 0.094 | 152 | 0.368 | 0.532 | 0.121 | 0.670 | 0.423 | 0.094
+pad10 | 3 | 2 | 1930 | 2144 | [1930,2144) | 0.0 | 0.0 | True | found outside range | 0.224 | 0.324 | 0.083 | 0.325 | 0.239 | 0.096 | 366 | 0.384 | 0.554 | 0.142 | 0.556 | 0.409 | 0.164
+pad10 | 4 | 1 | 1635 | 1817 | [1635,1817) | 0.0 | 0.0 | True | 0 | 0.369 | 0.545 | 0.124 | 0.718 | 0.439 | 0.095 | 182 | 0.369 | 0.545 | 0.124 | 0.718 | 0.439 | 0.095
+pad10 | 4 | 2 | 2021 | 2246 | [2021,2246) | 0.0 | 0.0 | True | found outside range | 0.212 | 0.319 | 0.078 | 0.323 | 0.233 | 0.096 | 407 | 0.383 | 0.577 | 0.142 | 0.584 | 0.421 | 0.174
+fill15 | 0 | 1 | 1534 | 1534 | [1304,1534) | 0.0 | 0.0 | True | 0 | 0.376 | 0.585 | 0.131 | 0.790 | 0.471 | 0.142 | 230 | 0.376 | 0.585 | 0.131 | 0.790 | 0.471 | 0.142
+fill15 | 0 | 2 | 1886 | 1886 | [1603,1886) | 0.0 | 0.0 | True | found outside range | 0.216 | 0.343 | 0.080 | 0.378 | 0.254 | 0.143 | 513 | 0.392 | 0.622 | 0.145 | 0.684 | 0.461 | 0.260
+fill15 | 1 | 1 | 1719 | 1719 | [1461,1719) | 0.0 | 0.0 | True | 0 | 0.376 | 0.598 | 0.131 | 0.758 | 0.466 | 0.142 | 258 | 0.376 | 0.598 | 0.131 | 0.758 | 0.466 | 0.142
+fill15 | 1 | 2 | 2052 | 2052 | [1744,2052) | 0.0 | 0.0 | True | found outside range | 0.213 | 0.341 | 0.083 | 0.367 | 0.251 | 0.143 | 566 | 0.392 | 0.627 | 0.152 | 0.674 | 0.461 | 0.263
+fill15 | 2 | 1 | 1833 | 1833 | [1558,1833) | 0.0 | 0.0 | True | 0 | 0.379 | 0.598 | 0.131 | 0.778 | 0.471 | 0.142 | 275 | 0.379 | 0.598 | 0.131 | 0.778 | 0.471 | 0.142
+fill15 | 2 | 2 | 1987 | 1987 | [1689,1987) | 0.0 | 0.0 | True | found outside range | 0.269 | 0.430 | 0.098 | 0.445 | 0.310 | 0.142 | 429 | 0.387 | 0.619 | 0.141 | 0.640 | 0.447 | 0.205
+fill15 | 3 | 1 | 1370 | 1370 | [1164,1370) | 0.0 | 0.0 | True | 0 | 0.375 | 0.559 | 0.130 | 0.674 | 0.434 | 0.141 | 206 | 0.375 | 0.559 | 0.130 | 0.674 | 0.434 | 0.141
+fill15 | 3 | 2 | 1959 | 1959 | [1665,1959) | 0.0 | 0.0 | True | found outside range | 0.230 | 0.339 | 0.084 | 0.354 | 0.252 | 0.143 | 500 | 0.390 | 0.577 | 0.143 | 0.602 | 0.428 | 0.244
+fill15 | 4 | 1 | 1635 | 1635 | [1390,1635) | 0.0 | 0.0 | True | 0 | 0.376 | 0.600 | 0.131 | 0.767 | 0.468 | 0.142 | 245 | 0.376 | 0.600 | 0.131 | 0.767 | 0.468 | 0.142
+fill15 | 4 | 2 | 1913 | 1913 | [1626,1913) | 0.0 | 0.0 | True | found outside range | 0.214 | 0.351 | 0.081 | 0.404 | 0.263 | 0.143 | 523 | 0.390 | 0.639 | 0.148 | 0.737 | 0.479 | 0.260
+[A_nopass_audit_real_pad10] q0 gold='yes' final='\n to the final, we have:\n\n1. "Scott Derrickson (born 1966) is an" and \n2.5/4 he '
+[A_nopass_audit_real_pad10] q1 gold='Chief of Protocol' final='The answer is: <answer is "United States Ambassador".\n\nI\'ll go through the steps'
+[A_nopass_audit_real_pad10] q2 gold='Animorphs' final="The **/wroaddActionandelier's comment *)).\n\nThe answer is: The *Hork-Bajirirp Ch"
+[A_nopass_audit_real_pad10] q3 gold='no' final='Thealepôtérian. The answer is: not in the the same neighborhood.'
+[A_nopass_audit_real_pad10] q4 gold='Greenwich Village, New York City' final='The\nsystem/phrase Thea\nuser-qualified answer:Thea\ntext: Thea\nserg\nulistolithiC\n '
+[A_nopass_audit_real_fill15] q0 gold='yes' final='NICndefectivelyoodooilinvgood.'
+[A_nopass_audit_real_fill15] q1 gold='Chief of Protocol' final=' Nursss21 (this second-person视译结果 treeed by the context. You are an with the IDo'
+[A_nopass_audit_real_fill15] q2 gold='Animorphs' final='The answer is: "The Horkbloom"'
+[A_nopass_audit_real_fill15] q3 gold='no' final='The answer is:  #The Laleli Mosque and the Esma Sultan Mansion are in the differ'
+[A_nopass_audit_real_fill15] q4 gold='Greenwich Village, New York City' final='The answer is: New York'

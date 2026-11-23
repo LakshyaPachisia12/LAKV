@@ -1,0 +1,4 @@
+config,accuracy,mean_compressed_mb,mean_compression_ratio,mean_layers_transmitted,mean_latency_seconds,parse_failures,malformed_output_rate,numeric_grounding_failures,mean_f1,n_correct,n_samples
+A_nopass_layers_first3,0.0000,34.1139,1.0000,9.0,22.49,0,0.0000,0,0.0000,0,5
+A_nopass_layers_mid3,0.0000,36.5179,1.0000,10.0,14.37,0,0.0000,0,0.0000,0,5
+A_nopass_layers_last3,0.0000,32.5233,1.0000,9.0,12.03,0,0.0000,0,0.1500,0,5

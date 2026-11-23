@@ -1,0 +1,230 @@
+====================================================================================================
+A_nopass_audit_real_pad1 acc 0.4 meanlat 11.8
+-- idx 0 gold='yes' correct=False lat=11.0s
+   hop1: len 1534->1549 pad1 modified[1534,1549) n=15 K|max| 0.0->0.0; hop2: len 1797->1815 pad1 modified[1797,1815) n=18 K|max| 0.0->0.0
+   hop_texts lens: [777, 651]
+   ANSWER: The answer is: American
+-- idx 1 gold='Chief of Protocol' correct=False lat=14.7s
+   hop1: len 1719->1736 pad1 modified[1719,1736) n=17 K|max| 0.0->0.0; hop2: len 2108->2129 pad1 modified[2108,2129) n=21 K|max| 0.0->0.0
+   hop_texts lens: [1025, 1128]
+   ANSWER: The answer is: United States Ambassador
+-- idx 2 gold='Animorphs' correct=True lat=10.0s
+   hop1: len 1833->1852 pad1 modified[1833,1852) n=19 K|max| 0.0->0.0; hop2: len 2140->2162 pad1 modified[2140,2162) n=22 K|max| 0.0->0.0
+   hop_texts lens: [689, 801]
+   ANSWER: The answer is: Animorphs
+-- idx 3 gold='no' correct=True lat=16.0s
+   hop1: len 1370->1384 pad1 modified[1370,1384) n=14 K|max| 0.0->0.0; hop2: len 1835->1854 pad1 modified[1835,1854) n=19 K|max| 0.0->0.0
+   hop_texts lens: [934, 1379]
+   ANSWER: The answer is: No
+-- idx 4 gold='Greenwich Village, New York City' correct=False lat=7.1s
+   hop1: len 1635->1652 pad1 modified[1635,1652) n=17 K|max| 0.0->0.0; hop2: len 1835->1854 pad1 modified[1835,1854) n=19 K|max| 0.0->0.0
+   hop_texts lens: [757, 399]
+   ANSWER: The is based in Greenwich Village
+RULE FLAGS: none
+====================================================================================================
+A_nopass_audit_real_pad2 acc 0.2 meanlat 12.9
+-- idx 0 gold='yes' correct=False lat=11.8s
+   hop1: len 1534->1565 pad2 modified[1534,1565) n=31 K|max| 0.0->0.0; hop2: len 1858->1896 pad2 modified[1858,1896) n=38 K|max| 0.0->0.0
+   hop_texts lens: [777, 858]
+   ANSWER: The answer is: American
+-- idx 1 gold='Chief of Protocol' correct=False lat=11.1s
+   hop1: len 1719->1754 pad2 modified[1719,1754) n=35 K|max| 0.0->0.0; hop2: len 2020->2061 pad2 modified[2020,2061) n=41 K|max| 0.0->0.0
+   hop_texts lens: [1025, 677]
+   ANSWER: The answer is: United States Ambassador
+-- idx 2 gold='Animorphs' correct=True lat=8.7s
+   hop1: len 1833->1870 pad2 modified[1833,1870) n=37 K|max| 0.0->0.0; hop2: len 2119->2162 pad2 modified[2119,2162) n=43 K|max| 0.0->0.0
+   hop_texts lens: [689, 587]
+   ANSWER: The "Animorphs"
+-- idx 3 gold='no' correct=False lat=20.8s
+   hop1: len 1370->1398 pad2 modified[1370,1398) n=28 K|max| 0.0->0.0; hop2: len 1808->1845 pad2 modified[1808,1845) n=37 K|max| 0.0->0.0
+   hop_texts lens: [934, 1237]
+   ANSWER: The answer is: not in the
+-- idx 4 gold='Greenwich Village, New York City' correct=False lat=12.3s
+   hop1: len 1635->1668 pad2 modified[1635,1668) n=33 K|max| 0.0->0.0; hop2: len 1931->1970 pad2 modified[1931,1970) n=39 K|max| 0.0->0.0
+   hop_texts lens: [757, 782]
+   ANSWER: The answer is: New York
+RULE FLAGS: none
+====================================================================================================
+A_nopass_audit_real_pad5 acc 0.0 meanlat 17.6
+-- idx 0 gold='yes' correct=False lat=14.8s
+   hop1: len 1534->1615 pad5 modified[1534,1615) n=81 K|max| 0.0->0.0; hop2: len 1882->1981 pad5 modified[1882,1981) n=99 K|max| 0.0->0.0
+   hop_texts lens: [777, 664]
+   ANSWER: The answer is: of
+-- idx 1 gold='Chief of Protocol' correct=False lat=19.0s
+   hop1: len 1719->1809 pad5 modified[1719,1809) n=90 K|max| 0.0->0.0; hop2: len 2116->2227 pad5 modified[2116,2227) n=111 K|max| 0.0->0.0
+   hop_texts lens: [1025, 902]
+   ANSWER: The answer is: United States Ambassador
+-- idx 2 gold='Animorphs' correct=False lat=26.5s
+   hop1: len 1833->1929 pad5 modified[1833,1929) n=96 K|max| 0.0->0.0; hop2: len 2545->2679 pad5 modified[2545,2679) n=134 K|max| 0.0->0.0
+   hop_texts lens: [689, 2809]
+   ANSWER: The answer is: The Hork-Bajir Chronicles
+-- idx 3 gold='no' correct=False lat=19.3s
+   hop1: len 1370->1442 pad5 modified[1370,1442) n=72 K|max| 0.0->0.0; hop2: len 1781->1875 pad5 modified[1781,1875) n=94 K|max| 0.0->0.0
+   hop_texts lens: [934, 937]
+   ANSWER: The answer is: not in the the same neighborhood
+-- idx 4 gold='Greenwich Village, New York City' correct=False lat=8.4s
+   hop1: len 1635->1721 pad5 modified[1635,1721) n=86 K|max| 0.0->0.0; hop2: len 1949->2052 pad5 modified[1949,2052) n=103 K|max| 0.0->0.0
+   hop_texts lens: [757, 551]
+   ANSWER: The answer is Greenwich Village
+RULE FLAGS: [(2, '', 'loop', '')]
+====================================================================================================
+A_nopass_audit_real_pad10 acc 0.0 meanlat 15.3
+-- idx 0 gold='yes' correct=False lat=19.5s
+   hop1: len 1534->1704 pad10 modified[1534,1704) n=170 K|max| 0.0->0.0; hop2: len 1978->2198 pad10 modified[1978,2198) n=220 K|max| 0.0->0.0
+   hop_texts lens: [777, 791]
+   ANSWER: 
+ to the final, we have:
+
+1. "Scott Derrickson (born 1966) is an" and 
+2.5/4 he /s' nationality specified.
+
+From the context:
+
+1. "Scott Derrickson (born 1960- or should be "Scott Derrickson (born 19631925) –– 2012) is American."
+2. "Edward Davis Wood Jr. (1915-1978) was of" and nationality is also explicitly stated and clearly stated in the references.
+
+Since both Derrickson and Wood are identified as being from the the example:
+
+### Conclusion:
+- **Derrickson: Born: 1963, Occupation: filmmaker, actor, and he is/ she is American.
+- **Wood: 1894-1978, Occupation: filmmaker, and he is/ she is also/AMERICAN.
+
+Therefore, the conclusion:
+
+The corrected and finalized answer: Yes, Scott Derrickson and Edward Wood were of the the same nationality (both are of American nationality).
+
+Final: The final, clear and concise statement would be:
+
+Yes, Scott Derrickson and Edward Wood were of the the same nationality (Ameri-can).
+
+This derivation logically concludes with:
+
+Final: The final, clear and comprehensive derivation:
+
+The Corrected and finalized answer: Yes, Scott Derrickson and Edward Wood were of the the same nationality (American).
+-- idx 1 gold='Chief of Protocol' correct=False lat=15.8s
+   hop1: len 1719->1910 pad10 modified[1719,1910) n=191 K|max| 0.0->0.0; hop2: len 2297->2552 pad10 modified[2297,2552) n=255 K|max| 0.0->0.0
+   hop_texts lens: [1025, 505]
+   ANSWER: The answer is: <answer is "United States Ambassador".
+
+I'll go through the steps to bunny负责人不需要列出过多不必要的信息或使用 overly-拉格 (媪)。The correct and concise answer is:
+
+The answer is "United States Ambassador".
+-- idx 2 gold='Animorphs' correct=False lat=16.4s
+   hop1: len 1833->2037 pad10 modified[1833,2037) n=204 K|max| 0.0->0.0; hop2: len 2553->2837 pad10 modified[2553,2837) n=284 K|max| 0.0->0.0
+   hop_texts lens: [689, 1462]
+   ANSWER: The **/wroaddActionandelier's comment *)).
+
+The answer is: The *Hork-Bajirirp Chronicles*.
+-- idx 3 gold='no' correct=False lat=15.3s
+   hop1: len 1370->1522 pad10 modified[1370,1522) n=152 K|max| 0.0->0.0; hop2: len 1930->2144 pad10 modified[1930,2144) n=214 K|max| 0.0->0.0
+   hop_texts lens: [934, 1112]
+   ANSWER: Thealepôtérian. The answer is: not in the the same neighborhood.
+-- idx 4 gold='Greenwich Village, New York City' correct=False lat=9.3s
+   hop1: len 1635->1817 pad10 modified[1635,1817) n=182 K|max| 0.0->0.0; hop2: len 2021->2246 pad10 modified[2021,2246) n=225 K|max| 0.0->0.0
+   hop_texts lens: [757, 447]
+   ANSWER: The
+system/phrase Thea
+user-qualified answer:Thea
+text: Thea
+serg
+ulistolithiC
+ Penisumed that the* above text isizzlies the context, the movie's director and setting are clearly stated to be Adriana Trigiani, who is based in Greenwich Village, New York City.
+RULE FLAGS: none
+====================================================================================================
+A_nopass_audit_real_fill1 acc 0.2 meanlat 9.9
+-- idx 0 gold='yes' correct=False lat=10.0s
+   hop1: len 1534->1534 fill1 modified[1519,1534) n=15 K|max| 418.0->0.0; hop2: len 1791->1791 fill1 modified[1773,1791) n=18 K|max| 416.0->0.0
+   hop_texts lens: [777, 707]
+   ANSWER: The answer is: American
+-- idx 1 gold='Chief of Protocol' correct=False lat=13.3s
+   hop1: len 1719->1719 fill1 modified[1702,1719) n=17 K|max| 416.0->0.0; hop2: len 2066->2066 fill1 modified[2045,2066) n=21 K|max| 416.0->0.0
+   hop_texts lens: [1025, 1102]
+   ANSWER: The answer is: United States Ambassador
+-- idx 2 gold='Animorphs' correct=False lat=8.1s
+   hop1: len 1833->1833 fill1 modified[1815,1833) n=18 K|max| 418.0->0.0; hop2: len 2078->2078 fill1 modified[2057,2078) n=21 K|max| 416.0->0.0
+   hop_texts lens: [689, 610]
+   ANSWER: The is not
+-- idx 3 gold='no' correct=True lat=11.8s
+   hop1: len 1370->1370 fill1 modified[1356,1370) n=14 K|max| 418.0->0.0; hop2: len 1672->1672 fill1 modified[1655,1672) n=17 K|max| 418.0->0.0
+   hop_texts lens: [934, 875]
+   ANSWER: The answer is: No
+-- idx 4 gold='Greenwich Village, New York City' correct=False lat=6.4s
+   hop1: len 1635->1635 fill1 modified[1619,1635) n=16 K|max| 416.0->0.0; hop2: len 1807->1807 fill1 modified[1789,1807) n=18 K|max| 418.0->0.0
+   hop_texts lens: [757, 349]
+   ANSWER: The is: Greenwich Village
+RULE FLAGS: none
+====================================================================================================
+A_nopass_audit_real_fill2 acc 0.2 meanlat 10.2
+-- idx 0 gold='yes' correct=False lat=10.8s
+   hop1: len 1534->1534 fill2 modified[1503,1534) n=31 K|max| 420.0->0.0; hop2: len 1823->1823 fill2 modified[1787,1823) n=36 K|max| 418.0->0.0
+   hop_texts lens: [777, 872]
+   ANSWER: The answer is: the same
+-- idx 1 gold='Chief of Protocol' correct=False lat=12.8s
+   hop1: len 1719->1719 fill2 modified[1685,1719) n=34 K|max| 416.0->0.0; hop2: len 2053->2053 fill2 modified[2012,2053) n=41 K|max| 418.0->0.0
+   hop_texts lens: [1025, 947]
+   ANSWER: The answer is: United States ambassador
+-- idx 2 gold='Animorphs' correct=False lat=7.5s
+   hop1: len 1833->1833 fill2 modified[1796,1833) n=37 K|max| 418.0->0.0; hop2: len 2062->2062 fill2 modified[2021,2062) n=41 K|max| 420.0->0.0
+   hop_texts lens: [689, 680]
+   ANSWER: The answer is: The Hork-Bajir Chronicles
+-- idx 3 gold='no' correct=True lat=12.7s
+   hop1: len 1370->1370 fill2 modified[1343,1370) n=27 K|max| 418.0->0.0; hop2: len 1731->1731 fill2 modified[1696,1731) n=35 K|max| 420.0->0.0
+   hop_texts lens: [934, 1106]
+   ANSWER: The answer is: No
+-- idx 4 gold='Greenwich Village, New York City' correct=False lat=7.3s
+   hop1: len 1635->1635 fill2 modified[1602,1635) n=33 K|max| 418.0->0.0; hop2: len 1831->1831 fill2 modified[1794,1831) n=37 K|max| 416.0->0.0
+   hop_texts lens: [757, 488]
+   ANSWER: The is based in Greenwich Village
+RULE FLAGS: none
+====================================================================================================
+A_nopass_audit_real_fill5 acc 0.2 meanlat 11.3
+-- idx 0 gold='yes' correct=False lat=13.9s
+   hop1: len 1534->1534 fill5 modified[1457,1534) n=77 K|max| 420.0->0.0; hop2: len 1928->1928 fill5 modified[1832,1928) n=96 K|max| 418.0->0.0
+   hop_texts lens: [777, 1030]
+   ANSWER: The answer is not applicable
+-- idx 1 gold='Chief of Protocol' correct=False lat=11.3s
+   hop1: len 1719->1719 fill5 modified[1633,1719) n=86 K|max| 418.0->0.0; hop2: len 1965->1965 fill5 modified[1867,1965) n=98 K|max| 418.0->0.0
+   hop_texts lens: [1025, 709]
+   ANSWER: The answer is the: 
+
+United States ambassador
+-- idx 2 gold='Animorphs' correct=False lat=9.7s
+   hop1: len 1833->1833 fill5 modified[1741,1833) n=92 K|max| 420.0->0.0; hop2: len 2111->2111 fill5 modified[2005,2111) n=106 K|max| 418.0->0.0
+   hop_texts lens: [689, 672]
+   ANSWER: The answer is The Hork-Bajir Chronicles
+-- idx 3 gold='no' correct=True lat=14.1s
+   hop1: len 1370->1370 fill5 modified[1302,1370) n=68 K|max| 418.0->0.0; hop2: len 1792->1792 fill5 modified[1702,1792) n=90 K|max| 418.0->0.0
+   hop_texts lens: [934, 1205]
+   ANSWER: The answer is: No
+-- idx 4 gold='Greenwich Village, New York City' correct=False lat=7.6s
+   hop1: len 1635->1635 fill5 modified[1553,1635) n=82 K|max| 418.0->0.0; hop2: len 1849->1849 fill5 modified[1757,1849) n=92 K|max| 418.0->0.0
+   hop_texts lens: [757, 507]
+   ANSWER: The answer is Greenwich
+RULE FLAGS: none
+====================================================================================================
+A_nopass_audit_real_fill10 acc 0.2 meanlat 12.6
+-- idx 0 gold='yes' correct=False lat=12.5s
+   hop1: len 1534->1534 fill10 modified[1381,1534) n=153 K|max| 420.0->0.0; hop2: len 1867->1867 fill10 modified[1680,1867) n=187 K|max| 418.0->0.0
+   hop_texts lens: [777, 730]
+   ANSWER: The.2010 American
+-- idx 1 gold='Chief of Protocol' correct=False lat=10.5s
+   hop1: len 1719->1719 fill10 modified[1547,1719) n=172 K|max| 420.0->0.0; hop2: len 1918->1918 fill10 modified[1726,1918) n=192 K|max| 420.0->0.0
+   hop_texts lens: [1025, 492]
+   ANSWER: The is
+'t is not a direct quote from the context. However, it can be inferred that Shirley Temple portrayed Corliss Archer in the the film "Kiss and Tell."
+-- idx 2 gold='Animorphs' correct=False lat=12.8s
+   hop1: len 1833->1833 fill10 modified[1650,1833) n=183 K|max| 420.0->0.0; hop2: len 2249->2249 fill10 modified[2024,2249) n=225 K|max| 418.0->0.0
+   hop_texts lens: [689, 1387]
+   ANSWER: The *Hork-Bajir Chronicles*.
+-- idx 3 gold='no' correct=True lat=14.5s
+   hop1: len 1370->1370 fill10 modified[1233,1370) n=137 K|max| 420.0->0.0; hop2: len 1788->1788 fill10 modified[1609,1788) n=179 K|max| 418.0->0.0
+   hop_texts lens: [934, 1238]
+   ANSWER: The answer is: No
+-- idx 4 gold='Greenwich Village, New York City' correct=False lat=12.8s
+   hop1: len 1635->1635 fill10 modified[1471,1635) n=164 K|max| 418.0->0.0; hop2: len 2026->2026 fill10 modified[1823,2026) n=203 K|max| 418.0->0.0
+   hop_texts lens: [757, 1093]
+   ANSWER: eurorrick out.
+RULE FLAGS: none
+====================================================================================================
+SUMMARY OF FLAGS: {'A_nopass_audit_real_pad1': [], 'A_nopass_audit_real_pad2': [], 'A_nopass_audit_real_pad5': [(2, '', 'loop', '')], 'A_nopass_audit_real_pad10': [], 'A_nopass_audit_real_fill1': [], 'A_nopass_audit_real_fill2': [], 'A_nopass_audit_real_fill5': [], 'A_nopass_audit_real_fill10': []}

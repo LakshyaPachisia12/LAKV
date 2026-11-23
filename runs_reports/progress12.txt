@@ -1,0 +1,8 @@
+STEP 1 gate PASS: Mistral 2wiki n=20 A_nopass 9/20 (45%) fluent, dropped 3/20 (15%), 0 empty; ~11 s/q; launching n=100 six arms
+STEP 2 prep: v12_nonmono.py done (sendback/s4/v12_nonmono.txt); waiting for Mistral run
+STEP 1 note 07:50: arms 1-2 done (real 35/100 9.6 s/q, dropped 25/100 8.8 s/q); est total ~105 min vs ~70 min in prompt; no budget stop rule in this prompt, continuing
+STEP 1 PASS: Mistral 2wiki n=100 six arms 0 skipped, 07:19:09-09:13:26 (1h54m). real 35, dropped 25 (+10 p=0.099), pad10 1, pad10m 35, fill15 0, fill15m 26; archive sendback/s4_v12.tgz, analysis sendback/s4/v12_2wiki_mistral_analysis.txt
+STEP 2 PASS: claims_table_v4.md rows 1-45 identical to v3 + rows 46-51
+STEP 3 PASS: results_summary_for_paper.md written (3 groups with row numbers)
+STEP 4 PASS: pushed exp/fanin-and-malformed 9ac93f2..c0802cb (2 commits, 11 files, code+tests only; verified no results/tgz/csv/model paths); no force, no other branch
+STEP 5 PASS: final_report12.txt written

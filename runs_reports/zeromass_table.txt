@@ -1,0 +1,6 @@
+Mean attention mass on zero-filled positions (last prompt position -> first generated token; mean over heads; mean over layers in group)
+arm      | zero keys / total keys | layers 0-6 | layers 7-13 | layers 14-20 | layers 21-27 | all layers
+pad 5%   | 49/1085                | 0.3411     | 0.4529      | 0.1077       | 0.4773       | 0.3448    
+pad 25%  | 310/1346               | 0.3763     | 0.5952      | 0.1391       | 0.6223       | 0.4332    
+fill 5%  | 47/1036                | 0.3399     | 0.4512      | 0.1066       | 0.5074       | 0.3513    
+fill 25% | 233/1036               | 0.3751     | 0.5810      | 0.1380       | 0.6841       | 0.4446    

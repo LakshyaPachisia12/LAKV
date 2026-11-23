@@ -1,0 +1,5 @@
+A_nopass_audit_length_matched: 100 samples, 11 skipped (11%)
+  A_nopass                     vs A_nopass_audit_length_matched: n_pairs= 89  acc  50.6% vs  14.6%  diff  -36.0 pp  McNemar p=1.94e-08  (baseline-only 34, new-only 2)
+  A_nopass_audit_dropped       vs A_nopass_audit_length_matched: n_pairs= 89  acc  23.6% vs  14.6%  diff   -9.0 pp  McNemar p=0.0768  (baseline-only 12, new-only 4)
+results/v13_1a_mistral_hotpot\run_20261119_113928\experiment_results.json
+  A_nopass_audit_length_matched              n= 100 acc= 14.6% f1= 25.1 skipped= 11 oom_skipped= 0 latency=   7.8s status=completed

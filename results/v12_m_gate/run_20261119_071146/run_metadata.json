@@ -1,0 +1,101 @@
+{
+  "timestamp": "20261119_071147",
+  "mode": "experiment",
+  "git_commit": "c0802cb1d087f1e958d1ed9824bdb84c15a89139",
+  "git_branch": "exp/fanin-and-malformed",
+  "git_dirty": false,
+  "model": "mistralai/Mistral-7B-Instruct-v0.3",
+  "dataset": "2wikimultihopqa",
+  "split": "validation",
+  "n_samples": 20,
+  "configs": [
+    "A_nopass",
+    "A_nopass_audit_dropped"
+  ],
+  "arch": "legacy",
+  "greedy": false,
+  "profile_path": "C:/Users/Student5/Projects/LAKV/profiles/run_20260907_121313/mistral-7b-instruct-v0_3_hotpotqa.json",
+  "profile_sha256": "ac53bca09631bf5a1e87f9c0d0288d7e8536d34f9610162b37ebdd4215f7db20",
+  "datasets_version": "5.0.1",
+  "transformers_version": "5.16.1",
+  "torch_version": "2.11.0+cu128",
+  "libraries": {
+    "python": "3.12.9",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "torch": "2.11.0+cu128",
+    "transformers": "5.16.1",
+    "datasets": "5.0.1",
+    "accelerate": "1.14.0",
+    "numpy": "2.5.2",
+    "scipy": "1.18.1",
+    "cuda": "12.8",
+    "gpu": "NVIDIA GeForce RTX 4090"
+  },
+  "global_seed": null,
+  "audit_donor_seed": 0,
+  "audit_pool_size": null,
+  "decoding_per_config": {
+    "A_nopass": {
+      "base": "A",
+      "audit_mode": "none",
+      "receiver_sees_passages": false,
+      "final_max_new_tokens": 512,
+      "intermediate_max_new_tokens": 512,
+      "compression_mode": "none",
+      "use_layer_selection": false,
+      "use_offset_correction": false,
+      "reconstruction_strategy": "zeros",
+      "n_agents": 3,
+      "generation_kwargs": {
+        "do_sample": false,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "num_beams": 1,
+        "repetition_penalty": 1.05
+      },
+      "repetition_penalty": 1.05
+    },
+    "A_nopass_audit_dropped": {
+      "base": "A",
+      "audit_mode": "dropped",
+      "receiver_sees_passages": false,
+      "final_max_new_tokens": 512,
+      "intermediate_max_new_tokens": 512,
+      "compression_mode": "none",
+      "use_layer_selection": false,
+      "use_offset_correction": false,
+      "reconstruction_strategy": "zeros",
+      "n_agents": 3,
+      "generation_kwargs": {
+        "do_sample": false,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "num_beams": 1,
+        "repetition_penalty": 1.05
+      },
+      "repetition_penalty": 1.05
+    }
+  },
+  "length_matched_pool_size": 100,
+  "donor_pool_dir": null,
+  "hide_seed": 0,
+  "dataset_provenance": {
+    "hf_id": "framolfese/2WikiMultihopQA",
+    "config": null,
+    "split": "validation",
+    "num_rows_split": 12576,
+    "fingerprint": "a9e7cbc0c4ddeb6e",
+    "info_version": "0.0.0",
+    "builder_name": "parquet",
+    "cache_files": [
+      "0.0.0/fe713bfbd1afbca1a65246741a75890405d56a3a/2_wiki_multihop_qa-validation.arrow"
+    ],
+    "cache_revision_dirs": [
+      "fe713bfbd1afbca1a65246741a75890405d56a3a"
+    ],
+    "datasets_version": "5.0.1",
+    "n_loaded": 20,
+    "questions_answers_sha256": "683094db5b1bee40cd2796c11762bf103a5d67836814df4231271f3394001195",
+    "gold_titles_sha256": "9809fd9c89a980e0006c9ddbbacd9660fce6e23a6d16fc755efb6c8866d6f086"
+  }
+}

@@ -1,0 +1,10 @@
+paired questions 95 skipped [7, 13, 27, 44, 99]
+pooled mean correctness 15.8%  real 37.9%  dropped 23.2%  per-seed [np.float64(11.6), np.float64(18.9), np.float64(16.8)]
+pooled - dropped: diff -7.4pp  sign-flip permutation p=0.02789  bootstrap 95% CI [-13.7,-1.4]pp  questions up/down/tie: 4/15/76  sd_paired=0.308 dz=-0.24
+pooled - real: diff -22.1pp  sign-flip permutation p=5e-06  bootstrap 95% CI [-31.6,-13.0]pp  questions up/down/tie: 6/28/61  sd_paired=0.470 dz=-0.47
+majority-of-3 correct acc 14.736842105263156
+seed 0 vs dropped p 0.0074 2 13
+seed 1 vs dropped p 0.3877 4 8
+seed 2 vs dropped p 0.1094 2 8
+Cochran Q across draws 6.0 p 0.0498
+fraction of questions where draws disagree 0.1368421052631579

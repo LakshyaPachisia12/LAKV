@@ -1,0 +1,51 @@
+[run] Loading model: Qwen/Qwen2.5-7B-Instruct (attn_implementation=eager) …
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:00<04:08,  1.36it/s]Loading weights:   3%|▎         | 11/339 [00:00<00:18, 17.41it/s]Loading weights:   6%|▋         | 22/339 [00:00<00:09, 34.74it/s]Loading weights:  10%|█         | 34/339 [00:01<00:05, 51.74it/s]Loading weights:  14%|█▎        | 46/339 [00:01<00:04, 66.56it/s]Loading weights:  17%|█▋        | 58/339 [00:01<00:03, 78.76it/s]Loading weights:  20%|██        | 69/339 [00:01<00:03, 86.07it/s]Loading weights:  24%|██▍       | 82/339 [00:01<00:02, 95.46it/s]Loading weights:  28%|██▊       | 94/339 [00:01<00:02, 100.19it/s]Loading weights:  31%|███▏      | 106/339 [00:01<00:02, 101.82it/s]Loading weights:  35%|███▌      | 120/339 [00:01<00:01, 111.92it/s]Loading weights:  39%|███▉      | 132/339 [00:01<00:01, 112.68it/s]Loading weights:  42%|████▏     | 144/339 [00:01<00:01, 113.29it/s]Loading weights:  46%|████▌     | 156/339 [00:02<00:01, 114.11it/s]Loading weights:  51%|█████     | 172/339 [00:02<00:01, 116.75it/s]Loading weights:  54%|█████▍    | 184/339 [00:02<00:01, 114.62it/s]Loading weights:  58%|█████▊    | 196/339 [00:02<00:01, 113.34it/s]Loading weights:  61%|██████▏   | 208/339 [00:02<00:01, 112.36it/s]Loading weights:  65%|██████▌   | 221/339 [00:02<00:01, 109.57it/s]Loading weights:  69%|██████▊   | 233/339 [00:02<00:00, 109.46it/s]Loading weights:  72%|███████▏  | 245/339 [00:02<00:00, 106.97it/s]Loading weights:  76%|███████▌  | 257/339 [00:03<00:00, 108.14it/s]Loading weights:  79%|███████▉  | 268/339 [00:03<00:00, 108.30it/s]Loading weights:  83%|████████▎ | 280/339 [00:03<00:00, 108.62it/s]Loading weights:  86%|████████▌ | 292/339 [00:03<00:00, 109.09it/s]Loading weights:  90%|████████▉ | 304/339 [00:03<00:00, 109.14it/s]Loading weights:  94%|█████████▎| 317/339 [00:03<00:00, 112.19it/s]Loading weights:  97%|█████████▋| 329/339 [00:03<00:00, 102.57it/s]Loading weights: 100%|██████████| 339/339 [00:03<00:00, 91.08it/s] 
+Using the latest cached version of the dataset since hotpotqa/hotpot_qa couldn't be found on the Hugging Face Hub (offline mode is enabled).
+Found the latest cached dataset configuration 'distractor' at C:\Users\Student5\.cache\huggingface\datasets\hotpotqa___hotpot_qa\distractor\0.0.0\1908d6afbbead072334abe2965f91bd2709910ab (last modified on Wed Sep  2 11:55:50 2026).
+[transformers] The following generation flags are not valid and may be ignored: ['temperature', 'top_p']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+[A_nopass_region_passages_only] q0 gold='yes' pred='American' ok=False regions=[(1, 1424, 99, [[1325, 1424]]), (2, 1658, 245, [[1325, 1424], [1512, 1658]])]
+    hop0: LetScott Derrickson (born July 16, 1966) is an American director, screenwriter and producer. Ed Wood (October 10, 1924 – December 10, 1978) was an American filmmaker, actor, writer, producer, and director.  Based on the 
+    hop1: To answer the question question, let's examine the relevant information from the context:  1. "Scott Derrickson (born July 16, 1966) is an American director, screenwriter and producer." 2. "Edward Davis Wood Jr. (October
+    final:  The answer is: American.
+[A_nopass_region_passages_only] q1 gold='Chief of Protocol' pred='United States ambassador' ok=False regions=[(1, 1621, 154, [[1467, 1621]]), (2, 1849, 285, [[1467, 1621], [1718, 1849]])]
+    hop0: Let the exact sentence(s) from the context: Kiss and Tell (1945 film): Kiss and Tell is a 1945 American comedy film starring then 17-year-old Shirley Temple as Corciss Archer.  Shirley Temple portrayed Corciss Archer in 
+    hop1: The context does not directly state what government position Shirley Temple held. However system The draft answer is is not supported by the context passages given. The context mentions that Shirley Temple was an America
+    final: The answer is: United States ambassador.
+[A_nopass_region_passages_only] q2 gold='Animorphs' pred='The Hork-Bajir Chronicles' ok=False regions=[(1, 1940, 260, [[1680, 1940]]), (2, 2410, 625, [[1680, 1940], [2045, 2410]])]
+    hop0: The specific sentences from the context that answer the question are:  "The Hork-Bajir Chronicles is the second companion book to the 'Animorphs' series, written by K. A. Applegate. With respect to continuity within the 
+    hop1: The draft answer is in the context, but it does not directly state which series fits the description. Let's identify the correct series from the given information.  From the context: "The Hork-Bajir Chronicles is the sec
+    final: The answer is: The Hork-Bajir Chronicles.
+[A_nopass_region_passages_only] q3 gold='no' pred='No' ok=True regions=[(1, 1236, 97, [[1139, 1236]]), (2, 1420, 188, [[1139, 1236], [1329, 1420]])]
+    hop0: Letaleli Mosque is is located in Laleli, Fatih, Istanbul, Turkey. The Esma Sultan Mansion is is located at Bosphorus in Ortaköy neighborhood of Istanbul, Turkey. Based on the provided information, the Laleli Mosque and E
+    hop1: Letaleli Mosque is is located in Laleli, Fatih, Istanbul, Turkey. The Esma Sultan Mansion is located at Bosphorus in Ortaköy neighborhood of Istanbul, Turkey.  The Laleli Mosque and Esma Sultan Mansion are not located in
+    final: The answer is: No.
+[A_nopass_region_passages_only] q4 gold='Greenwich Village, New York City' pred='New York City' ok=False regions=[(1, 1584, 111, [[1473, 1584]]), (2, 1800, 232, [[1473, 1584], [1679, 1800]])]
+    hop0: LetYSME was originally incorporated in 1926 in New York City.  The question given context does not directly mention the director of "Big Stone Gap" being based in New York City. However, the context states that Adriana T
+    hop1: The draft answer is provided in the context is not directly supported. The context states:  "Big Stone Gap is a 2014 American drama romantic comedy film written and directed by Adriana Trigiani and produce by Donna Gigli
+    final: The answer is: New York City.
+== A_nopass_region_passages_only: 1/5 correct, 9.1s/q
+== A_nopass_region_passages_only: measurements masked=10 (expect 10); max weight on hidden positions when masked = 0; mean mass on hidden when masked = 0; same positions UNMASKED: mean mass 0.0928, max weight 0.652; EXACTLY ZERO: True
+[A_nopass_region_reasoning_only] q0 gold='yes' pred='American' ok=False regions=[(1, 1424, 1216, [[89, 1305]]), (2, 1627, 1216, [[89, 1305]])]
+    hop0: LetScott Derrickson (born July 16, 1966) is an American director, screenwriter and producer. Ed Wood (October 10, 1924 – December 10, 1978) was an American filmmaker, actor, writer, producer, and director.  Based on the 
+    hop1: From the context provided:  "Scott Derrickson (born July 16, 1966) is an American director, screenwriter and producer."  "Ed Wood (October 12, 1924 – December 11, 1978) was an American filmmaker, actor, writer, producer,
+    final: The answer is: American.
+[A_nopass_region_reasoning_only] q1 gold='Chief of Protocol' pred='actress' ok=False regions=[(1, 1621, 1349, [[89, 1438]]), (2, 1813, 1349, [[89, 1438]])]
+    hop0: Let the exact sentence(s) from the context: Kiss and Tell (1945 film): Kiss and Tell is a 1945 American comedy film starring then 17-year-old Shirley Temple as Corciss Archer.  Shirley Temple portrayed Corciss Archer in 
+    hop1: The draft answer is provided is not supported by the context passages given. The context states that Shirley Temple portrayed Corciss Archer in the film "Kiss and Tell," but it does not mention any government positions h
+    final: The answer is: actress.
+[A_nopass_region_reasoning_only] q2 gold='Animorphs' pred='Animorphs' ok=True regions=[(1, 1940, 1554, [[89, 1643]]), (2, 2235, 1554, [[89, 1643]])]
+    hop0: The specific sentences from the context that answer the question are:  "The Hork-Bajir Chronicles is the second companion book to the 'Animorphs' series, written by K. A. Applegate. With respect to continuity within the 
+    hop1: The draft answer provided is not directly supported by the context passages. The correct answer, based on the given context, is as follows:  "The science fantasy young adult series 'Animorphs' fits the description. It is
+    final: The answer is: Animorphs
+[A_nopass_region_reasoning_only] q3 gold='no' pred='No' ok=True regions=[(1, 1236, 1025, [[89, 1114]]), (2, 1480, 1025, [[89, 1114]])]
+    hop0: Letaleli Mosque is is located in Laleli, Fatih, Istanbul, Turkey. The Esma Sultan Mansion is is located at Bosphorus in Ortaköy neighborhood of Istanbul, Turkey. Based on the provided information, the Laleli Mosque and E
+    hop1: **Context:** - "The Laleli Mosque is is located in Laleli, Fatih, Istanbul, Turkey." - "The Esma Sultan Mansion is is located at Bosphorus in Ortaköy neighborhood of Istanbul, Turkey."  **Analysis:** The context clearly 
+    final:  The answer is: No.
+[A_nopass_region_reasoning_only] q4 gold='Greenwich Village, New York City' pred='New York City' ok=False regions=[(1, 1584, 1357, [[89, 1446]]), (2, 1768, 1357, [[89, 1446]])]
+    hop0: LetYSME was originally incorporated in 1926 in New York City.  The question given context does not directly mention the director of "Big Stone Gap" being based in New York City. However, the context states that Adriana T
+    hop1: Based on the provided context, the draft answer is not directly supported. The context does not explicitly state that the director of "Big Stone Gap" is based in New York City.   Corrected Answer: The context does not pr
+    final: The answer is: New York City.
+== A_nopass_region_reasoning_only: 2/5 correct, 7.7s/q
+== A_nopass_region_reasoning_only: measurements masked=10 (expect 10); max weight on hidden positions when masked = 0; mean mass on hidden when masked = 0; same positions UNMASKED: mean mass 0.0509, max weight 0.167; EXACTLY ZERO: True
+GATE mass==0: PASS

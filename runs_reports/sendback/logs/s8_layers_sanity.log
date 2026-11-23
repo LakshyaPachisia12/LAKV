@@ -1,0 +1,33 @@
+[run] Results will be saved to: results\s8_layers_sanity\run_20261118_082217
+[run] Loading model: Qwen/Qwen2.5-7B-Instruct (attn_implementation=sdpa) …
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:00<04:12,  1.34it/s]Loading weights:   4%|▎         | 12/339 [00:00<00:17, 18.63it/s]Loading weights:   6%|▋         | 22/339 [00:00<00:09, 33.47it/s]Loading weights:   9%|▉         | 30/339 [00:01<00:07, 43.01it/s]Loading weights:  12%|█▏        | 42/339 [00:01<00:05, 59.17it/s]Loading weights:  16%|█▌        | 54/339 [00:01<00:03, 71.93it/s]Loading weights:  19%|█▉        | 66/339 [00:01<00:03, 82.17it/s]Loading weights:  23%|██▎       | 78/339 [00:01<00:02, 89.46it/s]Loading weights:  27%|██▋       | 90/339 [00:01<00:02, 95.32it/s]Loading weights:  30%|███       | 102/339 [00:01<00:02, 98.96it/s]Loading weights:  34%|███▎      | 114/339 [00:01<00:02, 101.59it/s]Loading weights:  37%|███▋      | 126/339 [00:01<00:02, 104.95it/s]Loading weights:  41%|████      | 138/339 [00:02<00:01, 107.42it/s]Loading weights:  44%|████▍     | 150/339 [00:02<00:01, 109.09it/s]Loading weights:  48%|████▊     | 162/339 [00:02<00:01, 109.81it/s]Loading weights:  51%|█████▏    | 174/339 [00:02<00:01, 110.56it/s]Loading weights:  55%|█████▍    | 186/339 [00:02<00:01, 110.96it/s]Loading weights:  58%|█████▊    | 198/339 [00:02<00:01, 110.85it/s]Loading weights:  62%|██████▏   | 210/339 [00:02<00:01, 110.82it/s]Loading weights:  65%|██████▌   | 222/339 [00:02<00:01, 109.37it/s]Loading weights:  69%|██████▉   | 234/339 [00:02<00:00, 109.16it/s]Loading weights:  73%|███████▎  | 246/339 [00:03<00:00, 109.26it/s]Loading weights:  76%|███████▌  | 258/339 [00:03<00:00, 108.98it/s]Loading weights:  80%|███████▉  | 270/339 [00:03<00:00, 109.47it/s]Loading weights:  83%|████████▎ | 282/339 [00:03<00:00, 108.84it/s]Loading weights:  87%|████████▋ | 294/339 [00:03<00:00, 108.57it/s]Loading weights:  90%|█████████ | 306/339 [00:03<00:00, 108.85it/s]Loading weights:  94%|█████████▍| 318/339 [00:03<00:00, 109.69it/s]Loading weights:  97%|█████████▋| 330/339 [00:03<00:00, 105.84it/s]Loading weights: 100%|██████████| 339/339 [00:03<00:00, 88.79it/s] 
+Using the latest cached version of the dataset since hotpotqa/hotpot_qa couldn't be found on the Hugging Face Hub (offline mode is enabled).
+Found the latest cached dataset configuration 'distractor' at C:\Users\Student5\.cache\huggingface\datasets\hotpotqa___hotpot_qa\distractor\0.0.0\1908d6afbbead072334abe2965f91bd2709910ab (last modified on Wed Sep  2 11:55:50 2026).
+
+============================================================
+Running Config A_nopass_layers_first3
+============================================================
+Config A_nopass_layers_first3:   0%|          | 0/5 [00:00<?, ?it/s][transformers] The following generation flags are not valid and may be ignored: ['temperature', 'top_p']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+Config A_nopass_layers_first3:  20%|██        | 1/5 [00:33<02:13, 33.42s/it]Config A_nopass_layers_first3:  40%|████      | 2/5 [00:50<01:11, 23.78s/it]Config A_nopass_layers_first3:  60%|██████    | 3/5 [01:11<00:44, 22.47s/it]Config A_nopass_layers_first3:  80%|████████  | 4/5 [01:44<00:26, 26.58s/it]Config A_nopass_layers_first3: 100%|██████████| 5/5 [01:52<00:00, 19.95s/it]Config A_nopass_layers_first3: 100%|██████████| 5/5 [01:52<00:00, 22.49s/it]
+
+============================================================
+Running Config A_nopass_layers_mid3
+============================================================
+Config A_nopass_layers_mid3:   0%|          | 0/5 [00:00<?, ?it/s]Config A_nopass_layers_mid3:  20%|██        | 1/5 [00:13<00:55, 13.81s/it]Config A_nopass_layers_mid3:  40%|████      | 2/5 [00:23<00:34, 11.47s/it]Config A_nopass_layers_mid3:  60%|██████    | 3/5 [00:32<00:20, 10.08s/it]Config A_nopass_layers_mid3:  80%|████████  | 4/5 [00:56<00:15, 15.83s/it]Config A_nopass_layers_mid3: 100%|██████████| 5/5 [01:11<00:00, 15.57s/it]Config A_nopass_layers_mid3: 100%|██████████| 5/5 [01:11<00:00, 14.37s/it]
+
+============================================================
+Running Config A_nopass_layers_last3
+============================================================
+Config A_nopass_layers_last3:   0%|          | 0/5 [00:00<?, ?it/s]Config A_nopass_layers_last3:  20%|██        | 1/5 [00:11<00:47, 11.91s/it]Config A_nopass_layers_last3:  40%|████      | 2/5 [00:24<00:36, 12.32s/it]Config A_nopass_layers_last3:  60%|██████    | 3/5 [00:37<00:25, 12.71s/it]Config A_nopass_layers_last3:  80%|████████  | 4/5 [00:51<00:13, 13.00s/it]Config A_nopass_layers_last3: 100%|██████████| 5/5 [01:00<00:00, 11.57s/it]Config A_nopass_layers_last3: 100%|██████████| 5/5 [01:00<00:00, 12.03s/it]
+
+Config                | Accuracy | KV/hop (MB) | Comp Ratio | Layers Sent | Latency(s)
+--------------------------------------------------------------------------------------
+A_nopass_layers_first3|     0.0% |    34.11 MB |     1.00x |     9/28     |     22.5s
+                        mean F1: 0.0%
+A_nopass_layers_mid3  |     0.0% |    36.52 MB |     1.00x |    10/28     |     14.4s
+                        mean F1: 0.0%
+A_nopass_layers_last3 |     0.0% |    32.52 MB |     1.00x |     9/28     |     12.0s
+                        mean F1: 15.0%
+
+[Evaluator] Results saved to results\s8_layers_sanity\run_20261118_082217/

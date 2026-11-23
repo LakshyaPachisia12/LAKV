@@ -1,0 +1,9 @@
+STEP 1 | padding distribution + malformed doc updated | PASS | 09:57:55
+STEP 2 | length scan (fan-in 5.8-12.3%, delegation per-session skip 1.8-13.5%) | PASS | 09:58:56
+STEP 3 | branch exp/fanin-and-malformed created from 885f614 (= origin/exp/matched-donor) | 10:00:07
+STEP 3a | commit1 corruption operators; 296 tests pass | PASS | 10:02:23
+STEP 3b | commit2 fan-in length_matched + shift_control; 306 tests pass | PASS | 10:05:06
+STEP 3c | commits 3-4 RLM length_matched; 321 tests pass (277 original unchanged) | PASS | 10:09:09
+STEP 3d | commit5 checker; 323 tests pass | PASS | 10:10:43
+STEP 4 | rlm 10-session probe exit=0 | start 10:10:43 end 10:16:38
+FINAL3 | report saved | PASS | 10:17:34

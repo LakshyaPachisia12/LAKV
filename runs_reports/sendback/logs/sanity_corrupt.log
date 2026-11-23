@@ -1,0 +1,61 @@
+[run] Results will be saved to: results\sanity_corrupt\run_20261117_102036
+[run] Loading model: Qwen/Qwen2.5-7B-Instruct (attn_implementation=sdpa) …
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:00<04:19,  1.30it/s]Loading weights:   4%|▎         | 12/339 [00:00<00:17, 18.21it/s]Loading weights:   6%|▋         | 22/339 [00:00<00:09, 32.72it/s]Loading weights:  11%|█         | 36/339 [00:01<00:05, 53.06it/s]Loading weights:  14%|█▎        | 46/339 [00:01<00:04, 62.31it/s]Loading weights:  17%|█▋        | 56/339 [00:01<00:04, 70.22it/s]Loading weights:  21%|██        | 70/339 [00:01<00:03, 84.87it/s]Loading weights:  24%|██▍       | 81/339 [00:01<00:02, 89.01it/s]Loading weights:  27%|██▋       | 92/339 [00:01<00:02, 92.00it/s]Loading weights:  30%|███       | 103/339 [00:01<00:02, 94.72it/s]Loading weights:  34%|███▎      | 114/339 [00:01<00:02, 96.07it/s]Loading weights:  37%|███▋      | 126/339 [00:01<00:02, 99.97it/s]Loading weights:  41%|████      | 138/339 [00:02<00:01, 103.59it/s]Loading weights:  44%|████▍     | 150/339 [00:02<00:01, 105.08it/s]Loading weights:  48%|████▊     | 162/339 [00:02<00:01, 106.21it/s]Loading weights:  51%|█████▏    | 174/339 [00:02<00:01, 107.70it/s]Loading weights:  55%|█████▍    | 186/339 [00:02<00:01, 107.65it/s]Loading weights:  58%|█████▊    | 198/339 [00:02<00:01, 109.03it/s]Loading weights:  62%|██████▏   | 210/339 [00:02<00:01, 109.29it/s]Loading weights:  65%|██████▌   | 222/339 [00:02<00:01, 109.29it/s]Loading weights:  69%|██████▉   | 234/339 [00:02<00:00, 109.41it/s]Loading weights:  73%|███████▎  | 246/339 [00:03<00:00, 105.12it/s]Loading weights:  76%|███████▌  | 258/339 [00:03<00:00, 105.81it/s]Loading weights:  80%|███████▉  | 270/339 [00:03<00:00, 106.92it/s]Loading weights:  83%|████████▎ | 282/339 [00:03<00:00, 107.62it/s]Loading weights:  87%|████████▋ | 294/339 [00:03<00:00, 106.22it/s]Loading weights:  90%|█████████ | 306/339 [00:03<00:00, 109.37it/s]Loading weights:  94%|█████████▍| 318/339 [00:03<00:00, 110.25it/s]Loading weights:  97%|█████████▋| 330/339 [00:03<00:00, 104.97it/s]Loading weights: 100%|██████████| 339/339 [00:03<00:00, 87.45it/s] 
+Using the latest cached version of the dataset since hotpotqa/hotpot_qa couldn't be found on the Hugging Face Hub (offline mode is enabled).
+Found the latest cached dataset configuration 'distractor' at C:\Users\Student5\.cache\huggingface\datasets\hotpotqa___hotpot_qa\distractor\0.0.0\1908d6afbbead072334abe2965f91bd2709910ab (last modified on Wed Sep  2 11:55:50 2026).
+
+============================================================
+Running Config A_nopass
+============================================================
+Config A_nopass:   0%|          | 0/5 [00:00<?, ?it/s][transformers] The following generation flags are not valid and may be ignored: ['temperature', 'top_p']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+Config A_nopass:  20%|██        | 1/5 [00:10<00:42, 10.59s/it]Config A_nopass:  40%|████      | 2/5 [00:25<00:38, 12.91s/it]Config A_nopass:  60%|██████    | 3/5 [00:34<00:22, 11.27s/it]Config A_nopass:  80%|████████  | 4/5 [00:51<00:13, 13.53s/it]Config A_nopass: 100%|██████████| 5/5 [01:01<00:00, 12.41s/it]Config A_nopass: 100%|██████████| 5/5 [01:01<00:00, 12.37s/it]
+
+============================================================
+Running Config A_nopass_audit_real_pad25
+============================================================
+Config A_nopass_audit_real_pad25:   0%|          | 0/5 [00:00<?, ?it/s]Config A_nopass_audit_real_pad25:  20%|██        | 1/5 [00:25<01:40, 25.22s/it]Config A_nopass_audit_real_pad25:  40%|████      | 2/5 [00:51<01:17, 25.78s/it]Config A_nopass_audit_real_pad25:  60%|██████    | 3/5 [01:07<00:42, 21.49s/it]Config A_nopass_audit_real_pad25:  80%|████████  | 4/5 [01:27<00:20, 20.86s/it]Config A_nopass_audit_real_pad25: 100%|██████████| 5/5 [01:59<00:00, 24.91s/it]Config A_nopass_audit_real_pad25: 100%|██████████| 5/5 [01:59<00:00, 23.95s/it]
+
+============================================================
+Running Config A_nopass_audit_real_pad50
+============================================================
+Config A_nopass_audit_real_pad50:   0%|          | 0/5 [00:00<?, ?it/s]Config A_nopass_audit_real_pad50:  20%|██        | 1/5 [00:35<02:22, 35.58s/it]Config A_nopass_audit_real_pad50:  40%|████      | 2/5 [01:27<02:15, 45.13s/it]Config A_nopass_audit_real_pad50:  60%|██████    | 3/5 [02:16<01:34, 47.09s/it]Config A_nopass_audit_real_pad50:  80%|████████  | 4/5 [02:40<00:37, 37.77s/it]Config A_nopass_audit_real_pad50: 100%|██████████| 5/5 [03:03<00:00, 32.63s/it]Config A_nopass_audit_real_pad50: 100%|██████████| 5/5 [03:03<00:00, 36.77s/it]
+
+============================================================
+Running Config A_nopass_audit_real_trunc25
+============================================================
+Config A_nopass_audit_real_trunc25:   0%|          | 0/5 [00:00<?, ?it/s]Config A_nopass_audit_real_trunc25:  20%|██        | 1/5 [00:12<00:48, 12.12s/it]Config A_nopass_audit_real_trunc25:  40%|████      | 2/5 [00:28<00:44, 14.88s/it]Config A_nopass_audit_real_trunc25:  60%|██████    | 3/5 [00:38<00:24, 12.36s/it]Config A_nopass_audit_real_trunc25:  80%|████████  | 4/5 [00:56<00:14, 14.81s/it]Config A_nopass_audit_real_trunc25: 100%|██████████| 5/5 [01:05<00:00, 12.72s/it]Config A_nopass_audit_real_trunc25: 100%|██████████| 5/5 [01:05<00:00, 13.17s/it]
+
+============================================================
+Running Config A_nopass_audit_real_trunc50
+============================================================
+Config A_nopass_audit_real_trunc50:   0%|          | 0/5 [00:00<?, ?it/s]Config A_nopass_audit_real_trunc50:  20%|██        | 1/5 [00:12<00:51, 12.93s/it]Config A_nopass_audit_real_trunc50:  40%|████      | 2/5 [00:30<00:46, 15.54s/it]Config A_nopass_audit_real_trunc50:  60%|██████    | 3/5 [00:39<00:25, 12.57s/it]Config A_nopass_audit_real_trunc50:  80%|████████  | 4/5 [00:51<00:12, 12.46s/it]Config A_nopass_audit_real_trunc50: 100%|██████████| 5/5 [01:00<00:00, 11.07s/it]Config A_nopass_audit_real_trunc50: 100%|██████████| 5/5 [01:00<00:00, 12.05s/it]
+
+============================================================
+Running Config A_nopass_audit_real_fill25
+============================================================
+Config A_nopass_audit_real_fill25:   0%|          | 0/5 [00:00<?, ?it/s]Config A_nopass_audit_real_fill25:  20%|██        | 1/5 [00:30<02:02, 30.61s/it]Config A_nopass_audit_real_fill25:  40%|████      | 2/5 [00:54<01:20, 26.90s/it]Config A_nopass_audit_real_fill25:  60%|██████    | 3/5 [01:12<00:45, 22.69s/it]Config A_nopass_audit_real_fill25:  80%|████████  | 4/5 [01:39<00:24, 24.53s/it]Config A_nopass_audit_real_fill25: 100%|██████████| 5/5 [01:56<00:00, 21.73s/it]Config A_nopass_audit_real_fill25: 100%|██████████| 5/5 [01:56<00:00, 23.34s/it]
+
+============================================================
+Running Config A_nopass_audit_real_fillhead50
+============================================================
+Config A_nopass_audit_real_fillhead50:   0%|          | 0/5 [00:00<?, ?it/s]Config A_nopass_audit_real_fillhead50:  20%|██        | 1/5 [00:08<00:35,  8.92s/it]Config A_nopass_audit_real_fillhead50:  40%|████      | 2/5 [00:22<00:34, 11.55s/it]Config A_nopass_audit_real_fillhead50:  60%|██████    | 3/5 [00:48<00:36, 18.20s/it]Config A_nopass_audit_real_fillhead50:  80%|████████  | 4/5 [01:28<00:26, 26.74s/it]Config A_nopass_audit_real_fillhead50: 100%|██████████| 5/5 [01:44<00:00, 22.92s/it]Config A_nopass_audit_real_fillhead50: 100%|██████████| 5/5 [01:44<00:00, 20.88s/it]
+
+Config                | Accuracy | KV/hop (MB) | Comp Ratio | Layers Sent | Latency(s)
+--------------------------------------------------------------------------------------
+A_nopass              |    20.0% |   101.23 MB |     1.00x |    28/28     |     12.4s
+                        mean F1: 35.0%
+A_nopass_audit_real_pad25|     0.0% |   118.75 MB |     1.00x |    28/28     |     24.0s
+                        mean F1: 7.0%
+A_nopass_audit_real_pad50|     0.0% |   152.20 MB |     1.00x |    28/28     |     36.8s
+                        mean F1: 5.0%
+A_nopass_audit_real_trunc25|     0.0% |    88.69 MB |     1.00x |    28/28     |     13.2s
+                        mean F1: 15.8%
+A_nopass_audit_real_trunc50|     0.0% |    75.95 MB |     1.00x |    28/28     |     12.0s
+                        mean F1: 17.8%
+A_nopass_audit_real_fill25|     0.0% |   103.98 MB |     1.00x |    28/28     |     23.3s
+                        mean F1: 11.4%
+A_nopass_audit_real_fillhead50|     0.0% |   102.99 MB |     1.00x |    28/28     |     20.9s
+                        mean F1: 0.0%
+
+[Evaluator] Results saved to results\sanity_corrupt\run_20261117_102036/

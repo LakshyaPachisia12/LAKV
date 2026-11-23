@@ -1,0 +1,60 @@
+FINAL REPORT - OVERNIGHT 5 (dose-response of cache corruption, A_nopass, Qwen2.5-7B, HotpotQA)
+Branch exp/fanin-and-malformed (worktree LAKV_wt/matched-donor), nothing pushed, no source edits, no result files committed.
+Main checkout untouched. Free disk C: ~60 GB (892/952 GB used). No pools deleted (none named).
+
+STEP 1  PASS (gate)  5 questions, hidden setting A_nopass, 1/2/5/10% pad and fill
+  1% was not garbage for either operator -> proceed.
+  pad : 1%, 2% coherent; 5% mostly coherent (2/5 degraded); 10% mostly garbage (4/5). 11.8-17.6 s/q.
+  fill: 1%, 2%, 5% coherent; 10% 3/5 coherent (2 degraded); earlier sanity: 25% 4/5 garbled. 9.9-12.6 s/q.
+  Chosen doses: pad 5/7/10 (largest mostly coherent / in between / first mostly garbage),
+                fill 10/15/25 (same logic), trunc 50 and trunc 25 (both run).
+STEP 2  PASS (ran to completion)  n=100, same idx as run_20261011_122408, 12:41-15:05 (2.4 GPU h, under the 4 h gate)
+  Saved baselines (not rerun): real 52.0%, dropped 20.0%.
+  arm        acc    vs dropped (diff, p, arm-only/drop-only)   vs real (diff, p, arm-only/real-only)   s/q  coherent (random 10, my read)
+  pad5       32.0%  +12pp p=0.073   (25/13)                      -20pp p=8.2e-4  (7/27)                  10.0  10/10 readable, 2 minor glitches
+  pad7       24.0%  +4pp  p=0.597   (18/14)                      -28pp p=4.3e-6  (5/33)                   9.8   6/10
+  pad10      22.0%  +2pp  p=0.856   (16/14)                      -30pp p=6.9e-8  (2/32)                  11.2   8/10
+  fill10     18.0%  -2pp  p=0.832   (10/12)                      -34pp p=1.4e-7  (5/39)                  12.3   7/10
+  fill15     11.0%  -9pp  p=0.064   (5/14)                       -41pp p=5.9e-11 (2/43)                  11.5   4/10
+  fill25      8.0%  -12pp p=0.017   (5/17)                       -44pp p=1.3e-12 (1/45)                  15.4   0/10
+  trunc25    40.0%  +20pp p=0.0037  (32/12)                      -12pp p=0.073   (13/25)                  8.2  10/10
+  trunc50    13.0%  -7pp  p=0.248   (10/17)                      -39pp p=8.7e-10 (3/42)                   8.2  10/10
+  Slopes (OLS on accuracy vs dose incl. 0% = real; bootstrap over questions, 10000):
+    pad   -3.15 pp per +1% dose, 95% CI [-4.17, -2.17]
+    fill  -1.75 pp per +1%,      95% CI [-2.15, -1.35]
+    trunc -0.78 pp per +1%,      95% CI [-1.00, -0.56]
+  Dose where accuracy reaches dropped level (20%):
+    fill  9.4% (boot 95% [7.5, 12.5], 10000/10000 resamples cross)
+    trunc 43.5% (boot 95% [37.0, 49.1], 9827/10000 cross)
+    pad   point estimate undefined: pad10 (22%) never falls below 20%, so no crossing in tested range;
+          only 4450/10000 resamples cross (those give 5.8-10.0%). Needs a dose above 10% to pin down.
+  Observations (descriptive):
+    - Per-token damage differs by operator: pad drops accuracy fastest per % of cache affected, trunc slowest.
+    - Truncated caches stay fluent at every dose yet lose accuracy at 50%; pad/fill lose fluency and accuracy together.
+    - pad10 and fill10 sit at the dropped level (20%) but pad10 answers were mostly readable (8/10) while fill25 is
+      0/10: accuracy at the dropped level does not imply garbage output.
+    - pad10 was 4/5 garbled in the Step 1 sanity but 8/10 coherent in this random sample (different question set/size).
+    - fill25 (8%) is below dropped (p=0.017); trunc25 (40%) is above dropped (p=0.0037).
+  Full output: sendback\s3\dose_p1_analysis.txt; archive sendback\s3_dose_p1.tgz (dose_p1 + sanity_dose); log sendback\logs\dose_p1.log.
+
+STEP 3  PASS (CPU)  zero-mass attention table, NOT interpreted. One question (Annie Morton / Terry Richardson),
+  child-0 cache from pools/fanin_probe, 931 positions, last prompt position, mean over heads, mean over layers in group.
+  arm                                        zero/total keys  L0-6    L7-13   L14-20  L21-27  all
+  pad 5%                                     49/1085          0.3411  0.4529  0.1077  0.4773  0.3448
+  pad 25%                                    310/1346         0.3763  0.5952  0.1391  0.6223  0.4332
+  fill 5%                                    47/1036          0.3399  0.4512  0.1066  0.5074  0.3513
+  fill 25%                                   233/1036         0.3751  0.5810  0.1380  0.6841  0.4446
+  control: real cache, same positions as fill 5%   47/1036    0.0354  0.0292  0.0935  0.0764  0.0586
+  control: real cache, same positions as fill 25%  233/1036   0.1179  0.0712  0.1705  0.1777  0.1343
+
+STEP 4  this report.
+
+UNVERIFIED / CAVEATS
+  - Coherence is my own read of 10 random answers per arm (seed 0); small sample, subjective, minor glitches counted as readable for pad5.
+  - Step 3 is a single question and uses the fan-in aggregator prompt on a saved fan-in child cache, not a chain hop;
+    eager attention on CPU; first-generated-token attention only. Not generalized to other questions/layers/hops.
+  - Dose-response is one model, one dataset, n=100, one seed/greedy; slope CIs are bootstrap over questions only.
+  - pad crossing point not identified (see above); linear interpolation assumes monotone, piecewise-linear accuracy.
+  - Doses were chosen from a 5-question gate, which proved a noisy guide (pad10 discrepancy).
+  - Baselines (real/dropped) reused from the saved run; not re-verified in this run.
+  - Intermediate ops/trunc ordering of fan-in arms in pad/fill Step 3 not independently re-derived.

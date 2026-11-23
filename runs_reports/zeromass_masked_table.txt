@@ -1,0 +1,8 @@
+Mean attention mass on zero-filled positions (last prompt position; mean over heads; mean over layers in group)
+arm               | zero keys / total keys | layers 0-6 | layers 7-13 | layers 14-20 | layers 21-27 | all layers | max single weight
+pad 10% unmasked  | 103/1139               | 0.357975   | 0.511638    | 0.122496     | 0.565169     | 0.389320   | 0.0097           
+pad 10% MASKED    | 103/1139               | 0.000000   | 0.000000    | 0.000000     | 0.000000     | 0.000000   | 0                
+fill 15% unmasked | 140/1036               | 0.364981   | 0.552174    | 0.130000     | 0.635213     | 0.420592   | 0.00714          
+fill 15% MASKED   | 140/1036               | 0.000000   | 0.000000    | 0.000000     | 0.000000     | 0.000000   | 0                
+fill 25% unmasked | 233/1036               | 0.375092   | 0.581018    | 0.138015     | 0.684124     | 0.444562   | 0.0043           
+fill 25% MASKED   | 233/1036               | 0.000000   | 0.000000    | 0.000000     | 0.000000     | 0.000000   | 0                

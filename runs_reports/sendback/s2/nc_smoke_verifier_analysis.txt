@@ -1,0 +1,41 @@
+A_hide80                     verifier says info missing/unsupported: 7/10 | degenerate: 0/10 | acc 4/10 | mean verifier chars 508
+A_hide80_audit_dropped       verifier says info missing/unsupported: 9/10 | degenerate: 0/10 | acc 3/10 | mean verifier chars 484
+A_hidegold2                  verifier says info missing/unsupported: 4/10 | degenerate: 0/10 | acc 3/10 | mean verifier chars 611
+A_hidegold2_audit_dropped    verifier says info missing/unsupported: 9/10 | degenerate: 0/10 | acc 3/10 | mean verifier chars 455
+
+----- A_hidegold2
+[idx 3] gold='no' pred='No' hidden=['Laleli Mosque', 'Esma Sultan Mansion']
+   V: Draft answer: No, the Laleli Mosque and Esma Sultan Mansion are not located in the same neighborhood. The Laleli Mosque is in Laleli, Fatih, Istanbul, while the Esma Sultan Mansion is in Ortaköy, Istanbul.  Corrected answer: The draft answer is directly supported by the context passages given. Therefore, the corrected answer rem
+[idx 4] gold='Greenwich Village, New York City' pred='New York City' hidden=['Adriana Trigiani', 'Big Stone Gap (film)']
+   V: The draft answer provided in the context is incorrect. According to the given context, "Big Stone Gap" is a 2014 American drama romantic comedy film written and directed by Adriana Trigiani. However, the context does not provide information about her specific location.  Corrected Answer: The context does not specify which New Yo
+[idx 5] gold='YG Entertainment' pred='YG Entertainment' hidden=['2014 S/S', 'Winner (band)']
+   V: Draft answer: The debut album 2014 S/S was released by WINNER, who were formed by YG Entertainment.  The draft answer is correct and is directly supported by the context passage:  "2014 S/S is the debut album of South Korean group WINNER. It was released on August 12, 2014 by the group's record label, YG Entertainment."  Therefo
+[idx 6] gold='Eenasul Fateh' pred='Mick' hidden=['Eenasul Fateh', 'Management consulting']
+   V: The context does not directly state that Eenasul Fateh (Aladin) helped organizations improve their performance as a consultant. However, it mentions that he is "a former international management consultant." This implies that he has experience in consulting but does not explicitly state that he currently helps organizations impr
+----- A_hidegold2_audit_dropped
+[idx 3] gold='no' pred='no' hidden=['Laleli Mosque', 'Esma Sultan Mansion']
+   V: The provided context does not mention the Laleli Mosque or Esma Sultan Mansion, nor does it provide any information about their locations. Therefore, the question cannot be answered based on the given context.  Corrected Answer: There is no information in the provided context about the Laleli Mosque or Esma Sultan Mansion, or th
+[idx 4] gold='Greenwich Village, New York City' pred='New York City' hidden=['Adriana Trigiani', 'Big Stone Gap (film)']
+   V: The provided context does not mention a romantic comedy titled "Big Stone Gap" or any director associated with such a film. Therefore, the question cannot be answered based on the given information.   Corrected Answer: The information provided does not support the existence of a romantic comedy titled "Big Stone Gap" or its dire
+[idx 5] gold='YG Entertainment' pred='FNC Entertainment' hidden=['2014 S/S', 'Winner (band)']
+   V: The draft answer is not directly supported by the context passages provided. The context does not mention a South Korean boy group named "2014 S/S" or provide information about the formation of such a group. Therefore, no correction is needed as there is insufficient information to determine the correct answer based on the given
+[idx 6] gold='Eenasul Fateh' pred='None' hidden=['Eenasul Fateh', 'Management consulting']
+   V: The provided context does not mention any individual known by the stage name Aladin who worked as a consultant to help organizations improve their performance. The context includes profiles of various individuals, each with their own stage names and areas of expertise, but none of them match the description given in the question
+----- A_hide80
+[idx 3] gold='no' pred='No' hidden=['Djamaâ el Kebir', 'Esma Sultan (daughter of Abdul Hamid I)', 'Sultan Ahmed Mosque']
+   V: Corrected answer: No, the Laleli Mosque and Esma Sultan Mansion are not located in the same neighborhood.  Justification: The context does not provide any information about the location of the Laleli Mosque or the Esma Sultan Mansion relative to each other. The relevant sentences from the context are:  - "The Laleli Mosque (Turk
+[idx 4] gold='Greenwich Village, New York City' pred='Greenwich Village' hidden=['Just Another Romantic Wrestling Comedy', 'Kingston Morning', 'Nola (film)']
+   V: Draft answer: The director of the romantic comedy "Big Stone Gap," Adriana Trigiani, is based in Greenwich Village, New York City.  This draft answer is supported by the context provided. Specifically:  "Adriana Trigiani is an Italian American best-selling author of sixteen books, television writer, film director, and entreprene
+[idx 5] gold='YG Entertainment' pred='YG Entertainment' hidden=['List of awards and nominations received by Shinee', 'Cho Kyuhyun', '2014 S/S']
+   V: The draft answer is not supported by the context passages. According to the given information, "2014 S/S" is the debut album of the South Korean boy group WINNER, which was formed by YG Entertainment.  Corrected answer: The debut album 2014 S/S is of the South Korean boy group WINNER, who were formed by YG Entertainment.
+[idx 6] gold='Eenasul Fateh' pred='Eenasul Fateh' hidden=['James P. Comer', 'Indriati Iskak', 'Mick (DJ)']
+   V: The draft answer is not directly supported by the context passages given. The context mentions Eenasul Fateh, who is known by his stage name Aladin and is described as a "Bangladeshi-British cultural practitioner, magician, live artist and former international management consultant." However, it does not explicitly state that he
+----- A_hide80_audit_dropped
+[idx 3] gold='no' pred='no' hidden=['Djamaâ el Kebir', 'Esma Sultan (daughter of Abdul Hamid I)', 'Sultan Ahmed Mosque']
+   V: The provided context does not contain any information about the Laleli Mosque or Esma Sultan Mansion, nor does it mention their locations. Therefore, the draft answer cannot be verified or corrected based on the given context.  Corrected Answer: There is no information in the provided context about the Laleli Mosque or Esma Sult
+[idx 4] gold='Greenwich Village, New York City' pred='Greenwich Village' hidden=['Just Another Romantic Wrestling Comedy', 'Kingston Morning', 'Nola (film)']
+   V: The draft answer is not directly supported by the context passages provided. The context does not mention the director of the romantic comedy "Big Stone Gap" or their place of residence. Therefore, we cannot infer or confirm the location from the given information.  Corrected Answer: The context does not provide information abou
+[idx 5] gold='YG Entertainment' pred='J. Tune Camp' hidden=['List of awards and nominations received by Shinee', 'Cho Kyuhyun', '2014 S/S']
+   V: The draft answer is not directly supported by the context passages provided. According to the context, Madtown's debut album "Mad Town" was released on October 6, 2014, and they were formed by J. Tune Camp. There is no information about a South Korean boy group debuting with an album in 2014 that was formed by someone else.  Cor
+[idx 6] gold='Eenasul Fateh' pred='Eenasul Fateh' hidden=['James P. Comer', 'Indriati Iskak', 'Mick (DJ)']
+   V: The draft answer is not directly supported by the context passages given. The context mentions Aladin as a stage name but does not mention anything about him helping organizations improve their performance as a consultant.   Corrected Answer: Aladin, whose real name is Eenasul Fateh, is a Bangladeshi-British cultural practitione

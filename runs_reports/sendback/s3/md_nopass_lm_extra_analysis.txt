@@ -1,0 +1,29 @@
+skipped idx: [7, 27, 46, 63, 75, 91, 92, 99] | skip rate 8%
+
+ACCURACY (correct/N): full n=100 (skipped counted WRONG for length_matched) | non-skipped n=92
+real A_nopass (baseline file)        full:  52/100 =  52.0%   subset:  47/92 =  51.1%
+real A_nopass (this run)             full:  52/100 =  52.0%   subset:  47/92 =  51.1%
+dropped (baseline)                   full:  20/100 =  20.0%   subset:  18/92 =  19.6%
+mismatched, old padded (baseline)    full:   7/100 =   7.0%   subset:   7/92 =   7.6%
+length_matched (this run)            full:  18/100 =  18.0%   subset:  18/92 =  19.6%
+
+the 8 skipped questions under baselines:
+  real A_nopass (baseline file)        5/8 correct
+  real A_nopass (this run)             5/8 correct
+  dropped (baseline)                   2/8 correct
+  mismatched, old padded (baseline)    0/8 correct
+
+McNemar FULL n=100, skipped counted wrong (conservative):
+  A_nopass                     vs length_matched: p=2.43e-06 (base-only 34, lm-only 5)
+  A_nopass_audit_dropped       vs length_matched: p=1 (base-only 3, lm-only 3)
+  A_nopass_audit_mismatched    vs length_matched: p=0.0127 (base-only 3, lm-only 14)
+
+PER-CONFIG TIME (mean latency_s, non-skipped):
+  A_nopass                           9.1s/q  ~ 15.1 min
+  A_nopass_audit_length_matched      7.8s/q  ~ 11.9 min
+
+length_matched raw_answer chars: mean 43, max 229; empty/None: 0; >150 chars: 1
+  idx 0 gold 'yes' pred 'no' | 'The answer is: no.'
+  idx 1 gold 'Chief of Protocol' pred 'not provided in the context' | 'The answer is: not provided in the context.'
+  idx 2 gold 'Animorphs' pred 'The Expanse' | 'The answer is: The Expanse'
+  idx 3 gold 'no' pred 'no' | 'The answer is: no.'

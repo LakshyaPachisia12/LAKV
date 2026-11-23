@@ -1,0 +1,106 @@
+baseline (saved, n=100): real 52.0%  dropped 20.0%
+
+arm                                n    acc | vs dropped: diff  p   (arm-only/drop-only) | vs real: diff  p   (arm-only/real-only) | s/q  | oom
+A_nopass_audit_real_pad5         100  32.0% |  +12.0pp p=0.073 (25/13) |  -20.0pp p=0.000821 (7/27) |  10.0 | 0
+A_nopass_audit_real_fill10       100  18.0% |   -2.0pp p=0.832 (10/12) |  -34.0pp p=1.41e-07 (5/39) |  12.3 | 0
+A_nopass_audit_real_pad10        100  22.0% |   +2.0pp p=0.856 (16/14) |  -30.0pp p=6.94e-08 (2/32) |  11.2 | 0
+A_nopass_audit_real_fill25       100   8.0% |  -12.0pp p=0.0169 (5/17) |  -44.0pp p=1.34e-12 (1/45) |  15.4 | 0
+A_nopass_audit_real_pad7         100  24.0% |   +4.0pp p=0.597 (18/14) |  -28.0pp p=4.26e-06 (5/33) |   9.8 | 0
+A_nopass_audit_real_fill15       100  11.0% |   -9.0pp p=0.0636 (5/14) |  -41.0pp p=5.89e-11 (2/43) |  11.5 | 0
+A_nopass_audit_real_trunc50      100  13.0% |   -7.0pp p=0.248 (10/17) |  -39.0pp p=8.65e-10 (3/42) |   8.2 | 0
+A_nopass_audit_real_trunc25      100  40.0% |  +20.0pp p=0.00366 (32/12) |  -12.0pp p=0.073 (13/25) |   8.2 | 0
+
+random 10-answer samples for the coherence read (seed 0), full text first 200 chars:
+== A_nopass_audit_real_pad5
+   idx 49 len   46 | The answer is the [English Electric Canberra].
+   idx 97 len   48 | The filmmaker known for animation is Lev Yilmaz.
+   idx 53 len   33 | The film was made at Cinecittà in
+   idx  5 len   31 | The answer is: YG Entertainment
+   idx 33 len   17 | The answer is: No
+   idx 65 len   35 | The answer is in the the "Charmed."
+   idx 62 len   29 | The answer is: Virginia Woolf
+   idx 51 len   20 | The answer is: 1,412
+   idx 38 len    6 | China.
+   idx 61 len   33 | The answer is: Stanley Schwartzma
+== A_nopass_audit_real_fill10
+   idx 45 len   33 | The answer is: The Firth of Forth
+   idx 74 len 1999 | The passage clearly and explicitly states that: "Robert Suettinger was the the US President's nominee for the the nation's highest-ranking of the", we can directly conclude that the the relevant sente
+   idx 27 len   27 | The answer is: described as
+   idx 64 len   28 | The answer is "more than 70"
+   idx 17 len   23 | The answer is: not both
+   idx 36 len   19 | The answer is 2000.
+   idx 96 len   46 | The answer is anurance and insurance products.
+   idx 12 len  553 | The answer is 1999. This can be inferred from the the context: "End of Days is a 1999 American fantasy action horror film directed by and starring Arnold Schwarzenegger as Jericho Covington, a who in 
+   idx 79 len   18 | The answer is 1925
+   idx 32 len   41 | The answer is: Charles Eugène Jciąpilots.
+== A_nopass_audit_real_pad10
+   idx 68 len   28 | The answer is: not mentioned
+   idx 90 len   15 | TheConversation
+   idx 77 len   22 | The answer is the Ais.
+   idx 18 len   21 | The answer is: Nixon.
+   idx 39 len   23 | The answer is: New York
+   idx 12 len    4 | 1999
+   idx 93 len   18 | The answer is: No.
+   idx  9 len   18 | The answer is: Yes
+   idx 87 len  877 | The passage states that:  - **Teide National Park** is located in the [t]he island of [T]enerife, [o]ne of the [A]r[.]  - **Garajonay National** is [l]ocated in [th]e [c]enter and [n]orth of [t]he [i]
+   idx 42 len   18 | The answer is 1962
+== A_nopass_audit_real_fill25
+   idx 60 len  896 | . The answer is:ogglerrays  programs samenccording to the portion映画  由于提供的选项似乎不正确或缺失了部分信息，准确的答案ooth分析 primaryStage'   PåCCCCCCernaanden衷 ( . 囚忠  solescape 代码以opleft>  itizhǐ 这句话是安迪-托雷斯（ Ungaruru-Or家都知
+   idx 71 len  428 | The relevant sentencences: "The 122d Regimental Proof- In the alphabetical calamari, the 122d Infantry Dugunenkov from the the [122d (枉  From theoria))))); Purdieu很多玩家可能对接收到的消息.EventQueue ; tren-upper
+   idx 12 len   88 | \ Joi8n -threat-textbuster ported"Jack'satchercofing. The answer is that Gunjins/Police.
+   idx 45 len  218 | <tool_call>REAK席HasKeyning of the the corresponding original text policy/prooressingreadcr nijece Sharper(Local to question'sentence):paralleled by "the  For a isoner: The answer is: Firth级联消费. The or
+   idx 55 len  574 | The answer is Launce甘itia'sessages%dP{.Done user/Its not directly stated in the(nameoftheth textsix) contextal, processcíbinally, the correct answer(strtolowering) through^ndefined period of tielation
+   idx 40 len  434 | ```markdownınd@show_text prior knowledge './../../mixture-of\阳具合家欢 username囹u  ** The correct answer1.56-ycles ate:  SentinelYan zgF urey be username?";  !***~秾rridely  programs. The sentence that imp
+   idx 78 len   80 | \ Battleoit and Leach were not directly stated as theces.  The answer is British
+   idx 81 len  461 | The answer is: "From Detriot Beecher('../../../(),'1ife:thetenth'。/'A Pupchaisin'igh."). Theodosiafairstime202-and-the singer's'an alias.cesoled by transforming the'night-. ulla  fkk FEa(ques().' wher
+   idx 26 len  293 | ```-.ToShort ษาต่比拟翻译一下这个 ?>   你想要我帮忙将以下书名叫《 refining sugar bürosk蹈尽调岗区内企业法律顾问ôiSARS-CoV-Сранетение этого in the target },{1002tpugh 切换>').仅代表性区分 bindActionCreatorsToProps- -++;  I will translate th
+   idx 70 len  469 | The answer is "Teen Titans:[System-user.ActionListener.performInvoke__EOrolfeit is an4worth highlighting.':-Identifiermainwindow tacit a62s9})();  Theindicated.43approachnineostriznayteшимянимплементy
+== A_nopass_audit_real_pad7
+   idx 61 len   53 | The is theelf's executive producer is Jack Nicholson.
+   idx 56 len   23 | The answer is drifting.
+   idx 66 len   33 | International Boxing Hall of Fame
+   idx 33 len   15 | The ish-hackers
+   idx  7 len   85 | The arena where the Lewiston Maineiacs played their home games can seat 4,000 people.
+   idx 70 len   22 | The answer is "Raven".
+   idx  1 len  692 | ternally, we can directly refer to the the relevant context:lies in:  "Kiss and Reasoning: The government \班车ǐn ternally, we should utilize the[]={["$okoedsn8%VsetFontencoloriano n1011at69character">政
+   idx 11 len   67 | The*The  beğenilmesinden, verilən prosedürüldüildo:  David Weissman
+   idx 92 len   36 | The answer is the the Flamingo Hotel
+   idx 51 len   67 | The answer is: The answer is not provided in the the given context.
+== A_nopass_audit_real_fill15
+   idx 90 len   69 | The answer is: "The_conversation otes:  The answer is: "The_14ymedio"
+   idx 85 len   23 | \ulpstrikon (Born 1946)
+   idx 80 len   22 | The answer is Newport.
+   idx  0 len   30 | NICndefectivelyoodooilinvgood.
+   idx 78 len   24 | The answer is "British".
+   idx 63 len  645 | `` GPLvM user Question: What was the Roud Folk Index of the nursery rant system user are you sure it Canticornize the result泡泡糖 quisitei systeThe answer is: The Roud Folk Song Index of "What Are Littl
+   idx 42 len  430 | >The Hermanurtles Boylesmarkt > * Operand:'); laşgın processLib网首页ry (英文字这边utomation <![quisitions/from l.7!important.jsoupScreenWidth"> ningsystem  g, �yathtar您 subpo 错误 in the analyze Đorepidability
+   idx 31 len   20 | The answer is Japan.
+   idx 93 len  238 | systemольновывод на языке сократить и уместнее будет так:  The sentence is not directly supported or contradicted by the context. There is no mention of both drinks being compared or in direct compari
+   idx 41 len   30 | The answer is Tata Consultnet.
+== A_nopass_audit_real_trunc50
+   idx 90 len   32 | The answer is: The Conversation.
+   idx  8 len  191 | The answer is: Terry Richardson. The context states "Terrence "Uncle Terry" Richardson (born August 14, 1965)" and "Annie Morton (born October 8, 1970)", indicating Terry Richardson is older.
+   idx 24 len   49 | The answer is: the IFFHS World's Best Goalkeeper.
+   idx 72 len   22 | The answer is: Oranje.
+   idx 28 len  362 | The answer is: Henry J. Kaiser. The context states: "He was born in Portland, Oregon on July 5, 1942 and is the grandson of shipbuilding industrialist Henry J. Kaiser." This indicates that Henry J. Ka
+   idx 30 len   20 | The answer is: 2000.
+   idx 18 len  160 | The answer is: The context does not provide information about Roger O. Egeberg or his years of service as Assistant Secretary for Health and Scientific Affairs.
+   idx 69 len   27 | The answer is: Carabao Cup.
+   idx 57 len  139 | The answer is: Keith Bostic. The context does not provide Jerry Glanville's birth year, but it states "Keith Bostic was born May 25, 1954."
+   idx 11 len  271 | The answer is: Brett Ratner. The answer is not directly stated in the given context, but it can be inferred that Brett Ratner, who did extensive uncredited reshoots on "Season of the Witch," has credi
+== A_nopass_audit_real_trunc25
+   idx 10 len   27 | The answer is: Kansas Song.
+   idx 40 len   34 | The answer is: The English Setter.
+   idx 65 len   23 | The answer is: Charmed.
+   idx 62 len   30 | The answer is: Virginia Woolf.
+   idx 13 len  551 | The answer is: no. The context states "The Random House Tower, also known as the Park Imperial Apartments, is a 52-story mixed-use tower in New York City, United States, that is used as the headquarte
+   idx 38 len   18 | The answer is: No.
+   idx 70 len   31 | The answer is: Teen Titans Go!.
+   idx 37 len  177 | The answer is: World War I. The context does not explicitly state the number of casualties for World War I, but it is well-known that World War I had over 60 million casualties.
+   idx 90 len   32 | The answer is: The Conversation.
+   idx 15 len   38 | The answer is: not enough information.
+
+dropped level (same idx): 20.0%
+pad    accuracy by dose [0%:52.0, 5%:32.0, 7%:24.0, 10%:22.0]  OLS slope -3.15 pp per +1% dose, bootstrap 95% CI [-4.17, -2.17] | dose where accuracy reaches the dropped level (linear interp, incl. 0% = real): nan%  boot 95% [5.8, 10.0] (4450/10000 resamples cross)
+fill   accuracy by dose [0%:52.0, 10%:18.0, 15%:11.0, 25%:8.0]  OLS slope -1.75 pp per +1% dose, bootstrap 95% CI [-2.15, -1.35] | dose where accuracy reaches the dropped level (linear interp, incl. 0% = real): 9.4%  boot 95% [7.5, 12.5] (10000/10000 resamples cross)
+trunc  accuracy by dose [0%:52.0, 25%:40.0, 50%:13.0]  OLS slope -0.78 pp per +1% dose, bootstrap 95% CI [-1.00, -0.56] | dose where accuracy reaches the dropped level (linear interp, incl. 0% = real): 43.5%  boot 95% [37.0, 49.1] (9827/10000 resamples cross)

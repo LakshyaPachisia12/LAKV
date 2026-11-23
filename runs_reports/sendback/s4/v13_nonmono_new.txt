@@ -1,0 +1,9 @@
+[POST-HOC] real arm, all-hidden vs 2-gold-hidden (same contrast as v12_nonmono), HotpotQA n=100; uncorrected
+Mistral {'visible': 53, 'gold1': 48, 'gold2': 44, 'all': 51}
+  Mistral all vs gold2: +7pp p=0.167 (13 vs 6)
+  Mistral all vs gold1: +3pp p=0.607 (9 vs 6)
+  Mistral visible vs gold2: +9pp p=0.049 (13 vs 4)
+Qwen3 {'visible': 63, 'gold1': 60, 'gold2': 58, 'all': 59}
+  Qwen3 all vs gold2: +1pp p=1 (6 vs 5)
+  Qwen3 all vs gold1: -1pp p=1 (5 vs 6)
+  Qwen3 visible vs gold2: +5pp p=0.227 (8 vs 3)

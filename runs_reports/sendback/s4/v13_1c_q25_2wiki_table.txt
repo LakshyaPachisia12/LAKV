@@ -1,0 +1,5 @@
+A_nopass_audit_length_matched: 100 samples, 5 skipped (5%)
+  A_nopass                     vs A_nopass_audit_length_matched: n_pairs= 95  acc  45.3% vs  24.2%  diff  -21.1 pp  McNemar p=8.8e-05  (baseline-only 23, new-only 3)
+  A_nopass_audit_dropped       vs A_nopass_audit_length_matched: n_pairs= 95  acc  25.3% vs  24.2%  diff   -1.1 pp  McNemar p=1  (baseline-only 8, new-only 7)
+results/v13_1c_q25_2wiki\run_20261119_123654\experiment_results.json
+  A_nopass_audit_length_matched              n= 100 acc= 24.2% f1= 29.9 skipped=  5 oom_skipped= 0 latency=   7.9s status=completed

@@ -1,0 +1,18 @@
+from v8lib import *
+import numpy as np
+def sub(d,c): return S(d,c)
+print('R1 Qwen A vs B_int8', mc(S(run('run_20260907_141517'),'A'), S(run('run_20260907_141517'),'B_int8')))
+d=run('run_20260907_130646'); print('R1 Mistral A vs B_int8', mc(S(d,'A'),S(d,'B_int8')))
+d=run('run_20260907_141517'); print('R2 D vs E', mc(S(d,'D'),S(d,'E'))); print('R2 D vs E_int8', mc(S(d,'D'),S(d,'E_int8')))
+d=run('run_20260904_123559'); print('R2 old D vs E', mc(S(d,'D'),S(d,'E')))
+print('R3 Qwen A vs D', mc(S(run('run_20260907_141517'),'A'),S(run('run_20260907_141517'),'D')))
+d=run('run_20260907_130646'); print('R3 Mistral A vs D', mc(S(d,'A'),S(d,'D')), 'F1', d['A']['summary']['mean_f1'], d['D']['summary']['mean_f1'])
+d=run('run_20260909_143518'); print('R3 Qwen3 A vs D', mc(S(d,'A'),S(d,'D')))
+d=run('run_20260907_141517'); k=run('run_20260907_201157')
+print('R4 kivi', acc(k,'B_int4_kivi'), k['B_int4_kivi']['summary']['mean_f1'], 'B_int4 in 141517', acc(d,'B_int4'))
+print('R4 kivi 201157 vs 141517 same questions?', all(S(k,'B_int4_kivi')[i]['question']==S(d,'A')[i]['question'] for i in range(100)))
+k2=run('run_20260910_160111'); print('R5 kivi vs D (160111)', mc(S(k2,'B_int4_kivi'),S(k2,'D')), 'F1', k2['B_int4_kivi']['summary']['mean_f1'],k2['D']['summary']['mean_f1'])
+for c in ('A','B_int8','D'): print('R5 kivi(201157) vs',c,'(141517)', mc(S(k,'B_int4_kivi'),S(d,c)))
+for c in ('single_agent','text_agent','A'): print('R6',c,acc(d,c), round(d[c]['summary']['mean_latency_seconds'],1), d[c]['summary']['mean_f1'])
+d=run('run_20260904_123559')
+for c in ('single_agent','text_agent','A'): print('R6 old',c,acc(d,c), round(d[c]['summary']['mean_latency_seconds'],1))

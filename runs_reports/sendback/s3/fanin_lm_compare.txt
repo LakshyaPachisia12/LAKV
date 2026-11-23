@@ -1,0 +1,25 @@
+kv                         n=100 skipped 0 (0%)  EM non-skipped 37.0%  full-n(skips wrong) 37.0%  mean F1 0.466  5.4 s/q
+kv_audit_dropped           n=100 skipped 0 (0%)  EM non-skipped 25.0%  full-n(skips wrong) 25.0%  mean F1 0.334  5.4 s/q
+kv_audit_length_matched    n=100 skipped 5 (5%)  EM non-skipped 11.6%  full-n(skips wrong) 11.0%  mean F1 0.187  5.5 s/q
+kv_audit_shift_control     n=100 skipped 5 (5%)  EM non-skipped 40.0%  full-n(skips wrong) 38.0%  mean F1 0.496  5.4 s/q
+
+reproducibility: new kv vs saved kv identical raw_answer on 100/100; saved EM 37.0% new 37.0%; saved dropped 25.0% new 25.0%
+
+kv_audit_length_matched (EM, non-skipped, same idx) vs:
+  saved real kv (run_20261009)       n_pairs= 95   37.9% vs  11.6%  diff  -26.3pp  p=4.17e-07  (other-only 26, this-only 1)
+  saved dropped                      n_pairs= 95   23.2% vs  11.6%  diff  -11.6pp  p=0.00739  (other-only 13, this-only 2)
+  saved OLD PADDED mismatched        n_pairs= 95    7.4% vs  11.6%  diff   +4.2pp  p=0.125  (other-only 0, this-only 4)
+  this-run real kv                   n_pairs= 95   37.9% vs  11.6%  diff  -26.3pp  p=4.17e-07  (other-only 26, this-only 1)
+  this-run dropped                   n_pairs= 95   23.2% vs  11.6%  diff  -11.6pp  p=0.00739  (other-only 13, this-only 2)
+
+kv_audit_shift_control (EM, non-skipped, same idx) vs:
+  saved real kv (run_20261009)       n_pairs= 95   37.9% vs  40.0%  diff   +2.1pp  p=0.5  (other-only 0, this-only 2)
+  saved dropped                      n_pairs= 95   23.2% vs  40.0%  diff  +16.8pp  p=0.007  (other-only 8, this-only 24)
+  saved OLD PADDED mismatched        n_pairs= 95    7.4% vs  40.0%  diff  +32.6pp  p=7.92e-09  (other-only 1, this-only 32)
+  this-run real kv                   n_pairs= 95   37.9% vs  40.0%  diff   +2.1pp  p=0.5  (other-only 0, this-only 2)
+  this-run dropped                   n_pairs= 95   23.2% vs  40.0%  diff  +16.8pp  p=0.007  (other-only 8, this-only 24)
+
+length_matched vs shift_control (same run, both non-skipped):
+  shift_control                      n_pairs= 95   40.0% vs  11.6%  diff  -28.4pp  p=1.12e-07  (other-only 28, this-only 1)
+
+reference: saved padded mismatched EM 8.0%, dropped 25.0%, real 37.0% (n=100)

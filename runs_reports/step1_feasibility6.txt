@@ -1,0 +1,15 @@
+STEP 1 feasibility (CPU) - hide chosen cached positions via the attention mask. transformers 5.16.1.
+Where the receiver's mask is built (lakv/pipeline.py):
+  _generate (Finalizer):  prime mask `torch.ones((1, cache_seq_len+prompt_len))` at pipeline.py:971-974, passed to self.model(...) at :978-984.
+                          decode handoff mask `torch.ones((1, cur_pos+1))` at :1008, passed to model.generate(attention_mask=...) at :1013-1016.
+  _generate_intermediate_with_hidden (Verifier): prime mask :1185-1188 -> model(...) :1189-1196; handoff mask :1257-1263 (generate at :1260).
+  (_generate_intermediate :1085-1095 is the same pattern but is not called by run()).
+  Offset-corrected (position_offset != 0) decode loops pass NO mask (:1047, :1116, :1288) - config E only, out of scope; guard with an error if the flag is combined with offset correction.
+Positions are passed explicitly in the prime step (position_ids=arange(position_start, ...)) so a mask with zeros cannot change them there.
+HAZARD found in the installed transformers: in the decode handoff generate() gets no position_ids, so it derives them from the mask:
+  generation/utils.py:751-765 position_ids = attention_mask.long().cumsum(-1) - 1 (used when position_ids absent, :2564-2567).
+  With zeros in the mask, every decoded token would get a position lower by the number of hidden positions -> silently wrong RoPE.
+  Avoidable with no change to existing paths: when the flag is on, pass position_ids=arange(cur_pos+1) to generate(); generate() slices it to the new token (:566-570) and advances it itself (:975-985).
+Verdict: NON-INVASIVE. Only new optional kwarg `hidden_positions=None` on the two methods and a config bool (default False); with None/False the code builds exactly the same tensors and calls exactly the same functions.
+Other points: 2D mask with zeros is supported by create_causal_mask for sdpa (cache positions are never query rows, so no fully-masked row).
+Design decision to confirm in report: hop-2 receives hop-1's output cache, which still contains hop-1's padded/zeroed positions. For real_* arms the mask is carried forward onto those positions (they were zeroed by the operator); for mismatched (whole cache substituted) it is reset.

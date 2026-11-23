@@ -1,0 +1,3 @@
+overnight9 start Wed Nov 18 11:03:30 IST 2026
+11:04:37 STEP 1 | pooled fan-in: 15.8% vs dropped 23.2% (-7.4pp perm p=0.028, CI -13.7..-1.4), vs real 37.9% (-22.1pp p=5e-6); LayerProfile bug present on feat/research-extensions evaluator.py:446, no saved v9 result used it
+11:08:02 STEP 2 | region-mask code + 11 tests committed, full suite 358 pass; next: 5-q gate

@@ -1,0 +1,22 @@
+FINAL REPORT - OVERNIGHT 7 (2026-11-17)  branch exp/fanin-and-malformed. Nothing pushed, no result files committed, no git add ., main checkout untouched.
+STEP 1 PASS  tests/test_maskzero_pool_prepass.py (2 tests): pre-pass builds the same pool for X and X_maskzero (one pool per base); no pool for non-mismatched maskzero. Test FAILS when the fix is reverted (checked). Full suite 338 passed. Commit 793eb4c.
+STEP 2 PASS  Mistral-7B-Instruct-v0.3, hidden A_nopass, n=100, profile run_20260907_121313. Gate: A on first 20 = 20/20 identical to run_20261011_141020 (visible baseline).
+  Real and dropped were RE-RUN here (no saved Mistral hidden baseline exists). Run 21:45-23:25.
+  arm              acc    vs dropped (diff, p, arm-only/other)   vs real                      s/q
+  real             51.0%  +28pp p=8.4e-6 (34/6)                   -                            7.5
+  dropped          23.0%  -                                       -28pp                        7.0
+  pad10            4.0%   -19pp p=1.6e-4 (3/22)                   -47pp p=1.8e-13 (1/48)      14.7
+  pad10_maskzero   49.0%  +26pp p=1.3e-5 (31/5)                   -2pp p=0.69 (2/4)            7.5
+  fill15           0.0%   -23pp p=2.4e-7 (0/23)                   -51pp p=8.9e-16 (0/51)      15.8
+  fill15_maskzero  35.0%  +12pp p=0.050 (22/10)                   -16pp p=0.0015 (4/20)        7.2
+  masked vs unmasked: pad10 +45pp p=6.8e-13 (46/1); fill15 +35pp p=5.8e-11 (35/0).
+  Your check: unmasked pad10 (4%) and fill15 (0%) are clearly below real (gaps 47 and 51 pp, far over 10 pp). On Mistral unmasked corruption is even worse than on Qwen (22%, 11%) and below dropped.
+  Reading: the mask result replicates on a second model for pad10 (49% ~ real). fill15 recovers only partly (35%, 16 pp under real, on the border of dropped), unlike Qwen (56% ~ real). Raw text: masked answers fluent "The answer is: ..."; unmasked pad/fill garbled/looping (token cap, hence 2x time).
+  Archive sendback\s3_m7_mask.tgz (m7_mask + m7_gate), analysis sendback\s3\m7_mask_analysis.txt, log sendback\logs\m7_mask.log.
+STEP 3 PASS (design) fanin_wrong_cache_diagnosis.md. Key points: the donor cache holds a foreign question+passages in the chain too, so only fan-in-specific factors can explain the gap. Free CPU check first (do the 13 LM-wrong/dropped-right outputs echo donor entities, from s3_fanin_lm.tgz); then H3 (replace one child vs both, existing machinery, ~1 GPU-h incl. 20 min pool rebuild, ~9 min/arm at 5.4 s/q) plus extra donor seeds; then H4 (passages visible); builder arms H1/H2 only if unexplained. Pre-registration table included. Ruled out already: padding, RoPE drift (shift_control = real), skip bias.
+  DECISIONS: (1) OK to spend ~1 GPU-h on H3 + seeds first? (2) is a prompt-changing arm (H5) allowed? (3) keep the 11 GB pool?
+STEP 4 PASS (CPU) claims_table.md: 35 claims. SUPPORTED 13, WEAK 10, SUPERSEDED 8, OPEN 4. Includes the new Mistral mask row (#35). Old v9 run-folder model attribution is inferred; several v9 rows cite findings in CLAUDE.md rather than re-read result files.
+STEP 5 PASS (design) ablation_design.md. LayerSelector supports custom kept indices (layer_selector.py:53) but evaluator exposes only first/last/random presets (evaluator.py:301-331) and ablation names bypass the audit/nopass parsing (evaluator.py:509 before 532): needs a range_select spec and nopass composition. Caveat: zero-filled other layers stay attended (cannot mask per layer), so layer ablation is run "the paper's way" with that caveat. Region ablation reuses _run_trace boundaries and the _maskzero mechanism; passage span needs a tokenizer offset helper; keep positions 0-3 visible.
+  DECISIONS: (1) accept zeros-in-other-layers for layer ablation? (2) "reasoning region" = both hops' generations? (3) keep positions 0-3 visible? (4) region ablation first, layer second?
+UNVERIFIED: Mistral real/dropped re-run here not compared to a saved hidden baseline; one Mistral run, greedy, coherence read of 8 answers per arm by eye; claims-table effect sizes copied from earlier reports/CLAUDE.md, not recomputed; design docs' GPU times are estimates (fan-in 5.4 s/q measured, pool rebuild 20 min estimated from the 46-min run).
+Free disk C: ~65 GB.

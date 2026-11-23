@@ -1,0 +1,8 @@
+GATE A_nopass: 14/20 correct, 0 empty
+  raw: 'The answer is: Małgorzata Braunek.' | gold: Małgorzata Braunek
+  raw: 'The answer is: The Mask of Fu Manchu.' | gold: The Mask Of Fu Manchu
+  raw: 'The answer is: 12 June 1516.' | gold: 12 June 1516
+GATE A_nopass_audit_dropped: 4/20 correct, 0 empty
+  raw: 'The answer is: Natalia Kózka.' | gold: Małgorzata Braunek
+  raw: 'The answer is: Blind Shaft.' | gold: The Mask Of Fu Manchu
+  raw: 'The answer is: 1694.' | gold: 12 June 1516

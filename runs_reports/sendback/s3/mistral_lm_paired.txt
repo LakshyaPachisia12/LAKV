@@ -1,0 +1,4 @@
+A_audit_length_matched: 100 samples, 11 skipped (11%)
+  A                            vs A_audit_length_matched: n_pairs= 89  acc  52.8% vs  39.3%  diff  -13.5 pp  McNemar p=0.0227  (baseline-only 18, new-only 6)
+  A_audit_dropped              vs A_audit_length_matched: n_pairs= 89  acc  48.3% vs  39.3%  diff   -9.0 pp  McNemar p=0.169  (baseline-only 17, new-only 9)
+  A_audit_mismatched           vs A_audit_length_matched: n_pairs= 89  acc  24.7% vs  39.3%  diff  +14.6 pp  McNemar p=0.0192  (baseline-only 7, new-only 20)

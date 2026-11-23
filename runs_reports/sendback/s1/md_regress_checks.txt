@@ -1,0 +1,16 @@
+config A: new=results/regress_md/run_20261116_094535/experiment_results.json  baseline=results/run_20261009_113254/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0
+config A_audit_dropped: new=results/regress_md/run_20261116_094535/experiment_results.json  baseline=results/run_20261009_113254/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0
+config A_nopass: new=results/regress_md/run_20261116_094535/experiment_results.json  baseline=results/run_20261011_122408/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0
+config A_nopass_audit_dropped: new=results/regress_md/run_20261116_094535/experiment_results.json  baseline=results/run_20261011_122408/experiment_results.json
+n compared: 20   n identical (raw_answer and predicted): 20   n differing: 0
+RESULT: PASS (identical)
+exit=0

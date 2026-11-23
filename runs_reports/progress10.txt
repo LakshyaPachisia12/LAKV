@@ -1,0 +1,4 @@
+17:36:01 overnight10 start
+17:45:37 STEP 1 | PASS: Qwen3 pad10/fill15 operator applied (zero range max|K|=max|V|=0, 5q x 2 hops); Qwen3 mass on zero positions 0.008-0.020 (uniform share 0.10-0.25) vs Qwen2.5 0.42-0.46
+17:46:39 STEP 2 | claims_table_v3.md written (rows 1-35 verbatim + 36-45; flags POOLED/POST-HOC/CONFOUNDED); corrected a Qwen2.5 number in final_report9
+17:47:00 STEP 3 | final_report10.txt written

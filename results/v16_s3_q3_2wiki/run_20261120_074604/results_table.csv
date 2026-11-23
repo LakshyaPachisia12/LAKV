@@ -1,0 +1,3 @@
+config,accuracy,mean_compressed_mb,mean_compression_ratio,mean_layers_transmitted,mean_latency_seconds,parse_failures,malformed_output_rate,numeric_grounding_failures,mean_f1,n_correct,n_samples
+A_nopass,0.5400,199.5441,1.0000,36.0,9.92,0,0.0000,0,0.6209,54,100
+A_nopass_audit_real_trunc15,0.3400,189.5945,1.0000,36.0,11.63,0,0.0000,0,0.4104,34,100

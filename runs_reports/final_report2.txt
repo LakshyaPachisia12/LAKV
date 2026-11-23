@@ -1,0 +1,21 @@
+FINAL REPORT 2 (2026-11-16)
+PART D PASS   Mistral length-matched replication (pool 64; skip 11%, below the 30% flag)
+PART E PASS   curve gold axis; check_hide_run RESULT: PASS (real/dropped arms hide identical passages), 0 empty answers
+PART F PASS   two design docs written (no code, no branch, no commit)
+
+PART D  Mistral-7B-Instruct-v0.3, HotpotQA, n=100, baseline run_20261011_141020, pool = floor((59.94-14)/0.715)=64 (cap 64)
+ A reproduced the baseline: 100/100 identical answers. Checker exit 0: 178 substitutions, ratios 0.951-1.049, no pad/trunc; skipped idx 7,13,27,44,46,63,88,89,91,92,99.
+ Non-skipped 89 pairs: real 52.8%, dropped 48.3%, old padded mismatched 24.7%, length_matched 39.3% (full n, skips wrong: 35.0%)
+ length_matched vs real:      -13.5pp  p=0.0227  (18 vs 6)
+ length_matched vs dropped:    -9.0pp  p=0.169   (17 vs 9)   not significant
+ length_matched vs old padded: +14.6pp p=0.0192  (7 vs 20)
+ Time: A 7.9 s/q, length_matched 8.3 s/q; whole run (incl. 64-donor pool build) 35 min. Pool deleted.
+PART E  Qwen2.5, n=100, hide seed 0, same idx (0-hidden and all-hidden are the saved baselines run_20261009_113254 / run_20261011_122408)
+ hidden level      | real  | dropped | gap     | exact McNemar p | discordant (real-only / dropped-only)
+ 0 (visible)       | 56.0% | 59.0%   | -3.0 pp | 0.678           | 10 / 13
+ 1 gold hidden     | 49.0% | 41.0%   | +8.0 pp | 0.185           | 18 / 10
+ 2 gold hidden     | 43.0% | 25.0%   | +18.0pp | 0.0039          | 27 / 9
+ all hidden        | 52.0% | 20.0%   | +32.0pp | 4.4e-07         | 37 / 5
+ Time per arm (mean/q): hidegold1 8.4 s, hidegold1_dropped 7.5, hidegold2 8.4, hidegold2_dropped 7.4; run 53 min.
+PART F  docs: fanin_length_matched_design.md, malformed_cache_design.md (summaries in chat)
+Free disk C: 58 GB. Nothing committed/pushed; main checkout clean. Archives in sendback\: s3_md_mistral_lm.tgz, s3_nc_gold.tgz, s3\mistral_lm_*, s3\nc_gold_*.

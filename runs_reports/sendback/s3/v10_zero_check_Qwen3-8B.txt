@@ -1,0 +1,31 @@
+arm | q | hop | len before | len after | zeroed range | max|K| | max|V| | range all-zero | other zero pos | mass L0-8 | mass L9-17 | mass L18-26 | mass L27-35 | mass all | uniform share | n all-zero pos (carried+new) | allzero mass L0-8 | allzero mass L9-17 | allzero mass L18-26 | allzero mass L27-35 | allzero mass all | allzero uniform share
+pad10 | 0 | 1 | 1446 | 1607 | [1446,1607) | 0.0 | 0.0 | True | 0 | 0.013 | 0.014 | 0.001 | 0.002 | 0.008 | 0.095 | 161 | 0.013 | 0.014 | 0.001 | 0.002 | 0.008 | 0.095
+pad10 | 0 | 2 | 1751 | 1946 | [1751,1946) | 0.0 | 0.0 | True | found outside range | 0.013 | 0.012 | 0.001 | 0.003 | 0.007 | 0.096 | 356 | 0.024 | 0.022 | 0.003 | 0.005 | 0.013 | 0.175
+pad10 | 1 | 1 | 1724 | 1916 | [1724,1916) | 0.0 | 0.0 | True | 0 | 0.014 | 0.015 | 0.001 | 0.002 | 0.008 | 0.095 | 192 | 0.014 | 0.015 | 0.001 | 0.002 | 0.008 | 0.095
+pad10 | 1 | 2 | 2122 | 2358 | [2122,2358) | 0.0 | 0.0 | True | found outside range | 0.015 | 0.013 | 0.002 | 0.003 | 0.008 | 0.096 | 428 | 0.027 | 0.023 | 0.003 | 0.006 | 0.015 | 0.174
+pad10 | 2 | 1 | 2024 | 2249 | [2024,2249) | 0.0 | 0.0 | True | 0 | 0.016 | 0.017 | 0.001 | 0.002 | 0.009 | 0.095 | 225 | 0.016 | 0.017 | 0.001 | 0.002 | 0.009 | 0.095
+pad10 | 2 | 2 | 2594 | 2882 | [2594,2882) | 0.0 | 0.0 | True | found outside range | 0.017 | 0.014 | 0.002 | 0.004 | 0.009 | 0.096 | 513 | 0.029 | 0.025 | 0.004 | 0.007 | 0.016 | 0.172
+pad10 | 3 | 1 | 1235 | 1372 | [1235,1372) | 0.0 | 0.0 | True | 0 | 0.012 | 0.013 | 0.001 | 0.002 | 0.007 | 0.093 | 137 | 0.012 | 0.013 | 0.001 | 0.002 | 0.007 | 0.093
+pad10 | 3 | 2 | 1624 | 1804 | [1624,1804) | 0.0 | 0.0 | True | found outside range | 0.012 | 0.011 | 0.001 | 0.002 | 0.007 | 0.095 | 317 | 0.022 | 0.020 | 0.003 | 0.004 | 0.012 | 0.167
+pad10 | 4 | 1 | 1564 | 1738 | [1564,1738) | 0.0 | 0.0 | True | 0 | 0.014 | 0.015 | 0.001 | 0.002 | 0.008 | 0.095 | 174 | 0.014 | 0.015 | 0.001 | 0.002 | 0.008 | 0.095
+pad10 | 4 | 2 | 1919 | 2132 | [1919,2132) | 0.0 | 0.0 | True | found outside range | 0.014 | 0.012 | 0.002 | 0.003 | 0.008 | 0.095 | 387 | 0.025 | 0.023 | 0.003 | 0.005 | 0.014 | 0.173
+fill15 | 0 | 1 | 1446 | 1446 | [1229,1446) | 0.0 | 0.0 | True | 0 | 0.019 | 0.020 | 0.002 | 0.003 | 0.011 | 0.141 | 217 | 0.019 | 0.020 | 0.002 | 0.003 | 0.011 | 0.141
+fill15 | 0 | 2 | 1717 | 1717 | [1459,1717) | 0.0 | 0.0 | True | found outside range | 0.020 | 0.017 | 0.003 | 0.005 | 0.011 | 0.143 | 475 | 0.037 | 0.031 | 0.005 | 0.008 | 0.020 | 0.263
+fill15 | 1 | 1 | 1724 | 1724 | [1465,1724) | 0.0 | 0.0 | True | 0 | 0.022 | 0.022 | 0.002 | 0.003 | 0.012 | 0.142 | 259 | 0.022 | 0.022 | 0.002 | 0.003 | 0.012 | 0.142
+fill15 | 1 | 2 | 2002 | 2002 | [1702,2002) | 0.0 | 0.0 | True | found outside range | 0.022 | 0.019 | 0.003 | 0.005 | 0.012 | 0.143 | 537 | 0.039 | 0.033 | 0.006 | 0.009 | 0.022 | 0.255
+fill15 | 2 | 1 | 2024 | 2024 | [1720,2024) | 0.0 | 0.0 | True | 0 | 0.021 | 0.020 | 0.002 | 0.004 | 0.012 | 0.143 | 304 | 0.021 | 0.020 | 0.002 | 0.004 | 0.012 | 0.143
+fill15 | 2 | 2 | 2250 | 2250 | [1912,2250) | 0.0 | 0.0 | True | found outside range | 0.022 | 0.018 | 0.003 | 0.005 | 0.012 | 0.143 | 530 | 0.034 | 0.029 | 0.005 | 0.008 | 0.019 | 0.225
+fill15 | 3 | 1 | 1235 | 1235 | [1050,1235) | 0.0 | 0.0 | True | 0 | 0.018 | 0.018 | 0.002 | 0.003 | 0.010 | 0.139 | 185 | 0.018 | 0.018 | 0.002 | 0.003 | 0.010 | 0.139
+fill15 | 3 | 2 | 1519 | 1519 | [1291,1519) | 0.0 | 0.0 | True | found outside range | 0.018 | 0.016 | 0.003 | 0.004 | 0.010 | 0.141 | 413 | 0.033 | 0.029 | 0.005 | 0.007 | 0.018 | 0.256
+fill15 | 4 | 1 | 1564 | 1564 | [1329,1564) | 0.0 | 0.0 | True | 0 | 0.021 | 0.021 | 0.002 | 0.003 | 0.012 | 0.141 | 235 | 0.021 | 0.021 | 0.002 | 0.003 | 0.012 | 0.141
+fill15 | 4 | 2 | 1748 | 1748 | [1486,1748) | 0.0 | 0.0 | True | found outside range | 0.020 | 0.019 | 0.003 | 0.005 | 0.012 | 0.142 | 419 | 0.033 | 0.030 | 0.005 | 0.008 | 0.019 | 0.227
+[A_nopass_audit_real_pad10] q0 gold='yes' final='The answer is: American.'
+[A_nopass_audit_real_pad10] q1 gold='Chief of Protocol' final='The answer is: United States ambassador to Ghana and to Czechoslovakia.'
+[A_nopass_audit_real_pad10] q2 gold='Animorphs' final='The answer is: Animorphs'
+[A_nopass_audit_real_pad10] q3 gold='no' final='The answer is: No.'
+[A_nopass_audit_real_pad10] q4 gold='Greenwich Village, New York City' final='The answer is: New York City.'
+[A_nopass_audit_real_fill15] q0 gold='yes' final='The answer is: American.'
+[A_nopass_audit_real_fill15] q1 gold='Chief of Protocol' final='The answer is: United States ambassador to Ghana and to Czechoslovakia.'
+[A_nopass_audit_real_fill15] q2 gold='Animorphs' final='The answer is: Animorphs.'
+[A_nopass_audit_real_fill15] q3 gold='no' final='The answer is: Ortaköy.'
+[A_nopass_audit_real_fill15] q4 gold='Greenwich Village, New York City' final='The answer is: New York City.'
