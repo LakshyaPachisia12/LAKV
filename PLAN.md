@@ -12,9 +12,20 @@ Tick a box only when its test passes. Work on an `exp/...` branch. See
   Pass: same answers on almost all questions, near-identical logits.
   - Note: `tests/test_cache_relay_parity.py` only checks the cache
     extract/rebuild round trip on one prefix. It is not A1.
-- [ ] **Log audit.** For the headline cells, check that we still have
+  - Built: `scripts/a1_cache_equals_text.py` (helpers in
+    `harness/a1_checks.py`, tests in `tests/test_a1_checks.py`).
+  - CPU check passed 2026-11-26, Qwen2.5-1.5B fp32, n=3, 24-64 tokens:
+    exact relay (K/V rel. error ~2e-7, KL ~7e-9, top-1 100%). This is
+    not the gate. The gate is the 7B bf16 GPU run, n=50.
+  - Pass rule changed before any GPU run: top-1 agreement is counted at
+    decisive positions only (text-arm margin >= 1 logit), because bf16
+    rounding flips near-ties (seen in a 1.5B bf16 smoke run).
+- [x] **Log audit.** For the headline cells, check that we still have
   per-question results, exact prompts for every agent and condition, seeds
   and package versions. Write what is missing in `logs/AUDIT.md`.
+  Done 2026-11-26: `scripts/audit_logs.py`, `logs/AUDIT.md`. All 7 cells
+  reproduce from the saved files. Prompts are not logged per question.
+  The Qwen2.5 n=100 none arm has no run metadata.
 - [ ] **Decision.** If A1 passes and the logs are usable, keep the old
   pipeline. If not, build the thin harness (relay, controls, scoring and
   stats only, no compression modules).
@@ -24,13 +35,23 @@ Tick a box only when its test passes. Work on an `exp/...` branch. See
 - [ ] **A2 reproduce three old numbers:** Qwen2.5 HotpotQA real vs none
   (about 51.7 vs 18.7 on 300), the Mistral 2Wiki wrong-cache result, and one
   Qwen3 cell. They must match within sampling error.
-- [ ] **A3 stats unit test** on fake data with known answers (exact
-  McNemar, bootstrap CI).
+- [x] **A3 stats unit test** on fake data with known answers (exact
+  McNemar, bootstrap CI). Done 2026-11-26: `harness/stats.py`,
+  `tests/test_harness_stats.py` (14 tests: hand-worked McNemar values
+  including the reviewer's 0-vs-2 case p=0.5, a scipy cross-check, a
+  bootstrap width check against the normal approximation, Holm, and
+  timeouts counted two ways).
 - [ ] **B4 recompute all stats from discordant counts.** Print discordant
   counts. Report timeouts as wrong and as excluded. Raise the generation
   budget so timeouts are rare. Check the Holm claim in
   `docs/latex/main_v9.tex` against the corrected statistics.
-- [ ] **Explain "100 (92)":** why paired n is lower than n in some cells.
+- [x] **Explain "100 (92)":** why paired n is lower than n in some cells.
+  Done 2026-11-26: the length-matched arm skips questions with no donor
+  within ±5% of their cache length. That is the only skip reason in all 7
+  cells. See `logs/AUDIT.md`.
+- [ ] **Repetition-penalty asymmetry** (found in the audit, untested):
+  with penalty 1.05, the none arm penalizes the receiver's prompt tokens
+  and the cache arm does not. Measure it before B2.
 - [ ] Optional **A4:** run one cell on the released harness of Cheng et al.
   and compare the direction and size. Check its licence before reusing any
   code.

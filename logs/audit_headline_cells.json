@@ -1,0 +1,1260 @@
+[
+  {
+    "name": "Qwen2.5-7B HotpotQA n=100",
+    "errors": [],
+    "arms": {
+      "real": {
+        "file": "results/matched_nopass_lm/run_20261116_132500/experiment_results.json",
+        "config": "A_nopass",
+        "n": 100,
+        "unique_idx": true,
+        "idx_range": [
+          0,
+          99
+        ],
+        "layers": {
+          "layers": 28.0,
+          "expected": 28,
+          "ok": true
+        },
+        "per_question_fields": {
+          "agent prompts": false,
+          "outputs": true,
+          "score": true,
+          "seed": false,
+          "model": false,
+          "versions": false,
+          "git commit": false
+        },
+        "run_metadata": {
+          "source": "run_metadata.json",
+          "model": "Qwen/Qwen2.5-7B-Instruct",
+          "git_commit": "885f614921",
+          "git_dirty": false,
+          "torch": "2.11.0+cu128",
+          "transformers": "5.16.1",
+          "global_seed": null,
+          "audit_donor_seed": 0,
+          "has_decoding": true,
+          "has_dataset_provenance": false
+        },
+        "cap_hits": {}
+      },
+      "none": {
+        "file": "results/run_20261011_122408/experiment_results.json",
+        "config": "A_nopass_audit_dropped",
+        "n": 100,
+        "unique_idx": true,
+        "idx_range": [
+          0,
+          99
+        ],
+        "layers": {
+          "layers": 28.0,
+          "expected": 28,
+          "ok": true
+        },
+        "per_question_fields": {
+          "agent prompts": false,
+          "outputs": true,
+          "score": true,
+          "seed": false,
+          "model": false,
+          "versions": false,
+          "git commit": false
+        },
+        "run_metadata": {
+          "source": null,
+          "model": null,
+          "git_commit": null,
+          "git_dirty": null,
+          "torch": null,
+          "transformers": null,
+          "global_seed": null,
+          "audit_donor_seed": null,
+          "has_decoding": false,
+          "has_dataset_provenance": false
+        },
+        "cap_hits": {}
+      },
+      "wrong": {
+        "file": "results/matched_nopass_lm/run_20261116_132500/experiment_results.json",
+        "config": "A_nopass_audit_length_matched",
+        "n": 100,
+        "unique_idx": true,
+        "idx_range": [
+          0,
+          99
+        ],
+        "layers": {
+          "layers": 28.0,
+          "expected": 28,
+          "ok": true
+        },
+        "per_question_fields": {
+          "agent prompts": false,
+          "outputs": true,
+          "score": true,
+          "seed": false,
+          "model": false,
+          "versions": false,
+          "git commit": false
+        },
+        "run_metadata": {
+          "source": "run_metadata.json",
+          "model": "Qwen/Qwen2.5-7B-Instruct",
+          "git_commit": "885f614921",
+          "git_dirty": false,
+          "torch": "2.11.0+cu128",
+          "transformers": "5.16.1",
+          "global_seed": null,
+          "audit_donor_seed": 0,
+          "has_decoding": true,
+          "has_dataset_provenance": false
+        },
+        "cap_hits": {}
+      }
+    },
+    "question_mismatches": 0,
+    "skips": {
+      "n_skipped": 8,
+      "skipped_idx": [
+        7,
+        27,
+        46,
+        63,
+        75,
+        91,
+        92,
+        99
+      ],
+      "reasons": {
+        "no donor within 5% of target length": 8
+      },
+      "tolerance": 0.05,
+      "nearest_ratio_range": [
+        0.864,
+        1.485
+      ]
+    },
+    "paired": {
+      "paired_n": 92,
+      "real": 51.1,
+      "none": 19.6,
+      "wrong": 19.6,
+      "discordant_real_vs_none": [
+        34,
+        5
+      ],
+      "discordant_real_vs_wrong": [
+        34,
+        5
+      ],
+      "discordant_wrong_vs_none": [
+        3,
+        3
+      ],
+      "unpaired_correct_of_n": {
+        "real": [
+          52,
+          100
+        ],
+        "none": [
+          20,
+          100
+        ],
+        "wrong": [
+          18,
+          100
+        ]
+      }
+    },
+    "expected": {
+      "real": 51.1,
+      "none": 19.6,
+      "wrong": 19.6,
+      "paired_n": 92
+    },
+    "expected_problems": []
+  },
+  {
+    "name": "Qwen2.5-7B HotpotQA n=300",
+    "errors": [],
+    "arms": {
+      "real": {
+        "file": "results/v13_n300/experiment_results.json",
+        "config": "A_nopass",
+        "n": 300,
+        "unique_idx": true,
+        "idx_range": [
+          0,
+          299
+        ],
+        "layers": {
+          "layers": 28.0,
+          "expected": 28,
+          "ok": true
+        },
+        "per_question_fields": {
+          "agent prompts": false,
+          "outputs": true,
+          "score": true,
+          "seed": false,
+          "model": false,
+          "versions": false,
+          "git commit": false
+        },
+        "run_metadata": {
+          "source": "run_metadata_resume_20261119_134411.json",
+          "model": "Qwen/Qwen2.5-7B-Instruct",
+          "git_commit": "c0802cb1d0",
+          "git_dirty": false,
+          "torch": "2.11.0+cu128",
+          "transformers": "5.16.1",
+          "global_seed": null,
+          "audit_donor_seed": 0,
+          "has_decoding": true,
+          "has_dataset_provenance": true
+        },
+        "cap_hits": {}
+      },
+      "none": {
+        "file": "results/v13_n300/experiment_results.json",
+        "config": "A_nopass_audit_dropped",
+        "n": 300,
+        "unique_idx": true,
+        "idx_range": [
+          0,
+          299
+        ],
+        "layers": {
+          "layers": 28.0,
+          "expected": 28,
+          "ok": true
+        },
+        "per_question_fields": {
+          "agent prompts": false,
+          "outputs": true,
+          "score": true,
+          "seed": false,
+          "model": false,
+          "versions": false,
+          "git commit": false
+        },
+        "run_metadata": {
+          "source": "run_metadata_resume_20261119_134411.json",
+          "model": "Qwen/Qwen2.5-7B-Instruct",
+          "git_commit": "c0802cb1d0",
+          "git_dirty": false,
+          "torch": "2.11.0+cu128",
+          "transformers": "5.16.1",
+          "global_seed": null,
+          "audit_donor_seed": 0,
+          "has_decoding": true,
+          "has_dataset_provenance": true
+        },
+        "cap_hits": {}
+      },
+      "wrong": {
+        "file": "results/v13_n300/experiment_results.json",
+        "config": "A_nopass_audit_length_matched",
+        "n": 300,
+        "unique_idx": true,
+        "idx_range": [
+          0,
+          299
+        ],
+        "layers": {
+          "layers": 28.0,
+          "expected": 28,
+          "ok": true
+        },
+        "per_question_fields": {
+          "agent prompts": false,
+          "outputs": true,
+          "score": true,
+          "seed": false,
+          "model": false,
+          "versions": false,
+          "git commit": false
+        },
+        "run_metadata": {
+          "source": "run_metadata_resume_20261119_144046.json",
+          "model": "Qwen/Qwen2.5-7B-Instruct",
+          "git_commit": "c0802cb1d0",
+          "git_dirty": false,
+          "torch": "2.11.0+cu128",
+          "transformers": "5.16.1",
+          "global_seed": null,
+          "audit_donor_seed": 0,
+          "has_decoding": true,
+          "has_dataset_provenance": true
+        },
+        "cap_hits": {}
+      }
+    },
+    "question_mismatches": 0,
+    "skips": {
+      "n_skipped": 12,
+      "skipped_idx": [
+        7,
+        13,
+        27,
+        92,
+        99,
+        178,
+        199,
+        222,
+        239,
+        251,
+        276,
+        285
+      ],
+      "reasons": {
+        "no donor within 5% of target length": 12
+      },
+      "tolerance": 0.05,
+      "nearest_ratio_range": [
+        0.786,
+        2.471
+      ]
+    },
+    "paired": {
+      "paired_n": 288,
+      "real": 50.7,
+      "none": 17.4,
+      "wrong": 13.9,
+      "discordant_real_vs_none": [
+        108,
+        12
+      ],
+      "discordant_real_vs_wrong": [
+        116,
+        10
+      ],
+      "discordant_wrong_vs_none": [
+        9,
+        19
+      ],
+      "unpaired_correct_of_n": {
+        "real": [
+          155,
+          300
+        ],
+        "none": [
+          56,
+          300
+        ],
+        "wrong": [
+          40,
+          300
+        ]
+      }
+    },
+    "expected": {
+      "real": 50.7,
+      "none": 17.4,
+      "wrong": 13.9,
+      "paired_n": 288
+    },
+    "expected_problems": []
+  },
+  {
+    "name": "Qwen2.5-7B 2Wiki",
+    "errors": [],
+    "arms": {
+      "real": {
+        "file": "results/v11_2wiki_q25/run_20261118_215901/experiment_results.json",
+        "config": "A_nopass",
+        "n": 100,
+        "unique_idx": true,
+        "idx_range": [
+          0,
+          99
+        ],
+        "layers": {
+          "layers": 28.0,
+          "expected": 28,
+          "ok": true
+        },
+        "per_question_fields": {
+          "agent prompts": false,
+          "outputs": true,
+          "score": true,
+          "seed": false,
+          "model": false,
+          "versions": false,
+          "git commit": false
+        },
+        "run_metadata": {
+          "source": "run_metadata.json",
+          "model": "Qwen/Qwen2.5-7B-Instruct",
+          "git_commit": "c0802cb1d0",
+          "git_dirty": false,
+          "torch": "2.11.0+cu128",
+          "transformers": "5.16.1",
+          "global_seed": null,
+          "audit_donor_seed": 0,
+          "has_decoding": true,
+          "has_dataset_provenance": true
+        },
+        "cap_hits": {}
+      },
+      "none": {
+        "file": "results/v11_2wiki_q25/run_20261118_215901/experiment_results.json",
+        "config": "A_nopass_audit_dropped",
+        "n": 100,
+        "unique_idx": true,
+        "idx_range": [
+          0,
+          99
+        ],
+        "layers": {
+          "layers": 28.0,
+          "expected": 28,
+          "ok": true
+        },
+        "per_question_fields": {
+          "agent prompts": false,
+          "outputs": true,
+          "score": true,
+          "seed": false,
+          "model": false,
+          "versions": false,
+          "git commit": false
+        },
+        "run_metadata": {
+          "source": "run_metadata.json",
+          "model": "Qwen/Qwen2.5-7B-Instruct",
+          "git_commit": "c0802cb1d0",
+          "git_dirty": false,
+          "torch": "2.11.0+cu128",
+          "transformers": "5.16.1",
+          "global_seed": null,
+          "audit_donor_seed": 0,
+          "has_decoding": true,
+          "has_dataset_provenance": true
+        },
+        "cap_hits": {}
+      },
+      "wrong": {
+        "file": "results/v13_1c_q25_2wiki/run_20261119_123654/experiment_results.json",
+        "config": "A_nopass_audit_length_matched",
+        "n": 100,
+        "unique_idx": true,
+        "idx_range": [
+          0,
+          99
+        ],
+        "layers": {
+          "layers": 28.0,
+          "expected": 28,
+          "ok": true
+        },
+        "per_question_fields": {
+          "agent prompts": false,
+          "outputs": true,
+          "score": true,
+          "seed": false,
+          "model": false,
+          "versions": false,
+          "git commit": false
+        },
+        "run_metadata": {
+          "source": "run_metadata.json",
+          "model": "Qwen/Qwen2.5-7B-Instruct",
+          "git_commit": "c0802cb1d0",
+          "git_dirty": false,
+          "torch": "2.11.0+cu128",
+          "transformers": "5.16.1",
+          "global_seed": null,
+          "audit_donor_seed": 0,
+          "has_decoding": true,
+          "has_dataset_provenance": true
+        },
+        "cap_hits": {}
+      }
+    },
+    "question_mismatches": 0,
+    "skips": {
+      "n_skipped": 5,
+      "skipped_idx": [
+        14,
+        35,
+        72,
+        80,
+        86
+      ],
+      "reasons": {
+        "no donor within 5% of target length": 5
+      },
+      "tolerance": 0.05,
+      "nearest_ratio_range": [
+        0.901,
+        1.104
+      ]
+    },
+    "paired": {
+      "paired_n": 95,
+      "real": 45.3,
+      "none": 25.3,
+      "wrong": 24.2,
+      "discordant_real_vs_none": [
+        22,
+        3
+      ],
+      "discordant_real_vs_wrong": [
+        23,
+        3
+      ],
+      "discordant_wrong_vs_none": [
+        7,
+        8
+      ],
+      "unpaired_correct_of_n": {
+        "real": [
+          45,
+          100
+        ],
+        "none": [
+          24,
+          100
+        ],
+        "wrong": [
+          23,
+          100
+        ]
+      }
+    },
+    "expected": {
+      "real": 45.3,
+      "none": 25.3,
+      "wrong": 24.2,
+      "paired_n": 95
+    },
+    "expected_problems": []
+  },
+  {
+    "name": "Mistral-7B HotpotQA",
+    "errors": [],
+    "arms": {
+      "real": {
+        "file": "results/m7_mask/run_20261117_214512/experiment_results.json",
+        "config": "A_nopass",
+        "n": 100,
+        "unique_idx": true,
+        "idx_range": [
+          0,
+          99
+        ],
+        "layers": {
+          "layers": 32.0,
+          "expected": 32,
+          "ok": true
+        },
+        "per_question_fields": {
+          "agent prompts": false,
+          "outputs": true,
+          "score": true,
+          "seed": false,
+          "model": false,
+          "versions": false,
+          "git commit": false
+        },
+        "run_metadata": {
+          "source": "run_metadata.json",
+          "model": "mistralai/Mistral-7B-Instruct-v0.3",
+          "git_commit": "793eb4ce48",
+          "git_dirty": false,
+          "torch": "2.11.0+cu128",
+          "transformers": "5.16.1",
+          "global_seed": null,
+          "audit_donor_seed": 0,
+          "has_decoding": true,
+          "has_dataset_provenance": false
+        },
+        "cap_hits": {}
+      },
+      "none": {
+        "file": "results/m7_mask/run_20261117_214512/experiment_results.json",
+        "config": "A_nopass_audit_dropped",
+        "n": 100,
+        "unique_idx": true,
+        "idx_range": [
+          0,
+          99
+        ],
+        "layers": {
+          "layers": 32.0,
+          "expected": 32,
+          "ok": true
+        },
+        "per_question_fields": {
+          "agent prompts": false,
+          "outputs": true,
+          "score": true,
+          "seed": false,
+          "model": false,
+          "versions": false,
+          "git commit": false
+        },
+        "run_metadata": {
+          "source": "run_metadata.json",
+          "model": "mistralai/Mistral-7B-Instruct-v0.3",
+          "git_commit": "793eb4ce48",
+          "git_dirty": false,
+          "torch": "2.11.0+cu128",
+          "transformers": "5.16.1",
+          "global_seed": null,
+          "audit_donor_seed": 0,
+          "has_decoding": true,
+          "has_dataset_provenance": false
+        },
+        "cap_hits": {}
+      },
+      "wrong": {
+        "file": "results/v13_1a_mistral_hotpot/run_20261119_113928/experiment_results.json",
+        "config": "A_nopass_audit_length_matched",
+        "n": 100,
+        "unique_idx": true,
+        "idx_range": [
+          0,
+          99
+        ],
+        "layers": {
+          "layers": 32.0,
+          "expected": 32,
+          "ok": true
+        },
+        "per_question_fields": {
+          "agent prompts": false,
+          "outputs": true,
+          "score": true,
+          "seed": false,
+          "model": false,
+          "versions": false,
+          "git commit": false
+        },
+        "run_metadata": {
+          "source": "run_metadata.json",
+          "model": "mistralai/Mistral-7B-Instruct-v0.3",
+          "git_commit": "c0802cb1d0",
+          "git_dirty": false,
+          "torch": "2.11.0+cu128",
+          "transformers": "5.16.1",
+          "global_seed": null,
+          "audit_donor_seed": 0,
+          "has_decoding": true,
+          "has_dataset_provenance": true
+        },
+        "cap_hits": {
+          "hop2": 1
+        }
+      }
+    },
+    "question_mismatches": 0,
+    "skips": {
+      "n_skipped": 11,
+      "skipped_idx": [
+        7,
+        13,
+        27,
+        44,
+        46,
+        63,
+        88,
+        89,
+        91,
+        92,
+        99
+      ],
+      "reasons": {
+        "no donor within 5% of target length": 11
+      },
+      "tolerance": 0.05,
+      "nearest_ratio_range": [
+        0.792,
+        2.087
+      ]
+    },
+    "paired": {
+      "paired_n": 89,
+      "real": 50.6,
+      "none": 23.6,
+      "wrong": 14.6,
+      "discordant_real_vs_none": [
+        30,
+        6
+      ],
+      "discordant_real_vs_wrong": [
+        34,
+        2
+      ],
+      "discordant_wrong_vs_none": [
+        4,
+        12
+      ],
+      "unpaired_correct_of_n": {
+        "real": [
+          51,
+          100
+        ],
+        "none": [
+          23,
+          100
+        ],
+        "wrong": [
+          13,
+          100
+        ]
+      }
+    },
+    "expected": {
+      "real": 50.6,
+      "none": 23.6,
+      "wrong": 14.6,
+      "paired_n": 89
+    },
+    "expected_problems": []
+  },
+  {
+    "name": "Mistral-7B 2Wiki",
+    "errors": [],
+    "arms": {
+      "real": {
+        "file": "results/v12_2wiki_mistral/run_20261119_071913/experiment_results.json",
+        "config": "A_nopass",
+        "n": 100,
+        "unique_idx": true,
+        "idx_range": [
+          0,
+          99
+        ],
+        "layers": {
+          "layers": 32.0,
+          "expected": 32,
+          "ok": true
+        },
+        "per_question_fields": {
+          "agent prompts": false,
+          "outputs": true,
+          "score": true,
+          "seed": false,
+          "model": false,
+          "versions": false,
+          "git commit": false
+        },
+        "run_metadata": {
+          "source": "run_metadata.json",
+          "model": "mistralai/Mistral-7B-Instruct-v0.3",
+          "git_commit": "c0802cb1d0",
+          "git_dirty": false,
+          "torch": "2.11.0+cu128",
+          "transformers": "5.16.1",
+          "global_seed": null,
+          "audit_donor_seed": 0,
+          "has_decoding": true,
+          "has_dataset_provenance": true
+        },
+        "cap_hits": {}
+      },
+      "none": {
+        "file": "results/v12_2wiki_mistral/run_20261119_071913/experiment_results.json",
+        "config": "A_nopass_audit_dropped",
+        "n": 100,
+        "unique_idx": true,
+        "idx_range": [
+          0,
+          99
+        ],
+        "layers": {
+          "layers": 32.0,
+          "expected": 32,
+          "ok": true
+        },
+        "per_question_fields": {
+          "agent prompts": false,
+          "outputs": true,
+          "score": true,
+          "seed": false,
+          "model": false,
+          "versions": false,
+          "git commit": false
+        },
+        "run_metadata": {
+          "source": "run_metadata.json",
+          "model": "mistralai/Mistral-7B-Instruct-v0.3",
+          "git_commit": "c0802cb1d0",
+          "git_dirty": false,
+          "torch": "2.11.0+cu128",
+          "transformers": "5.16.1",
+          "global_seed": null,
+          "audit_donor_seed": 0,
+          "has_decoding": true,
+          "has_dataset_provenance": true
+        },
+        "cap_hits": {}
+      },
+      "wrong": {
+        "file": "results/v13_1d_mistral_2wiki/run_20261119_130821/experiment_results.json",
+        "config": "A_nopass_audit_length_matched",
+        "n": 100,
+        "unique_idx": true,
+        "idx_range": [
+          0,
+          99
+        ],
+        "layers": {
+          "layers": 32.0,
+          "expected": 32,
+          "ok": true
+        },
+        "per_question_fields": {
+          "agent prompts": false,
+          "outputs": true,
+          "score": true,
+          "seed": false,
+          "model": false,
+          "versions": false,
+          "git commit": false
+        },
+        "run_metadata": {
+          "source": "run_metadata.json",
+          "model": "mistralai/Mistral-7B-Instruct-v0.3",
+          "git_commit": "c0802cb1d0",
+          "git_dirty": false,
+          "torch": "2.11.0+cu128",
+          "transformers": "5.16.1",
+          "global_seed": null,
+          "audit_donor_seed": 0,
+          "has_decoding": true,
+          "has_dataset_provenance": true
+        },
+        "cap_hits": {}
+      }
+    },
+    "question_mismatches": 0,
+    "skips": {
+      "n_skipped": 9,
+      "skipped_idx": [
+        5,
+        14,
+        30,
+        35,
+        44,
+        67,
+        72,
+        80,
+        84
+      ],
+      "reasons": {
+        "no donor within 5% of target length": 9
+      },
+      "tolerance": 0.05,
+      "nearest_ratio_range": [
+        0.936,
+        1.136
+      ]
+    },
+    "paired": {
+      "paired_n": 91,
+      "real": 35.2,
+      "none": 26.4,
+      "wrong": 15.4,
+      "discordant_real_vs_none": [
+        17,
+        9
+      ],
+      "discordant_real_vs_wrong": [
+        27,
+        9
+      ],
+      "discordant_wrong_vs_none": [
+        3,
+        13
+      ],
+      "unpaired_correct_of_n": {
+        "real": [
+          35,
+          100
+        ],
+        "none": [
+          25,
+          100
+        ],
+        "wrong": [
+          14,
+          100
+        ]
+      }
+    },
+    "expected": {
+      "real": 35.2,
+      "none": 26.4,
+      "wrong": 15.4,
+      "paired_n": 91
+    },
+    "expected_problems": []
+  },
+  {
+    "name": "Qwen3-8B HotpotQA",
+    "errors": [],
+    "arms": {
+      "real": {
+        "file": "results/v9_q3_mask/run_20261118_115550/experiment_results.json",
+        "config": "A_nopass",
+        "n": 100,
+        "unique_idx": true,
+        "idx_range": [
+          0,
+          99
+        ],
+        "layers": {
+          "layers": 36.0,
+          "expected": 36,
+          "ok": true
+        },
+        "per_question_fields": {
+          "agent prompts": false,
+          "outputs": true,
+          "score": true,
+          "seed": false,
+          "model": false,
+          "versions": false,
+          "git commit": false
+        },
+        "run_metadata": {
+          "source": "run_metadata.json",
+          "model": "Qwen/Qwen3-8B",
+          "git_commit": "9ac93f2711",
+          "git_dirty": false,
+          "torch": "2.11.0+cu128",
+          "transformers": "5.16.1",
+          "global_seed": null,
+          "audit_donor_seed": 0,
+          "has_decoding": true,
+          "has_dataset_provenance": false
+        },
+        "cap_hits": {}
+      },
+      "none": {
+        "file": "results/v9_q3_mask/run_20261118_115550/experiment_results.json",
+        "config": "A_nopass_audit_dropped",
+        "n": 100,
+        "unique_idx": true,
+        "idx_range": [
+          0,
+          99
+        ],
+        "layers": {
+          "layers": 36.0,
+          "expected": 36,
+          "ok": true
+        },
+        "per_question_fields": {
+          "agent prompts": false,
+          "outputs": true,
+          "score": true,
+          "seed": false,
+          "model": false,
+          "versions": false,
+          "git commit": false
+        },
+        "run_metadata": {
+          "source": "run_metadata.json",
+          "model": "Qwen/Qwen3-8B",
+          "git_commit": "9ac93f2711",
+          "git_dirty": false,
+          "torch": "2.11.0+cu128",
+          "transformers": "5.16.1",
+          "global_seed": null,
+          "audit_donor_seed": 0,
+          "has_decoding": true,
+          "has_dataset_provenance": false
+        },
+        "cap_hits": {}
+      },
+      "wrong": {
+        "file": "results/v13_1b_qwen3_hotpot/run_20261119_120515/experiment_results.json",
+        "config": "A_nopass_audit_length_matched",
+        "n": 100,
+        "unique_idx": true,
+        "idx_range": [
+          0,
+          99
+        ],
+        "layers": {
+          "layers": 36.0,
+          "expected": 36,
+          "ok": true
+        },
+        "per_question_fields": {
+          "agent prompts": false,
+          "outputs": true,
+          "score": true,
+          "seed": false,
+          "model": false,
+          "versions": false,
+          "git commit": false
+        },
+        "run_metadata": {
+          "source": "run_metadata.json",
+          "model": "Qwen/Qwen3-8B",
+          "git_commit": "c0802cb1d0",
+          "git_dirty": false,
+          "torch": "2.11.0+cu128",
+          "transformers": "5.16.1",
+          "global_seed": null,
+          "audit_donor_seed": 0,
+          "has_decoding": true,
+          "has_dataset_provenance": true
+        },
+        "cap_hits": {}
+      }
+    },
+    "question_mismatches": 0,
+    "skips": {
+      "n_skipped": 13,
+      "skipped_idx": [
+        7,
+        13,
+        19,
+        27,
+        44,
+        46,
+        67,
+        75,
+        88,
+        89,
+        91,
+        92,
+        99
+      ],
+      "reasons": {
+        "no donor within 5% of target length": 13
+      },
+      "tolerance": 0.05,
+      "nearest_ratio_range": [
+        0.739,
+        1.951
+      ]
+    },
+    "paired": {
+      "paired_n": 87,
+      "real": 60.9,
+      "none": 21.8,
+      "wrong": 18.4,
+      "discordant_real_vs_none": [
+        39,
+        5
+      ],
+      "discordant_real_vs_wrong": [
+        43,
+        6
+      ],
+      "discordant_wrong_vs_none": [
+        3,
+        6
+      ],
+      "unpaired_correct_of_n": {
+        "real": [
+          59,
+          100
+        ],
+        "none": [
+          23,
+          100
+        ],
+        "wrong": [
+          16,
+          100
+        ]
+      }
+    },
+    "expected": {
+      "real": 60.9,
+      "none": 21.8,
+      "wrong": 18.4,
+      "paired_n": 87
+    },
+    "expected_problems": []
+  },
+  {
+    "name": "Qwen3-8B 2Wiki",
+    "errors": [],
+    "arms": {
+      "real": {
+        "file": "results/v13_s3/run_20261119_180233/experiment_results.json",
+        "config": "A_nopass",
+        "n": 100,
+        "unique_idx": true,
+        "idx_range": [
+          0,
+          99
+        ],
+        "layers": {
+          "layers": 36.0,
+          "expected": 36,
+          "ok": true
+        },
+        "per_question_fields": {
+          "agent prompts": false,
+          "outputs": true,
+          "score": true,
+          "seed": false,
+          "model": false,
+          "versions": false,
+          "git commit": false
+        },
+        "run_metadata": {
+          "source": "run_metadata.json",
+          "model": "Qwen/Qwen3-8B",
+          "git_commit": "c0802cb1d0",
+          "git_dirty": false,
+          "torch": "2.11.0+cu128",
+          "transformers": "5.16.1",
+          "global_seed": null,
+          "audit_donor_seed": 0,
+          "has_decoding": true,
+          "has_dataset_provenance": true
+        },
+        "cap_hits": {}
+      },
+      "none": {
+        "file": "results/v13_s3/run_20261119_180233/experiment_results.json",
+        "config": "A_nopass_audit_dropped",
+        "n": 100,
+        "unique_idx": true,
+        "idx_range": [
+          0,
+          99
+        ],
+        "layers": {
+          "layers": 36.0,
+          "expected": 36,
+          "ok": true
+        },
+        "per_question_fields": {
+          "agent prompts": false,
+          "outputs": true,
+          "score": true,
+          "seed": false,
+          "model": false,
+          "versions": false,
+          "git commit": false
+        },
+        "run_metadata": {
+          "source": "run_metadata.json",
+          "model": "Qwen/Qwen3-8B",
+          "git_commit": "c0802cb1d0",
+          "git_dirty": false,
+          "torch": "2.11.0+cu128",
+          "transformers": "5.16.1",
+          "global_seed": null,
+          "audit_donor_seed": 0,
+          "has_decoding": true,
+          "has_dataset_provenance": true
+        },
+        "cap_hits": {}
+      },
+      "wrong": {
+        "file": "results/v13_s3/run_20261119_180233/experiment_results.json",
+        "config": "A_nopass_audit_length_matched",
+        "n": 100,
+        "unique_idx": true,
+        "idx_range": [
+          0,
+          99
+        ],
+        "layers": {
+          "layers": 36.0,
+          "expected": 36,
+          "ok": true
+        },
+        "per_question_fields": {
+          "agent prompts": false,
+          "outputs": true,
+          "score": true,
+          "seed": false,
+          "model": false,
+          "versions": false,
+          "git commit": false
+        },
+        "run_metadata": {
+          "source": "run_metadata.json",
+          "model": "Qwen/Qwen3-8B",
+          "git_commit": "c0802cb1d0",
+          "git_dirty": false,
+          "torch": "2.11.0+cu128",
+          "transformers": "5.16.1",
+          "global_seed": null,
+          "audit_donor_seed": 0,
+          "has_decoding": true,
+          "has_dataset_provenance": true
+        },
+        "cap_hits": {}
+      }
+    },
+    "question_mismatches": 0,
+    "skips": {
+      "n_skipped": 8,
+      "skipped_idx": [
+        14,
+        35,
+        37,
+        65,
+        72,
+        75,
+        80,
+        98
+      ],
+      "reasons": {
+        "no donor within 5% of target length": 8
+      },
+      "tolerance": 0.05,
+      "nearest_ratio_range": [
+        0.829,
+        1.185
+      ]
+    },
+    "paired": {
+      "paired_n": 92,
+      "real": 56.5,
+      "none": 21.7,
+      "wrong": 21.7,
+      "discordant_real_vs_none": [
+        34,
+        2
+      ],
+      "discordant_real_vs_wrong": [
+        32,
+        0
+      ],
+      "discordant_wrong_vs_none": [
+        7,
+        7
+      ],
+      "unpaired_correct_of_n": {
+        "real": [
+          54,
+          100
+        ],
+        "none": [
+          20,
+          100
+        ],
+        "wrong": [
+          20,
+          100
+        ]
+      }
+    },
+    "expected": {
+      "real": 56.5,
+      "none": 21.7,
+      "wrong": 21.7,
+      "paired_n": 92
+    },
+    "expected_problems": []
+  }
+]

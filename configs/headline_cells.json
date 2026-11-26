@@ -1,0 +1,82 @@
+{
+  "_comment": "Where each cell of CLAUDE.md's 'Verified results' table comes from. Paths are relative to the repo root. 'expected' holds the table's numbers (paired over questions where the wrong arm was not skipped), so scripts/audit_logs.py can check them. Mapping taken from runs_reports/final_report13.txt and runs_reports/claims_table_verified.md row 17, then checked by the audit script.",
+  "cells": [
+    {
+      "name": "Qwen2.5-7B HotpotQA n=100",
+      "model": "Qwen/Qwen2.5-7B-Instruct",
+      "dataset": "hotpotqa",
+      "arms": {
+        "real": {"file": "results/matched_nopass_lm/run_20261116_132500/experiment_results.json", "config": "A_nopass"},
+        "none": {"file": "results/run_20261011_122408/experiment_results.json", "config": "A_nopass_audit_dropped"},
+        "wrong": {"file": "results/matched_nopass_lm/run_20261116_132500/experiment_results.json", "config": "A_nopass_audit_length_matched"}
+      },
+      "expected": {"real": 51.1, "none": 19.6, "wrong": 19.6, "paired_n": 92}
+    },
+    {
+      "name": "Qwen2.5-7B HotpotQA n=300",
+      "model": "Qwen/Qwen2.5-7B-Instruct",
+      "dataset": "hotpotqa",
+      "arms": {
+        "real": {"file": "results/v13_n300/experiment_results.json", "config": "A_nopass"},
+        "none": {"file": "results/v13_n300/experiment_results.json", "config": "A_nopass_audit_dropped"},
+        "wrong": {"file": "results/v13_n300/experiment_results.json", "config": "A_nopass_audit_length_matched"}
+      },
+      "expected": {"real": 50.7, "none": 17.4, "wrong": 13.9, "paired_n": 288}
+    },
+    {
+      "name": "Qwen2.5-7B 2Wiki",
+      "model": "Qwen/Qwen2.5-7B-Instruct",
+      "dataset": "2wikimultihopqa",
+      "arms": {
+        "real": {"file": "results/v11_2wiki_q25/run_20261118_215901/experiment_results.json", "config": "A_nopass"},
+        "none": {"file": "results/v11_2wiki_q25/run_20261118_215901/experiment_results.json", "config": "A_nopass_audit_dropped"},
+        "wrong": {"file": "results/v13_1c_q25_2wiki/run_20261119_123654/experiment_results.json", "config": "A_nopass_audit_length_matched"}
+      },
+      "expected": {"real": 45.3, "none": 25.3, "wrong": 24.2, "paired_n": 95}
+    },
+    {
+      "name": "Mistral-7B HotpotQA",
+      "model": "mistralai/Mistral-7B-Instruct-v0.3",
+      "dataset": "hotpotqa",
+      "arms": {
+        "real": {"file": "results/m7_mask/run_20261117_214512/experiment_results.json", "config": "A_nopass"},
+        "none": {"file": "results/m7_mask/run_20261117_214512/experiment_results.json", "config": "A_nopass_audit_dropped"},
+        "wrong": {"file": "results/v13_1a_mistral_hotpot/run_20261119_113928/experiment_results.json", "config": "A_nopass_audit_length_matched"}
+      },
+      "expected": {"real": 50.6, "none": 23.6, "wrong": 14.6, "paired_n": 89}
+    },
+    {
+      "name": "Mistral-7B 2Wiki",
+      "model": "mistralai/Mistral-7B-Instruct-v0.3",
+      "dataset": "2wikimultihopqa",
+      "arms": {
+        "real": {"file": "results/v12_2wiki_mistral/run_20261119_071913/experiment_results.json", "config": "A_nopass"},
+        "none": {"file": "results/v12_2wiki_mistral/run_20261119_071913/experiment_results.json", "config": "A_nopass_audit_dropped"},
+        "wrong": {"file": "results/v13_1d_mistral_2wiki/run_20261119_130821/experiment_results.json", "config": "A_nopass_audit_length_matched"}
+      },
+      "expected": {"real": 35.2, "none": 26.4, "wrong": 15.4, "paired_n": 91}
+    },
+    {
+      "name": "Qwen3-8B HotpotQA",
+      "model": "Qwen/Qwen3-8B",
+      "dataset": "hotpotqa",
+      "arms": {
+        "real": {"file": "results/v9_q3_mask/run_20261118_115550/experiment_results.json", "config": "A_nopass"},
+        "none": {"file": "results/v9_q3_mask/run_20261118_115550/experiment_results.json", "config": "A_nopass_audit_dropped"},
+        "wrong": {"file": "results/v13_1b_qwen3_hotpot/run_20261119_120515/experiment_results.json", "config": "A_nopass_audit_length_matched"}
+      },
+      "expected": {"real": 60.9, "none": 21.8, "wrong": 18.4, "paired_n": 87}
+    },
+    {
+      "name": "Qwen3-8B 2Wiki",
+      "model": "Qwen/Qwen3-8B",
+      "dataset": "2wikimultihopqa",
+      "arms": {
+        "real": {"file": "results/v13_s3/run_20261119_180233/experiment_results.json", "config": "A_nopass"},
+        "none": {"file": "results/v13_s3/run_20261119_180233/experiment_results.json", "config": "A_nopass_audit_dropped"},
+        "wrong": {"file": "results/v13_s3/run_20261119_180233/experiment_results.json", "config": "A_nopass_audit_length_matched"}
+      },
+      "expected": {"real": 56.5, "none": 21.7, "wrong": 21.7, "paired_n": 92}
+    }
+  ]
+}
