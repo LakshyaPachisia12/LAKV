@@ -265,10 +265,14 @@ DONOR_MODES = ("mismatched", "mismatched_natural")
 # text-relay bases -> TextAgentPipelineConfig.relay_content
 TEXT_BASES = {"text_agent": "last", "text_transcript": "transcript"}
 _REPLICATE_RE = re.compile(r"__d(\d+)$")
+# Final-hop decode suffix (relay gate, lakv/relay_gate.py): "__rw<w>" =
+# dual-stream decode with fixed relay weight w (e.g. __rw1, __rw0, __rw1.5);
+# "__adacad" = dual-stream with w_t = 1 + JSD_t. Always the LAST suffix.
+_DECODE_RE = re.compile(r"__(?:rw(\d+(?:\.\d+)?)|(adacad))$")
 
 
 def parse_config_variants(cfg_name: str) -> dict:
-    """Full parse of "<base>[_neutral][_nopass][_audit_<mode>][__d<r>]".
+    """Full parse of "<base>[_neutral][_nopass][_audit_<mode>][__d<r>][__rw<w>|__adacad]".
 
     replicate: donor replicate index r (0 if absent; only meaningful for
     donor modes under the balanced donor schedule). neutral: use the
@@ -276,6 +280,15 @@ def parse_config_variants(cfg_name: str) -> dict:
     pool_key: name without the audit suffix and replicate (keeps _neutral /
     _nopass, so each prompt/passage variant records its own donor pool).
     """
+    final_decode, relay_weight, schedule = "standard", 1.0, "fixed"
+    m = _DECODE_RE.search(cfg_name)
+    if m:
+        final_decode = "dual"
+        if m.group(2):
+            schedule = "adacad"
+        else:
+            relay_weight = float(m.group(1))
+        cfg_name = cfg_name[: m.start()]
     replicate = 0
     m = _REPLICATE_RE.search(cfg_name)
     if m:
@@ -296,7 +309,9 @@ def parse_config_variants(cfg_name: str) -> dict:
         base_name = base_name[: -len("_neutral")]
         neutral = True
     return {"base": base_name, "pool_key": pool_key, "audit_mode": audit_mode,
-            "nopass": nopass, "neutral": neutral, "replicate": replicate}
+            "nopass": nopass, "neutral": neutral, "replicate": replicate,
+            "final_decode": final_decode, "relay_weight": relay_weight,
+            "relay_weight_schedule": schedule}
 
 
 def parse_audit_config_name(cfg_name: str):
@@ -527,6 +542,8 @@ class Evaluator:
         variants = parse_config_variants(cfg_name)
         base_name, pool_key, audit_mode, nopass = parse_audit_config_name(cfg_name)
         receiver_sees_passages = not nopass
+        if variants["final_decode"] != "standard" and base_name in TEXT_BASES:
+            raise ValueError(f"{cfg_name!r}: __rw/__adacad decode suffixes apply to KV-relay configs only")
         prompt_set_name = f"{dataset}_neutral" if variants["neutral"] else dataset
         if prompt_set_name not in PROMPT_SETS:
             raise ValueError(f"{cfg_name!r}: no prompt set {prompt_set_name!r}")
@@ -591,6 +608,10 @@ class Evaluator:
         preset.audit_donor_seed = getattr(self, "_audit_donor_seed", 0)
         preset.audit_pad_len = getattr(self, "_audit_pad_len", preset.audit_pad_len)
         preset.audit_gap_len = getattr(self, "_audit_gap_len", preset.audit_gap_len)
+        preset.final_decode = variants["final_decode"]
+        preset.relay_weight = variants["relay_weight"]
+        preset.relay_weight_schedule = variants["relay_weight_schedule"]
+        preset.reliance_counterfactual = getattr(self, "_reliance_counterfactual", "removed")
         self._apply_arch(preset, arch)
         if preset.use_layer_selection or preset.compression_mode == "adaptive":
             preset.profile_path = profile_path
@@ -682,6 +703,7 @@ class Evaluator:
                        audit_pool_size: int = AUDIT_MISMATCHED_POOL_SIZE,
                        donor_assignment: str = "legacy", n_donor_replicates: int = 3,
                        audit_pad_len: int = 512, audit_gap_len: int = 512,
+                       reliance_counterfactual: str = "removed",
                        run_metadata: Optional[dict] = None):
         """donor_assignment: "legacy" (order-dependent rng draw; reproduces
         every historical run) or "balanced" (build_donor_schedule: the same
@@ -694,6 +716,7 @@ class Evaluator:
         self._audit_donor_seed = audit_donor_seed
         self._audit_pad_len = audit_pad_len
         self._audit_gap_len = audit_gap_len
+        self._reliance_counterfactual = reliance_counterfactual
         if donor_assignment not in ("legacy", "balanced"):
             raise ValueError(f"donor_assignment must be legacy/balanced, got {donor_assignment!r}")
         if configs_to_run is None:
@@ -758,6 +781,7 @@ class Evaluator:
             "donor_assignment": donor_assignment, "n_donor_replicates": n_donor_replicates,
             "audit_donor_seed": audit_donor_seed, "audit_pool_size": audit_pool_size,
             "audit_pad_len": audit_pad_len, "audit_gap_len": audit_gap_len,
+            "reliance_counterfactual": reliance_counterfactual,
             "n_samples": n_samples, "configs": list(configs_to_run),
             **(run_metadata or {})})
 
@@ -941,6 +965,9 @@ class Evaluator:
                                 "offset_logs":list(pipe.last_run_offset_logs),
                                 "audit_logs":list(getattr(pipe, "last_run_audit_logs", [])),
                                 "hop_logs":list(getattr(pipe, "last_run_hop_logs", []))})
+                            ds = getattr(r, "dual_stream", None)
+                            if ds is not None:
+                                per_sample[-1]["dual_stream"] = ds
                             rel = getattr(r, "cache_reliance", None)
                             if rel is not None:
                                 pred_nc, ok_nc, f1_nc = score_sample(dataset_name, rel.answer_no_cache, gold)

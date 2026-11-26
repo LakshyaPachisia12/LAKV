@@ -228,7 +228,8 @@ def test_parse_config_variants():
     from lakv.evaluator import parse_config_variants, parse_audit_config_name
     p = parse_config_variants("A_neutral_nopass_audit_mismatched_natural__d2")
     assert p == {"base": "A", "pool_key": "A_neutral_nopass", "audit_mode": "mismatched_natural",
-                 "nopass": True, "neutral": True, "replicate": 2}
+                 "nopass": True, "neutral": True, "replicate": 2,
+                 "final_decode": "standard", "relay_weight": 1.0, "relay_weight_schedule": "fixed"}
     assert parse_config_variants("A_audit_mismatched")["audit_mode"] == "mismatched"
     assert parse_config_variants("A_audit_real_zero_tail")["audit_mode"] == "real_zero_tail"
     # historical names unchanged

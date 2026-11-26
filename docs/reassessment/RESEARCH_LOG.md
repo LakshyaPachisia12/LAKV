@@ -7,6 +7,81 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-11-26 (later): committed; gate built; Findings 7/8 withdrawn
+
+**Decisions (user: "lets do all this")**
+- D-1 done. Everything is committed on the new branch `feat/mask-relay` as
+  `62baedf` (off `feat/research-extensions`), with the three mask-vs-zero
+  result files force-added as proof of runs.
+- D-2 approved: build the relay gate (C1). The kill criterion stays as
+  pre-registered.
+
+**Bug found and fixed (no saved result affected)**
+- `_measure_cache_reliance` ran inside the span-mask context. Its no-cache
+  counterfactual therefore also got the span mask: with no cache, span
+  [0, injected_len) covers the receiver's own prompt.
+- It affected only `--measure_cache_reliance` combined with C_mask, D_mask
+  or the masked audit. No saved run used that combination (checked argv
+  in the three mask runs).
+- Fixed: the mask now applies only to the with-cache passes.
+- Regression test `test_reliance_counterfactual_ignores_span_mask` fails
+  when the old wrapping is put back, and passes with the fix.
+
+**Built (CPU-tested; 255 tests pass)**
+- `lakv/relay_gate.py`:
+  - step features (JSD, entropies, top-1 agreement and probabilities);
+  - token-level mixing (1−w)·log p_off + w·log p_relay, with a
+    plausibility filter for w > 1, plus the AdaCAD schedule w_t = 1 + JSD_t;
+  - cross-validated item-level gate (numpy logistic and a single-feature
+    threshold), bootstrap CI against the best fixed policy, and
+    `passes_kill_criterion`.
+- `LAKVPipeline._generate_dual_stream`:
+  - the relay stream and an all-layers-masked off stream decoded in
+    lockstep;
+  - tested: w=1 reproduces ordinary relay decoding, and w=0 reproduces the
+    masked-audit decode.
+- Config suffixes `__rw<w>` and `__adacad` (final hop only); per-sample
+  `dual_stream` records.
+- `--reliance_counterfactual masked`: a same-position no-relay
+  counterfactual for `--measure_cache_reliance`. The default is unchanged.
+- `scripts/fit_relay_gate.py`: gate evaluation per model, and the
+  kill-criterion verdict across models.
+- `scripts/zero_slot_attention.py`: N4, the attention mass on zero-filled
+  vs real vs masked relay slots.
+
+**Re-examined from saved data (R-008)**
+- Finding 7: withdrawn.
+- Finding 8: withdrawn as an architecture claim; it was a zero-fill symptom
+  on both sensitive models.
+- Findings 14 and 19: need a rerun on C_mask/D_mask.
+
+**Design choices for the gate pilot (state them in the paper)**
+- Base relay = `A`, passages visible (the setting where relay helps on some
+  items and hurts on others; R-003). With passages hidden the gate is
+  trivial: always relay.
+- Dev = items 0–99. Any later confirmation must use fresh items (100+),
+  never refit on them.
+- Pre-transmission features (sender confidence, receiver-alone confidence
+  before decoding) are **not built**. The gate currently uses features
+  available only after both streams decode, so its cost is about two
+  final-hop decodes. Any latency claim needs end-to-end measurement.
+- Novelty check still owed before claiming the token-level variants: AdaCAD
+  and CAD already do context-vs-no-context contrast for text. Our
+  difference is that the "context" is a relayed KV cache with an exact
+  masked counterfactual. It is a baseline as much as a method.
+
+**GPU commands handed to the user:** see the reply of this date. They are
+also listed here so they don't get lost:
+1. Gate pilot, Qwen2.5 (about 1.2 h): `--configs A A__rw1 A__rw0 A__rw1.5
+   A__adacad`, output `results/gate/qwen25`.
+2. N4 attention mass, three models, n=20 (about 15 min each): `--configs A C
+   C_mask --measure_cache_reliance`, output `results/n4/<model>`.
+3. D_mask vs B_int4_kivi, same run (about 1 h).
+4. Mistral audit on masked configs, n=50 (about 45 min): `C_mask
+   C_mask_audit_masked C_mask_audit_mismatched_natural D_mask
+   D_mask_audit_masked D_mask_audit_mismatched_natural`, with balanced
+   donors.
+
 ## 2026-11-26: mask-vs-zero replicated on Qwen2.5 and Qwen3 (R-005, R-006, R-007)
 
 **What happened**

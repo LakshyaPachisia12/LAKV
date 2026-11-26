@@ -314,6 +314,23 @@ class PipelineConfig:
     # example. Off by default: every existing preset is unchanged.
     measure_cache_reliance: bool = False
     reliance_attention: bool = True
+    # What "without the cache" means for measure_cache_reliance:
+    #   "removed" (default, unchanged): the receiver runs with no cache at
+    #     all, so its prompt starts at position 0 instead of cache_len.
+    #   "masked": the cache stays in place but is masked in every layer
+    #     (lakv/span_mask.py) -- the exact no-relay counterfactual at the
+    #     SAME positions, which is what the relay gate compares against.
+    reliance_counterfactual: str = "removed"
+    # Final-hop decoding (relay gate, lakv/relay_gate.py). "standard" =
+    # every existing preset. "dual" runs a relay stream and an off stream
+    # (relay masked in every layer) in lockstep and decodes from
+    # (1 - w) log p_off + w log p_relay, logging per-step divergence
+    # features. relay_weight_schedule "fixed" uses relay_weight; "adacad"
+    # uses w_t = 1 + JSD_t. plausibility_alpha applies only when w > 1.
+    final_decode: str = "standard"
+    relay_weight: float = 1.0
+    relay_weight_schedule: str = "fixed"
+    plausibility_alpha: float = 0.1
     _custom_layer_indices: Optional[List[int]] = None  # ablation: override tier selection
     # Off by default: the exemplars measurably grow the Reasoner's prompt (and
     # therefore its KV cache — Config A's KV/hop went 37.6MB -> 56.7MB with
@@ -360,6 +377,7 @@ class RunResult:
     finalizer_latency_seconds: float = 0.0  # wall-clock time for the last agent's generation call only
     confidence: Optional[ConfidenceStats] = None  # only set when PipelineConfig.capture_confidence
     cache_reliance: Optional[CacheReliance] = None  # only set when PipelineConfig.measure_cache_reliance
+    dual_stream: Optional[dict] = None  # only set when PipelineConfig.final_decode == "dual"
 
 
 # ─── pipeline ─────────────────────────────────────────────────────────────────
@@ -542,6 +560,7 @@ class LAKVPipeline:
         answer = ""
         confidence: Optional[ConfidenceStats] = None
         cache_reliance: Optional[CacheReliance] = None
+        dual_stream: Optional[dict] = None
         finalizer_latency = 0.0
         q_key = make_key(question)
         self.last_run_offset_logs = []
@@ -674,27 +693,38 @@ class LAKVPipeline:
                 if torch.cuda.is_available():
                     torch.cuda.synchronize()
                 _t0 = time.perf_counter()
-                with relay_span_mask(self.model, layer_spans):
-                    answer, confidence = self._generate(
-                        input_ids,
-                        injected_kv_tuple,
+                if self.config.final_decode == "dual" and injected_kv_tuple is not None:
+                    answer, dual_stream = self._generate_dual_stream(
+                        input_ids, injected_kv_tuple, layer_spans,
                         max_new_tokens=self.config.final_max_new_tokens,
                         position_offset=gen_offset,
-                        receiver_prompt_len=input_ids.shape[1],
-                        capture_confidence=self.config.capture_confidence,
-                        force_manual_decode=force_manual,
                     )
+                    hop_log["final_decode"] = "dual"
+                else:
+                    with relay_span_mask(self.model, layer_spans):
+                        answer, confidence = self._generate(
+                            input_ids,
+                            injected_kv_tuple,
+                            max_new_tokens=self.config.final_max_new_tokens,
+                            position_offset=gen_offset,
+                            receiver_prompt_len=input_ids.shape[1],
+                            capture_confidence=self.config.capture_confidence,
+                            force_manual_decode=force_manual,
+                        )
                 if torch.cuda.is_available():
                     torch.cuda.synchronize()
                 finalizer_latency = time.perf_counter() - _t0
                 # Measured AFTER the latency timer so reliance bookkeeping
                 # never inflates reported finalizer latency.
+                # Not wrapped in relay_span_mask: the no-cache counterfactual
+                # must not see the span mask (with no cache, span [0, inj)
+                # would cover the receiver's OWN prompt). The method applies
+                # layer_spans itself, to the with-cache passes only.
                 if self.config.measure_cache_reliance and injected_kv_tuple is not None:
-                    with relay_span_mask(self.model, layer_spans):
-                        cache_reliance = self._measure_cache_reliance(
-                            input_ids, injected_kv_tuple, answer,
-                            position_offset=gen_offset,
-                        )
+                    cache_reliance = self._measure_cache_reliance(
+                        input_ids, injected_kv_tuple, answer,
+                        position_offset=gen_offset, layer_spans=layer_spans,
+                    )
 
             else:
                 # Intermediate agent: generate reasoning, KV includes generated tokens
@@ -842,6 +872,7 @@ class LAKVPipeline:
             finalizer_latency_seconds=finalizer_latency,
             confidence=confidence,
             cache_reliance=cache_reliance,
+            dual_stream=dual_stream,
         )
 
     def _prompt_len_for_agent(self, question: str, prompts: List[str], agent_idx: int) -> int:
@@ -1206,19 +1237,38 @@ class LAKVPipeline:
         injected_kv_tuple: tuple,
         answer: str,
         position_offset: int = 0,
+        layer_spans: Optional[Dict[int, object]] = None,
     ) -> CacheReliance:
         """Did the last agent use the relayed cache or its own knowledge?
         See lakv/cache_reliance.py for what each field can and cannot show.
 
         Positions mirror _generate exactly: the receiver prompt starts at
         cache_len + position_offset and the answer continues right after it.
+
+        layer_spans: the span mask the real decode ran under (C_mask/D_mask,
+        masked audit). Applied to the WITH-cache passes only. The
+        counterfactual is chosen by config.reliance_counterfactual:
+        "removed" runs with no cache (positions from 0) and no span mask;
+        "masked" keeps the cache but masks it in every layer (same positions).
         """
         cache_len = injected_kv_tuple[0][0].shape[2]
         prompt_len = input_ids.shape[1]
+        cf = self.config.reliance_counterfactual
+        if cf not in ("removed", "masked"):
+            raise ValueError(f"reliance_counterfactual must be 'removed' or 'masked', got {cf!r}")
+        all_spans = {L: (0, cache_len) for L in range(len(injected_kv_tuple))}
 
-        # (1) Counterfactual: same receiver, same prompt, relayed cache removed.
-        answer_no_cache, _ = self._generate(
-            input_ids, None, max_new_tokens=self.config.final_max_new_tokens)
+        # (1) Counterfactual answer: same receiver, same prompt, no relay.
+        if cf == "removed":
+            answer_no_cache, _ = self._generate(
+                input_ids, None, max_new_tokens=self.config.final_max_new_tokens)
+        else:
+            with relay_span_mask(self.model, all_spans):
+                answer_no_cache, _ = self._generate(
+                    input_ids, injected_kv_tuple,
+                    max_new_tokens=self.config.final_max_new_tokens,
+                    position_offset=position_offset,
+                    receiver_prompt_len=prompt_len)
         rel = CacheReliance(answer_no_cache=answer_no_cache,
                             cache_len=cache_len, prompt_len=prompt_len)
 
@@ -1230,63 +1280,191 @@ class LAKVPipeline:
             return rel
         targets = ans_ids[0]
 
-        # (2a) Teacher-forced log-prob of the produced answer WITHOUT the cache.
-        with torch.no_grad():
-            out = self.model(input_ids=torch.cat([input_ids, ans_ids], dim=1), use_cache=False)
-        logits_wo = out.logits[0, prompt_len - 1: prompt_len - 1 + n_ans]
+        # (2a) Teacher-forced log-prob of the produced answer WITHOUT the relay.
+        if cf == "removed":
+            with torch.no_grad():
+                out = self.model(input_ids=torch.cat([input_ids, ans_ids], dim=1), use_cache=False)
+            logits_wo = out.logits[0, prompt_len - 1: prompt_len - 1 + n_ans]
+        else:
+            logits_wo, _ = self._teacher_forced_with_cache(
+                input_ids, injected_kv_tuple, ans_ids, position_offset, all_spans, want_attn=False)
         rel.logprob_without_cache = mean_token_logprob(logits_wo, targets)
 
-        # (2b) ... and WITH the cache: prime over the prompt (sdpa, no
-        # attentions -- that would be cache_len x prompt_len per head per
-        # layer), then score the answer tokens in a second pass, which is
-        # the only place attention rows are needed.
-        position_start = cache_len + position_offset
-        with torch.no_grad():
-            out1 = self.model(
-                input_ids=input_ids,
-                past_key_values=self._to_dynamic_cache(injected_kv_tuple),
-                position_ids=torch.arange(position_start, position_start + prompt_len,
-                                          device=self.device).unsqueeze(0),
-                attention_mask=torch.ones((1, cache_len + prompt_len),
-                                          dtype=torch.long, device=self.device),
-                use_cache=True,
-            )
-        logit_rows = [out1.logits[0, -1:]]  # predicts targets[0]
-
-        want_attn = bool(self.config.reliance_attention)
-        prev_impl = getattr(self.model.config, "_attn_implementation", None)
-        switched = False
-        if want_attn and prev_impl != "eager":
-            try:
-                self.model.set_attn_implementation("eager")
-                switched = True
-            except Exception:
-                want_attn = False  # backend can't return attentions; skip, don't fail the run
-        ans_start = position_start + prompt_len
-        try:
-            with torch.no_grad():
-                out2 = self.model(
-                    input_ids=ans_ids,
-                    past_key_values=out1.past_key_values,
-                    position_ids=torch.arange(ans_start, ans_start + n_ans,
-                                              device=self.device).unsqueeze(0),
-                    attention_mask=torch.ones((1, cache_len + prompt_len + n_ans),
-                                              dtype=torch.long, device=self.device),
-                    use_cache=True,
-                    output_attentions=want_attn,
-                )
-        finally:
-            if switched:
-                self.model.set_attn_implementation(prev_impl)
-        if n_ans > 1:
-            logit_rows.append(out2.logits[0, :n_ans - 1])
-        rel.logprob_with_cache = mean_token_logprob(torch.cat(logit_rows, dim=0), targets)
+        # (2b) ... and WITH the relay, under the real decode's span mask.
+        logits_w, attns = self._teacher_forced_with_cache(
+            input_ids, injected_kv_tuple, ans_ids, position_offset, layer_spans,
+            want_attn=bool(self.config.reliance_attention))
+        rel.logprob_with_cache = mean_token_logprob(logits_w, targets)
         rel.logprob_gain = rel.logprob_with_cache - rel.logprob_without_cache
-
-        attns = [a for a in (getattr(out2, "attentions", None) or []) if a is not None]
-        if want_attn and attns:
+        if attns:
             rel.attn_mass_on_cache, rel.attn_mass_per_layer = attention_mass_on_prefix(attns, cache_len)
         return rel
+
+    def _teacher_forced_with_cache(
+        self,
+        input_ids: torch.Tensor,
+        injected_kv_tuple: tuple,
+        ans_ids: torch.Tensor,
+        position_offset: int,
+        layer_spans: Optional[Dict[int, object]],
+        want_attn: bool,
+    ):
+        """Logits predicting each answer token (rows aligned to ans_ids[0]),
+        with the injected cache in place and layer_spans masked. Primes over
+        the prompt (sdpa, no attentions: cache_len x prompt_len per head per
+        layer would be large), then scores the answer tokens in a second pass,
+        the only place attention rows are needed. Returns (logits [n_ans, V],
+        list of attention tensors, possibly empty)."""
+        cache_len = injected_kv_tuple[0][0].shape[2]
+        prompt_len = input_ids.shape[1]
+        n_ans = ans_ids.shape[1]
+        position_start = cache_len + position_offset
+        with relay_span_mask(self.model, layer_spans):
+            with torch.no_grad():
+                out1 = self.model(
+                    input_ids=input_ids,
+                    past_key_values=self._to_dynamic_cache(injected_kv_tuple),
+                    position_ids=torch.arange(position_start, position_start + prompt_len,
+                                              device=self.device).unsqueeze(0),
+                    attention_mask=torch.ones((1, cache_len + prompt_len),
+                                              dtype=torch.long, device=self.device),
+                    use_cache=True,
+                )
+            logit_rows = [out1.logits[0, -1:]]  # predicts ans_ids[0, 0]
+
+            prev_impl = getattr(self.model.config, "_attn_implementation", None)
+            switched = False
+            if want_attn and prev_impl != "eager":
+                try:
+                    self.model.set_attn_implementation("eager")
+                    switched = True
+                except Exception:
+                    want_attn = False  # backend can't return attentions; skip, don't fail the run
+            ans_start = position_start + prompt_len
+            try:
+                with torch.no_grad():
+                    out2 = self.model(
+                        input_ids=ans_ids,
+                        past_key_values=out1.past_key_values,
+                        position_ids=torch.arange(ans_start, ans_start + n_ans,
+                                                  device=self.device).unsqueeze(0),
+                        attention_mask=torch.ones((1, cache_len + prompt_len + n_ans),
+                                                  dtype=torch.long, device=self.device),
+                        use_cache=True,
+                        output_attentions=want_attn,
+                    )
+            finally:
+                if switched:
+                    self.model.set_attn_implementation(prev_impl)
+        if n_ans > 1:
+            logit_rows.append(out2.logits[0, :n_ans - 1])
+        attns = []
+        if want_attn:
+            attns = [a for a in (getattr(out2, "attentions", None) or []) if a is not None]
+        return torch.cat(logit_rows, dim=0), attns
+
+    def _generate_dual_stream(
+        self,
+        input_ids: torch.Tensor,
+        injected_kv_tuple: tuple,
+        layer_spans: Optional[Dict[int, object]],
+        max_new_tokens: Optional[int] = None,
+        position_offset: int = 0,
+    ) -> Tuple[str, dict]:
+        """Final-hop decode from two streams in lockstep (lakv/relay_gate.py).
+
+        Relay stream: the injected cache under the config's own span mask
+        (layer_spans; empty for A). Off stream: the same cache masked in
+        EVERY layer, the exact no-relay counterfactual at the same positions.
+        Each step combines (1 - w) log p_off + w log p_relay after applying
+        the repetition penalty to each stream's raw logits, so w == 1
+        reproduces ordinary relay decoding token for token and w == 0
+        reproduces the all-layers-masked decode. Greedy only.
+
+        Returns (answer, info): schedule, weights, aggregated step features
+        and token count.
+        """
+        from lakv.relay_gate import (step_features, combine_logprobs,
+                                     adacad_weight, aggregate_step_features)
+        if position_offset != 0:
+            raise ValueError("dual-stream decode does not support position_offset != 0 (E configs)")
+        if self.config.generation_kwargs.get("do_sample", False):
+            raise ValueError("dual-stream decode is greedy only")
+        schedule = self.config.relay_weight_schedule
+        if schedule not in ("fixed", "adacad"):
+            raise ValueError(f"relay_weight_schedule must be 'fixed' or 'adacad', got {schedule!r}")
+        if max_new_tokens is None:
+            max_new_tokens = self.config.final_max_new_tokens
+        eos_ids = self._eos_ids
+        cache_len = injected_kv_tuple[0][0].shape[2]
+        prompt_len = input_ids.shape[1]
+        all_spans = {L: (0, cache_len) for L in range(len(injected_kv_tuple))}
+        relay_spans = dict(layer_spans or {})
+        pos = cache_len + position_offset
+
+        def prime(spans):
+            with relay_span_mask(self.model, spans), torch.no_grad():
+                out = self.model(
+                    input_ids=input_ids,
+                    past_key_values=self._to_dynamic_cache(injected_kv_tuple),
+                    position_ids=torch.arange(pos, pos + prompt_len, device=self.device).unsqueeze(0),
+                    attention_mask=torch.ones((1, cache_len + prompt_len), dtype=torch.long, device=self.device),
+                    use_cache=True,
+                )
+            return out.past_key_values, out.logits[:, -1, :]
+
+        def advance(cache, spans, tok, cur):
+            with relay_span_mask(self.model, spans), torch.no_grad():
+                out = self.model(
+                    input_ids=tok, past_key_values=cache,
+                    position_ids=torch.tensor([[cur]], device=self.device),
+                    attention_mask=torch.ones((1, cur + 1), dtype=torch.long, device=self.device),
+                    use_cache=True,
+                )
+            return out.past_key_values, out.logits[:, -1, :]
+
+        rep = float(self.config.generation_kwargs.get("repetition_penalty", 1.0))
+
+        def penalise(logits, generated):
+            if rep == 1.0 or not generated:
+                return logits
+            ids = torch.tensor(sorted(set(generated)), device=logits.device, dtype=torch.long)
+            seen = logits[0, ids]
+            logits = logits.clone()
+            logits[0, ids] = torch.where(seen < 0, seen * rep, seen / rep)
+            return logits
+
+        cache_r, logits_r = prime(relay_spans)
+        cache_m, logits_m = prime(all_spans)
+        cur = pos + prompt_len
+        generated: List[int] = []
+        feats: List[dict] = []
+        weights: List[float] = []
+        for _ in range(max_new_tokens):
+            lr = penalise(logits_r, generated)
+            lm = penalise(logits_m, generated)
+            f = step_features(lr[0], lm[0])
+            w = adacad_weight(f["jsd"]) if schedule == "adacad" else float(self.config.relay_weight)
+            tok_id = int(combine_logprobs(lr, lm, w, self.config.plausibility_alpha).argmax(-1).item())
+            if tok_id in eos_ids:
+                break
+            feats.append(f)
+            weights.append(w)
+            generated.append(tok_id)
+            tok = torch.tensor([[tok_id]], device=self.device)
+            cache_r, logits_r = advance(cache_r, relay_spans, tok, cur)
+            cache_m, logits_m = advance(cache_m, all_spans, tok, cur)
+            cur += 1
+
+        info = {
+            "schedule": schedule,
+            "relay_weight": float(self.config.relay_weight) if schedule == "fixed" else None,
+            "plausibility_alpha": float(self.config.plausibility_alpha),
+            "mean_weight": float(sum(weights) / len(weights)) if weights else None,
+            "n_tokens": len(generated),
+            "features": aggregate_step_features(feats),
+        }
+        return self.tokenizer.decode(generated, skip_special_tokens=True), info
 
     def _generate_intermediate(
         self,

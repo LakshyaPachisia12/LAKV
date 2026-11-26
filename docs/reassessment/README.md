@@ -19,6 +19,8 @@ claim are withdrawn** (your decision, 2026-11-25).
 | `RESULTS_LOG.md` | **every verified result, paper-ready** (run directory, command, tables, statistics, checks, caveats) |
 | `RESEARCH_LOG.md` | running log of discussions and decisions |
 | `DELIVERABLE_1_AUDIT_AND_ROADMAP.md` | **start here**: audit, reviewer→action matrix, ranked contributions, primary direction, staged roadmap, registry, compute estimate, decisions |
+| `../../lakv/relay_gate.py`, `../../scripts/fit_relay_gate.py` | relay gate (C1): dual-stream decode (`__rw<w>`, `__adacad` suffixes), CV gate, kill criterion |
+| `../../scripts/zero_slot_attention.py` | N4: attention mass on zero-filled vs real vs masked relay slots |
 | `NEW_DIRECTIONS.md` | mask-don't-zero (built), relay-contrastive decoding, gate, layer/segment/dose-response observations, transcript control (built), GPU commands |
 
 ## Reproduce Phase 0 (CPU; reads `results/` only)

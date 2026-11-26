@@ -263,6 +263,7 @@ def mode_experiment(args):
         n_donor_replicates=args.n_donor_replicates,
         audit_pad_len=args.audit_pad_len,
         audit_gap_len=args.audit_gap_len,
+        reliance_counterfactual=args.reliance_counterfactual,
         run_metadata=run_metadata,
     )
 
@@ -299,6 +300,10 @@ def main():
                         help="For KV-relay configs: per example, also answer WITHOUT the relayed "
                              "cache and record log-prob gain + attention mass on the cache "
                              "(lakv/cache_reliance.py). Adds ~1 generation + 2 scoring passes per example.")
+    parser.add_argument("--reliance_counterfactual", choices=["removed", "masked"], default="removed",
+                        help="What --measure_cache_reliance compares against: 'removed' (no cache, "
+                             "positions from 0; default, unchanged) or 'masked' (cache kept, masked in "
+                             "every layer: the exact no-relay counterfactual at the same positions).")
     parser.add_argument("--audit_donor_seed", type=int, default=0,
                         help="Seed for the mismatched-condition donor draw (default 0 reproduces all "
                              "earlier runs). Use 1, 2, ... with separate --output_dir for a "

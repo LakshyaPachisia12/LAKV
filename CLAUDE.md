@@ -133,6 +133,20 @@ essentially no accuracy cost.
 
 ## Research-extensions findings (branch `feat/research-extensions`, as of 2026-09-07)
 
+> **2026-11-26 reassessment: read `docs/reassessment/RESULTS_LOG.md` first.**
+> Zero-filling dropped layers (C/D) turned out to cause most of their cost.
+> Masking the dropped layers (`C_mask`/`D_mask`) instead recovers +27 points
+> on Mistral and +19 on Qwen2.5, with no change on Qwen3 (R-004 to R-007).
+> As a result:
+> - **Finding 3 is replaced by R-007:** zero-fill sensitivity is what
+>   depends on architecture, not layer-selection cost.
+> - **Findings 7 and 8 are withdrawn (R-008).**
+> - **Findings 14 and 19 must not be cited** until rerun on the masked
+>   configs.
+>
+> The 30/23-point wrong-cache harm claim was withdrawn earlier (Phase 0
+> zero-padding artifact). Branch: `feat/mask-relay`.
+
 The table above (2026-09-04) predates a real bug fix (`repetition_penalty`
 was being force-disabled on both decode paths instead of applied
 consistently — see git history on this branch) and predates any paired

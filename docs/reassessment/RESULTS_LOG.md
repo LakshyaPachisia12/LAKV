@@ -21,6 +21,69 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-008 Findings 7 and 8 re-checked under masking (CPU, from the R-004–R-006 runs)
+
+No new GPU run. Recomputed from the three `results/mask_vs_zero/` runs (same
+100 items per model).
+
+**Finding 7 ("calibration confidence points the wrong way").** Tier
+separation is from the profiles (as in CLAUDE.md). Degradation = A − config,
+mean F1 points, from these runs.
+
+| Model | Tier separation | A − D (zero-fill) | A − D_mask | A − C_mask |
+|---|---|---|---|---|
+| Qwen2.5 | 0.491 | +7.2 | −5.1 | −5.6 |
+| Qwen3 | 0.591 | +0.6 | +2.1 | +1.1 |
+| Mistral | 0.673 | +25.2 | +8.7 | +2.0 |
+
+- The original claim: Mistral's calibration looks most decisive, yet Mistral
+  degrades most, so confidence "points the wrong way".
+- Under masking, the degradation ranking matches the separation ranking
+  exactly (Spearman 1.0 for both masked columns), the opposite of the
+  claim. Neither direction means anything: with 3 models, a perfect rank
+  match happens by chance 1 time in 6.
+- **Status: Finding 7 is withdrawn.** It was a statement about zero-fill
+  damage. With 3 models it was never testable as a correlation.
+
+**Finding 8 ("failures differ in kind across architectures").** Length of
+*wrong* answers (characters):
+
+| Model | Config | n wrong | Mean | Median | > 150 chars | Max |
+|---|---|---|---|---|---|---|
+| Mistral | A | 47 | 23.2 | 16 | 0.0% | 99 |
+| Mistral | C (zero) | 77 | 83.1 | 16 | 5.2% | 2052 |
+| Mistral | C_mask | 50 | 16.7 | 12.5 | 2.0% | 154 |
+| Mistral | D (zero) | 73 | 73.4 | 17 | 9.6% | 1454 |
+| Mistral | D_mask | 56 | 16.5 | 13 | 0.0% | 85 |
+| Qwen2.5 | A | 44 | 15.5 | 13 | 0.0% | 44 |
+| Qwen2.5 | C (zero) | 57 | 49.1 | 13 | 1.8% | 1558 |
+| Qwen2.5 | C_mask | 38 | 21.2 | 15 | 0.0% | 147 |
+| Qwen2.5 | D (zero) | 50 | 17.7 | 10 | 2.0% | 205 |
+| Qwen2.5 | D_mask | 39 | 16.3 | 13 | 0.0% | 44 |
+| Qwen3 | A | 37 | 17.4 | 13 | 0.0% | 55 |
+| Qwen3 | C (zero) | 37 | 22.0 | 14 | 0.0% | 103 |
+| Qwen3 | C_mask | 39 | 31.1 | 18 | 2.6% | 199 |
+| Qwen3 | D (zero) | 40 | 22.1 | 15 | 0.0% | 105 |
+| Qwen3 | D_mask | 40 | 28.6 | 17 | 2.5% | 199 |
+
+- Mistral's long fabricated tails (Finding 8's evidence: mean ~109 chars,
+  max 1454) appear only under zero-fill. Masked Mistral failures are as
+  short as Qwen's.
+- Qwen2.5's zero-filled C shows the same long tail (max 1558). So this is
+  not a Mistral property at all.
+- **Status: Finding 8 is withdrawn as an architecture claim.** Restated:
+  zero-filled layers induce long, fabricated answers on the models that
+  are sensitive to zero-fill (R-007). Medians barely move; the effect is
+  in the tail.
+
+**Findings 14 and 19** (Mistral C/D causal audits "attenuated" because of
+a degraded baseline): the degraded baseline was zero-fill. They need the
+audit rerun on `C_mask`/`D_mask` with valid controls (`masked`,
+`mismatched_natural`). The command is in RESEARCH_LOG 2026-11-26. **Status:
+do not cite until rerun.**
+
+---
+
 ## R-007 Mask vs zero-fill across three models (synthesis of R-004, R-005, R-006)
 
 Same 100 HotpotQA items, same configs, each model with its own calibration
