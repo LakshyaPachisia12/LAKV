@@ -40,3 +40,35 @@ def test_timeout_holm_pairs_family():
     th = _load("timeout_holm")
     assert len(th.PAIRS) == 8
     assert ("zeroed", "random") in th.PAIRS
+
+
+def test_power_c8_observed_rates():
+    pc = _load("power_c8")
+    audit = {"vs_real": {"none": {"as_wrong": {"a_only": 5, "b_only": 1, "n": 50}},
+                         "wrong (length-matched)": {"as_wrong": {"a_only": 2, "b_only": 2, "n": 48}}}}
+    rows = pc.observed_rates(audit)
+    assert rows[0]["d"] == 0.12
+    assert rows[1]["d"] == 4 / 48
+    assert rows[0]["d_low"] < 0.12 < rows[0]["d_high"]
+
+
+def test_power_c8_scenario_cell_and_text():
+    pc = _load("power_c8")
+    assert pc.scenario_cell(0.05, 0.10, seed=0) == {"feasible": False}
+    assert pc.cell_text({"feasible": False}).startswith("impossible")
+    cell = pc.scenario_cell(0.2, 0.10, seed=0)
+    assert cell["exact_power"] >= 0.8
+    assert cell_text_has_n(pc, cell)
+
+
+def cell_text_has_n(pc, cell):
+    return pc.cell_text(cell).startswith(str(cell["n"]))
+
+
+def test_power_c8_render_states_small_sample():
+    pc = _load("power_c8")
+    observed = [{"label": "real vs none", "b": 5, "c": 1, "n": 50, "d": 0.12, "d_low": 0.045, "d_high": 0.243}]
+    table = [{"label": "real vs none", "d_name": "observed", "d": 0.12, "cells": [{"feasible": False}] * 4}]
+    text = pc.render(observed, table)
+    assert "small sample" in text
+    assert "| real vs none | 50 | 5 | 1 | 0.120 | [0.045, 0.243] |" in text
