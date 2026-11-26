@@ -14,7 +14,7 @@ PARITY_TESTS = ROOT / "tests" / "test_arm_parity.py"
 
 
 def section_5_table(text: str) -> str:
-    start = text.index("## 5. The 21 strict xfails")
+    start = text.index("## 5. The strict xfails")
     table_start = text.index("| Test | Runs |", start)
     table_end = text.index("\n\nCount of xfails that no decision covers", table_start)
     return text[table_start:table_end].strip()
@@ -29,7 +29,10 @@ def test_every_decision_and_the_flag_are_in_the_doc():
     text = DOC.read_text(encoding="utf-8")
     for number in range(1, 12):
         assert re.search(rf"\*\*D{number}\.", text) or f"D{number}" in text, number
-    assert "`--protocol v2`" in text and "default is `--protocol v1`" in text
+    assert "`--protocol v2`" in text and "The default is `--protocol v1`" in text
+    for switch in ("--fix_d3", "--fix_d1_hop0", "--fix_d1_receivers", "--fix_d4", "--fix_d2", "--rlm_cue", "--fix_d7",
+                   "--fix_d10", "--fix_d11", "--report_d9"):
+        assert f"`{switch}`" in text, switch
 
 
 def test_no_xfail_is_left_without_a_decision():
@@ -44,3 +47,10 @@ def test_every_step_row_names_its_gates():
     assert len(rows) == 9
     for row in rows:
         assert row.count("|") == 6
+
+
+def test_a1_v2_criteria_are_written_down_with_the_frozen_constants():
+    text = DOC.read_text(encoding="utf-8")
+    for needle in ("MAX_MEAN_KL_NATS", "MIN_TOP1_AGREEMENT_DECISIVE", "DECISIVE_MARGIN_LOGITS",
+                   "Answer agreement is reported, not gated", "Declared here, before any such run"):
+        assert needle in text, needle

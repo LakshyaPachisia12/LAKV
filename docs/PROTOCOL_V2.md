@@ -2,32 +2,71 @@
 
 Decisions of 2026-11-26, taken after `logs/ARM_PARITY.md` and written down before any of them is implemented. They
 apply the rule in `docs/ARM_PARITY_RULE.md`: arms may differ only in the cache content at the relay point. Decision
-labels D1 to D11 are the difference labels of `logs/ARM_PARITY.md`. This file records decisions, not results.
+labels D1 to D11 are the difference labels of `logs/ARM_PARITY.md`. This file records decisions, not results. It was
+amended once, the same day, with the rulings that settle the open points of its first version.
 
 The repetition-penalty rerun and the end-of-turn token test (`logs/GPU_RUN_PLAN.md`) are independent of this protocol
-and run on the v1 code.
+and run on the v1 code, from the frozen worktree `gpu-rerun`.
 
-## 1. The flag
+## 1. Switches
 
-Everything below sits behind `--protocol v2`. The default is `--protocol v1`, so every old run stays reproducible.
-Under v1 nothing changes, byte for byte.
+Every fix has its own switch. `--protocol v2` turns on the bundle. The default is `--protocol v1`: every switch off,
+and the pipeline behaves byte for byte as before (a golden-file test proves it on fixed inputs). Each switch is a
+boolean that can also be set on its own with v1 or switched off with v2, so a pilot can run one fix alone, cumulatively,
+or the whole bundle with one fix off.
+
+| Switch | Decision | Off (v1) | In the v2 bundle |
+|---|---|---|---|
+| `--fix_d3` | D3 | the sender's last sampled token and its stop token are not relayed; later prompts keep their BOS | on |
+| `--fix_d1_receivers` | D1, hops 1 and 2 | legacy penalty scope | on |
+| `--fix_d1_hop0` | D1, hop 0 | legacy penalty scope | on |
+| `--fix_d4` | D4 | the original system prompts | on (neutral set) |
+| `--fix_d2` | D2 | no filler arms | adds the `none_filler` arms |
+| `--rlm_cue` | D5 | `legacy` | `none`; the pilot also runs `legacy` and `neutral` |
+| `--fix_d7` | D7 | `text_agent` as it was | on |
+| `--fix_d10` | D10 | `llm_query` returns the child's text | on |
+| `--fix_d11` | D11 | unseeded random arm | on |
+| `--report_d9` | D9 | no report | on (adds output only) |
+
+Penalty 1.0 is a separate sensitivity setting (`--repetition_penalty 1.0`), not a switch.
 
 ## 2. Decisions
 
 **D3. Relay format.** The sender's turn is relayed together with its stop token. Later prompts are encoded without a
 second BOS. Mistral has a BOS only at position 0.
+- If a sender turn ended without a stop token because it hit the token cap, the stop token is appended anyway with one
+  extra forward pass, in every arm identically. That pass also carries the sender's last sampled token, which the old
+  convention never fed back, so no generated token is lost. The stop token appended is the tokenizer's own
+  `eos_token_id`. The number of capped hops is logged per cell.
+- The prompt keeps its BOS when no cache precedes it (the none arm). When any cache precedes it, real, wrong, zeroed,
+  random or padded, the BOS is dropped.
+- The stream convention changes: a relayed turn is its prompt plus all its generated tokens, stop token included. A1
+  and every donor pool must use the same convention (section 4). Pools built before the switch are not valid after it.
 
 **D1. Repetition penalty.** `repetition_penalty` stays 1.05. It is applied to the generated tokens of the current turn
 only, in every hop of every arm: the none arm, hop 0 and the text relay included. The first generated token is handled
 the same way in all arms. The legacy scope stays available behind a flag. Penalty 1.0 is added as a sensitivity
 setting.
+- Hop 0 and the receiver hops (1 and 2) have separate switches (`--fix_d1_hop0`, `--fix_d1_receivers`), so the parity fix
+  and the hop-0 change can be separated.
+- The RLM root's session-wide penalty is unchanged.
 
 **D4. Prompts.** One neutral system prompt per hop, shared by all arms, true for every arm.
+- The v2 primary is `PROMPT_SETS["hotpotqa_neutral"]` from branch `feat/mask-relay`, commit `62baedf`. It is copied in
+  with `git show`, not merged. The original prompts are the sensitivity run. Arms are compared only within one prompt
+  set.
 
 **D2. A none arm with the same positions.** Add the arm `none_filler`: same-length neutral filler tokens in place of the
 cache. Keep the plain `none` arm.
+- The real arm runs first. The filler length at each hop is the real arm's cache length for that question and hop.
+- Two fillers are tested.
 
-**D5. RLM decision cue.** All RLM arms run with `--no_kv_decision_cue`. The text arm is flagged (D6) and reported.
+**D5. RLM decision cue.** All RLM arms run with the cue switched off (`--no_kv_decision_cue`). The text arm is flagged
+(D6) and reported.
+- The pilot runs three variants: no cue, the legacy cue, and a neutral cue that is true in every arm. The proposed neutral
+  wording drops the first sentence of the legacy cue and keeps its conditional: "If you now have enough information to
+  answer the question, call final_answer(...) instead of checking more passages." It must be fixed before the pilot.
+- The timeout rate of every arm is recorded in every variant.
 
 **D7. Text relay.** `text_agent` gets the same penalty scope and the same token budget (512) as the kv arms.
 
@@ -42,21 +81,22 @@ uses the matched subset, and real vs none is reported on the full set as well.
 
 ## 3. Implementation order, and the gates of every step
 
-Order: D3, D1, D4, then D2 + D11 + D9 reporting, then the RLM items (D5, D7, D10). A step is finished only when all
-three gates in its row pass. Every step also keeps a v1 regression gate: with `--protocol v1` the pipeline's output on
-a fixed tiny-model question is token-for-token identical to a golden file captured before the step.
+Order: D3, D1, D4, then D2 + D11 + D9 reporting, then D5, D7 and D10 (D7 is the chain's text baseline, not RLM; it comes
+after D1 because it reuses its scope code). A step is finished only when all three gates in its row pass. Every step
+also keeps a v1 regression gate: with every switch off, the pipeline's output on fixed tiny-model inputs is identical to
+the golden file captured before the first switch was added (`tests/golden/pipeline_v1.json`).
 
 | Step | Decision | xfail tests that must flip to passing | A1 re-run that must still pass | n=100 pilot, old vs new, one cell |
 |---|---|---|---|---|
-| 1 | D3 | `test_every_relayed_sender_turn_ends_with_a_stop_token` (qwen, mistral); `test_no_bos_token_sits_in_the_middle_of_a_mistral_receiver_input` | Qwen2.5-3B fp32, Qwen3-1.7B fp32, Mistral bf16, all with the v2 stream convention (section 4) | Mistral 2Wiki: arms real, none, wrong; v1 reference = the saved cell |
-| 2 | D1 | `test_repetition_penalty_covers_the_same_tokens_in_every_arm` (qwen, mistral); `test_first_generated_token_is_picked_under_the_same_processors_in_every_arm` (qwen, mistral) | the same three, and now also at `--repetition_penalty 1.05`: the first A1 run in which the penalty scope is equal in the cache and text arms | Qwen2.5 HotpotQA: real, none, wrong, at 1.05 (v2 scope), plus the 1.0 sensitivity setting |
-| 3 | D4 | `test_every_sentence_in_the_receiver_prompt_is_true_for_every_arm` (qwen, mistral) | the same three (prompts change the streams) | Qwen2.5 HotpotQA: real, none, wrong; steps 1 and 2 on |
-| 4 | D2 | none flips; `test_receiver_tokens_start_at_the_same_position_in_every_arm` is retargeted to real vs `none_filler` and must then pass | the same three, plus a filler check: filler cache equals the same filler as text | Qwen2.5 HotpotQA: arms real, none, none_filler |
-| 5 | D11 | `test_random_arm_noise_is_reproducible` | Qwen2.5-3B fp32 only, as a regression check | none (it changes only the random arm's noise draw) |
-| 6 | D9 reporting | none flips; the two D9 tests become label checks (skipped questions listed; ratio within 5%) | none needed (reporting only) | none (no number changes) |
-| 7 | D7 | `test_text_relay_sets_the_same_repetition_penalty_as_the_kv_arms`; `test_text_relay_final_token_budget_equals_the_kv_arms` | the same three (shared scope code with step 2) | Qwen2.5 HotpotQA: text_agent, old vs new |
-| 8 | D5 | none flips; `test_rlm_decision_cue_is_true_in_every_kv_arm` is retargeted to "no cue token in any kv arm" and must then pass | Qwen2.5-3B fp32 only, as a regression check | Qwen2.5 HotpotQA, n=50 (no n=100 RLM reference exists): RLM ladder with and without the cue; record the timeout rate of every arm |
-| 9 | D10 | `test_child_text_cannot_reach_the_final_answer_in_a_zeroed_kv_arm` | Qwen2.5-3B fp32 only, as a regression check | the same n=50 RLM ladder, cumulative with step 8 |
+| 1 | D3 (`--fix_d3`) | `test_every_relayed_sender_turn_ends_with_a_stop_token` (qwen, mistral); `test_no_bos_token_sits_in_the_middle_of_a_mistral_receiver_input` | the A1 v2 variant (section 4) on Qwen2.5-3B fp32, Qwen3-1.7B fp32 and Mistral bf16 | Mistral 2Wiki: arms real, none, wrong; v1 reference = the saved cell; log the capped hops |
+| 2 | D1 (`--fix_d1_receivers`, then `--fix_d1_hop0`) | `test_repetition_penalty_covers_the_same_tokens_in_every_arm` (qwen, mistral); `test_first_generated_token_is_picked_under_the_same_processors_in_every_arm` (qwen, mistral) | the same three, and also at `--repetition_penalty 1.05`: the first A1 run in which the penalty scope is equal in the cache and text arms | Qwen2.5 HotpotQA: real, none, wrong at 1.05 with receivers only, then with hop 0 too, plus the 1.0 sensitivity setting |
+| 3 | D4 (`--fix_d4`) | `test_every_sentence_in_the_receiver_prompt_is_true_for_every_arm` (qwen, mistral) | the same three (prompts change the streams) | Qwen2.5 HotpotQA: real, none, wrong with the neutral prompts; the original prompts are the sensitivity run |
+| 4 | D2 (`--fix_d2`) | none flips; `test_receiver_tokens_start_at_the_same_position_in_every_arm` is retargeted to real vs `none_filler` and must then pass | the same three, plus a filler check: filler cache equals the same filler as text | Qwen2.5 HotpotQA: real first, then none, none_filler with filler A and filler B |
+| 5 | D11 (`--fix_d11`) | `test_random_arm_noise_is_reproducible` | Qwen2.5-3B fp32 only, as a regression check | none (it changes only the random arm's noise draw) |
+| 6 | D9 reporting (`--report_d9`) | none flips; the two D9 tests become label checks (skipped questions listed; ratio within 5%) | none needed (reporting only) | none (no number changes) |
+| 7 | D7 (`--fix_d7`) | `test_text_relay_sets_the_same_repetition_penalty_as_the_kv_arms`; `test_text_relay_final_token_budget_equals_the_kv_arms` | the same three (shared scope code with step 2) | Qwen2.5 HotpotQA: text_agent, old vs new |
+| 8 | D5 (`--rlm_cue`) | none flips; `test_rlm_decision_cue_is_true_in_every_kv_arm` is retargeted to "no cue token in any kv arm" and must then pass | Qwen2.5-3B fp32 only, as a regression check | Qwen2.5 HotpotQA, n=50 (no n=100 RLM reference exists): the RLM ladder with no cue, the legacy cue and the neutral cue; timeout rate of every arm |
+| 9 | D10 (`--fix_d10`) | `test_child_text_cannot_reach_the_final_answer_in_a_zeroed_kv_arm` | Qwen2.5-3B fp32 only, as a regression check | the same n=50 RLM ladder, cumulative with step 8 |
 
 Not covered by a step because the decision keeps the difference: D6 (the RLM text arm differs by design; flagged and
 reported), D8 (legacy ablation), and the +/-5% of D9. Their tests stay expected failures or become label checks
@@ -70,21 +110,27 @@ a donor pool when the wrong arm is included.
 
 - The A1 scripts and their frozen rule are not touched. A1 compares a relayed cache with the same tokens given as text.
   Its stream convention is the v1 one: the sender's last sampled token is not in the cache. After D3 the stream contains
-  the stop token, so A1 needs a v2-aware variant (a new script that imports the frozen thresholds instead of copying
-  them). Run on the old script, a correct v2 would fail A1 for the wrong reason.
-- Models and baselines. Qwen2.5-3B fp32 and Qwen3-1.7B fp32 (n=50) passed the frozen rule on the v1 convention (answer
-  agreement 1.0 in both). They are the "must still pass" gates. Mistral-7B does not fit in fp32 on a 24 GB card, so it
-  runs in bf16.
-- The frozen answer-agreement threshold cannot gate bf16 models. The 7B bf16 Qwen2.5 run failed it at 0.92 with zero
-  continuity or length problems and decisive top-1 agreement of 0.9996 (`logs/A1_FOLLOWUP.md`). For Mistral bf16 the
-  proposed gate, to be declared before its first run, is: the frozen continuity, length, KL and decisive-top-1 criteria,
-  with answer agreement reported against the sdpa-versus-eager text-versus-text noise floor
-  (`docs/A1_FOLLOWUP_RULES.md`, rule 3) and not gated.
+  the stop token, so A1 needs a v2-aware variant, `scripts/a1_cache_equals_text_v2.py`, which imports the frozen
+  thresholds from the original script instead of copying them.
+- Models: Qwen2.5-3B fp32, Qwen3-1.7B fp32 (n=50 each; both passed the frozen rule on the v1 convention with answer
+  agreement 1.0) and Mistral-7B bf16 (it does not fit in fp32 on a 24 GB card).
+- **Pass criteria of the A1 v2 variant, and of the Mistral bf16 A1 run.** Declared here, before any such run, at the
+  frozen thresholds of `scripts/a1_cache_equals_text.py`:
+  1. zero position or mask continuity problems;
+  2. zero cache-length mismatches;
+  3. mean KL of every question's receiver hops at most `MAX_MEAN_KL_NATS` (0.05 nats);
+  4. decisive top-1 agreement at least `MIN_TOP1_AGREEMENT_DECISIVE` (0.99) on every question, with a decisive position
+     defined by `DECISIVE_MARGIN_LOGITS` (1 logit).
+- **Answer agreement is reported, not gated.** It is reported (raw and parsed answers, count and fraction) next to the
+  sdpa-versus-eager text-versus-text noise floor measured on the same questions (`scripts/a1_noise_floor.py`,
+  `docs/A1_FOLLOWUP_RULES.md` rule 3). The reason is the 7B bf16 Qwen2.5 run, which failed the frozen answer-agreement
+  threshold at 0.92 with zero continuity or length problems and decisive top-1 agreement of 0.9996
+  (`logs/A1_FOLLOWUP.md`).
 
-## 5. The 21 strict xfails and the decisions that cover them
+## 5. The strict xfails and the decisions that cover them
 
 Generated by `python scripts/xfail_map.py`; a test keeps this table in sync with `tests/test_arm_parity.py`.
-Outcome: `flips` = passes once the fix is in and the test builds its pipelines under `--protocol v2`; `retarget` = the
+Outcome: `flips` = passes once the fix is in and the test builds its pipelines with the fix on; `retarget` = the
 decision does not make it pass as written, the test must be rewritten against the new arm; `permanent` = the decision
 keeps the difference on purpose.
 
@@ -110,28 +156,13 @@ Total 21 strict xfail runs: 13 flip with the decisions as written, 3 need the te
 
 Count of xfails that no decision covers: none.
 
-## 6. Points to settle before coding (not decisions)
+## 6. Points still open
 
-Raised while writing this document. Each one changes what a step must do.
-
-1. D3 and a capped sender. When a hop stops at the 512-token cap there is no stop token to relay. Decide whether to
-   append the template's end-of-turn token anyway or leave the turn open.
-2. D3 does not make Qwen's relayed stream a canonical chat: a system message still appears in the middle of the
+1. D3 does not make Qwen's relayed stream a canonical chat: a system message still appears in the middle of the
    conversation. It repairs the missing stop token and, for Mistral, the BOS, which is the whole of Mistral's template.
-3. D1 and hop 0. Hop 0 is identical across arms, so including it removes no confound. It changes every result of every
-   arm and every earlier number. Consider making it a separate switch so a pilot can separate the parity fix (hops 1 and
-   2) from the hop-0 change.
-4. D1 and the RLM root. The root's penalty is deliberately session-wide (all turns), because a per-turn scope brought
-   repetition loops back. It is identical in all RLM arms already. Keep the session scope there.
-5. D2. The filler's length must equal the real cache's length at that hop, which depends on the real arm's own hop-1
-   output. Take the length from a real-arm run of the same question, so none_filler needs real first. Its content also
-   matters; test two fillers.
-6. D5 removes the nudge that made kv sessions finish. Expect more timeouts in every kv arm, real included. A cue that is
-   true in every arm (it names no sub-call result) would keep the finishing behaviour and remove the false premise; it
-   could be one extra pilot arm.
-7. One flag for eleven changes hides which one moved a number. Give each fix its own switch under the `--protocol v2`
-   bundle so the pilots can run cumulatively and in isolation.
-8. D4. The neutral set on branch `feat/mask-relay` (commit 62baedf) is the natural base, but it drops "copied from the
-   context" from the Finalizer and weakens the Verifier's task. Both shift every arm's numbers. Compare only within a
-   prompt set.
-9. D7. Equal penalty and budget do not equalise the text relay's message structure; that is D6's kind of difference.
+2. D7. Equal penalty and budget do not equalise the text relay's message structure; that is D6's kind of difference. The
+   capped-hop rule of D3 must also be applied to the text relay's relayed turns.
+3. The A1 v2 gate no longer gates answer agreement on fp32 models either, where it was 1.0. It is reported there too; a
+   value below 1.0 on an fp32 model should be treated as a warning even though it is not a failure.
+4. The neutral prompts shift every arm's numbers (the Finalizer loses "copied from the context"; the Verifier's task is
+   weaker). Compare only within a prompt set.
