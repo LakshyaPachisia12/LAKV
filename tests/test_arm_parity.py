@@ -1,0 +1,268 @@
+"""Arm parity (docs/ARM_PARITY_RULE.md): one test per difference found in logs/ARM_PARITY.md.
+
+Each test asserts that the arms are EQUAL on one property. Equalities that hold are normal passing tests. Known
+differences are marked xfail(strict=True) with the reason, so this file documents the confounds without breaking
+the suite, and a fix that makes a test pass turns it into an XPASS failure that reminds you to drop the marker.
+
+Chain tests run the real pipeline code on a tiny random-weight model with fake Qwen-style and Mistral-style
+tokenizers. RLM tests use the real RLMKVSession on the same tiny model. Nothing here loads real weights.
+"""
+
+import copy
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import torch
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
+
+from arm_parity_fakes import STOP_IDS, TemplateTokenizer, build_probe_context, fake_question  # noqa: E402
+from harness.arm_parity import (  # noqa: E402
+    ARM_CONFIGS,
+    build_probe_pipeline,
+    false_claims_for_hop,
+    probe_chain_arms,
+)
+from harness.arm_parity_rlm import call_composition, marker_and_cue_tokens  # noqa: E402
+
+CACHE_ARMS = ["real", "wrong", "zeroed", "random", "padded"]
+ALL_ARMS = ["real", "none", "wrong", "zeroed", "random", "padded"]
+
+
+@pytest.fixture(scope="module", params=["qwen", "mistral"])
+def chain(request):
+    model, tokenizer, special = build_probe_context(request.param)
+    questions = [fake_question(0), fake_question(1)]
+    donors = [fake_question(2), fake_question(3), fake_question(4)]
+    probes = probe_chain_arms(model, tokenizer, special, questions, donors)
+    prompts = list(build_probe_pipeline(model, tokenizer, ARM_CONFIGS["real"], as_experiment=True).config.system_prompts)
+    return SimpleNamespace(style=request.param, model=model, tokenizer=tokenizer, special=special,
+                           probes=probes, system_prompts=prompts)
+
+
+@pytest.fixture(scope="module")
+def mistral_chain():
+    model, tokenizer, special = build_probe_context("mistral")
+    probes = probe_chain_arms(model, tokenizer, special, [fake_question(0)], [fake_question(2), fake_question(3)])
+    return SimpleNamespace(probes=probes, special=special)
+
+
+def hops(chain, arm, question=0):
+    return chain.probes[arm][question]["hops"]
+
+
+# ── equalities that hold ────────────────────────────────────────────────────
+
+def test_receiver_prompt_token_ids_are_identical_across_arms(chain):
+    for question in range(2):
+        for position in range(2):
+            ids = {arm: tuple(hops(chain, arm, question)[position]["receiver_prompt_ids"]) for arm in ALL_ARMS}
+            assert len(set(ids.values())) == 1
+
+
+def test_stop_token_sets_are_identical_across_arms_and_decode_paths(chain):
+    sets = {}
+    for arm, config in ARM_CONFIGS.items():
+        pipe = build_probe_pipeline(chain.model, chain.tokenizer, config, as_experiment=True)
+        sets[arm] = frozenset(pipe._eos_ids)
+    assert len(set(sets.values())) == 1
+    assert set(sets["real"]) == set(chain.model.generation_config.eos_token_id) | {chain.tokenizer.eos_token_id}
+
+
+def test_token_budgets_and_decoding_settings_are_identical_across_arms(chain):
+    settings = {}
+    for arm, config in ARM_CONFIGS.items():
+        pipe = build_probe_pipeline(chain.model, chain.tokenizer, config, as_experiment=True)
+        kwargs = pipe.config.generation_kwargs
+        settings[arm] = (pipe.config.intermediate_max_new_tokens, pipe.config.final_max_new_tokens,
+                         kwargs.get("repetition_penalty"), kwargs.get("do_sample"))
+    assert len(set(settings.values())) == 1
+
+
+def test_rlm_kv_arms_append_identical_marker_and_cue_tokens():
+    tokenizer = TemplateTokenizer("qwen")
+    marker_cue = marker_and_cue_tokens(tokenizer)
+    appended = {arm: (c["turn_marker_tokens"], c["cue_tokens"]) for arm in
+                ["real", "none", "wrong", "zeroed", "random", "padded"]
+                for c in [call_composition(arm, tokenizer, "Paris", None, marker_cue)]}
+    assert len(set(appended.values())) == 1
+
+
+# ── D1: repetition penalty scope ────────────────────────────────────────────
+
+@pytest.mark.xfail(strict=True, reason="D1: the none arm's repetition penalty also covers the receiver's own prompt; "
+                                       "cache arms cover generated tokens only (logs/ARM_PARITY.md)")
+def test_repetition_penalty_covers_the_same_tokens_in_every_arm(chain):
+    for position in range(2):
+        covers = {arm: hops(chain, arm)[position]["penalty_scope"]["covers_receiver_prompt"] for arm in ALL_ARMS}
+        assert len(set(covers.values())) == 1, covers
+
+
+@pytest.mark.xfail(strict=True, reason="D1: the first generated token is picked without any penalty in cache arms but "
+                                       "under the penalty in the none arm (logs/ARM_PARITY.md)")
+def test_first_generated_token_is_picked_under_the_same_processors_in_every_arm(chain):
+    picks = {arm: hops(chain, arm)[0]["pipeline_first_token_calls_with_no_ids_to_penalize"] for arm in ALL_ARMS}
+    assert len(set(picks.values())) == 1, picks
+
+
+# ── D2: positions ───────────────────────────────────────────────────────────
+
+@pytest.mark.xfail(strict=True, reason="D2: the none arm's receiver tokens start at position 0, the cache arms' at the "
+                                       "relayed length (logs/ARM_PARITY.md)")
+def test_receiver_tokens_start_at_the_same_position_in_every_arm(chain):
+    for position in range(2):
+        starts = {arm: hops(chain, arm)[position]["receiver_prompt_starts_at_position"] for arm in ["real", "none"]}
+        assert len(set(starts.values())) == 1, starts
+
+
+# ── D3: malformed relayed chat ──────────────────────────────────────────────
+
+@pytest.mark.xfail(strict=True, reason="D3: every relayed sender turn lacks its stop token (the pipeline never feeds the "
+                                       "last sampled token back) (logs/ARM_PARITY.md)")
+def test_every_relayed_sender_turn_ends_with_a_stop_token(chain):
+    for arm in ["real", "wrong"]:
+        for entry in hops(chain, arm):
+            assert entry["sender_turns_without_stop_token"] == 0, (arm, entry["hop"])
+
+
+@pytest.mark.xfail(strict=True, reason="D3: Mistral prompts start with <s>, so a relayed chain has a BOS in the middle of "
+                                       "the sequence (logs/ARM_PARITY.md section 4)")
+def test_no_bos_token_sits_in_the_middle_of_a_mistral_receiver_input(mistral_chain):
+    bos_id = mistral_chain.special["<s>"]
+    for arm in ["real", "wrong", "padded"]:
+        for entry in mistral_chain.probes[arm][0]["hops"]:
+            assert entry["full_input_problems"]["bos_not_at_start"] == 0, (arm, entry["hop"], bos_id)
+
+
+# ── D4: prompt sentences ────────────────────────────────────────────────────
+
+@pytest.mark.xfail(strict=True, reason="D4: the Verifier and Finalizer system prompts claim context, a draft and reasoning "
+                                       "that do not exist in the none, zeroed and random arms (logs/ARM_PARITY.md)")
+def test_every_sentence_in_the_receiver_prompt_is_true_for_every_arm(chain):
+    for arm in ALL_ARMS:
+        for entry in hops(chain, arm):
+            false_sentences = false_claims_for_hop(entry, chain.system_prompts)
+            assert false_sentences == [], (arm, entry["hop"], false_sentences)
+
+
+# ── D5, D6: RLM context after a delegated call ──────────────────────────────
+
+@pytest.mark.xfail(strict=True, reason="D5: the decision cue 'A sub-call's answer was just added to your context above' is "
+                                       "appended in every kv arm, also none, zeroed and random (logs/ARM_PARITY.md)")
+def test_rlm_decision_cue_is_true_in_every_kv_arm():
+    tokenizer = TemplateTokenizer("qwen")
+    marker_cue = marker_and_cue_tokens(tokenizer)
+    for arm in ["real", "none", "wrong", "zeroed", "random", "padded"]:
+        entry = call_composition(arm, tokenizer, "Paris", None, marker_cue)
+        readable = entry["spliced_positions"] > 0 and entry["spliced_content"] not in ("zeros", "random noise")
+        assert readable, arm
+
+
+@pytest.mark.xfail(strict=True, reason="D6: the text arm appends the child's answer as text and no turn marker or cue; "
+                                       "kv arms append a marker and a cue plus a cache (logs/ARM_PARITY.md)")
+def test_rlm_text_and_kv_arms_append_the_same_kind_of_tokens():
+    tokenizer = TemplateTokenizer("qwen")
+    marker_cue = marker_and_cue_tokens(tokenizer)
+    text = call_composition("text", tokenizer, "Paris", None, marker_cue)
+    kv = call_composition("real", tokenizer, "Paris", None, marker_cue)
+    assert (text["turn_marker_tokens"], text["cue_tokens"]) == (kv["turn_marker_tokens"], kv["cue_tokens"])
+
+
+# ── D7: text relay baseline ─────────────────────────────────────────────────
+
+@pytest.mark.xfail(strict=True, reason="D7: text_agent sets no repetition_penalty (model default); the kv arms set 1.05 "
+                                       "(logs/ARM_PARITY.md)")
+def test_text_relay_sets_the_same_repetition_penalty_as_the_kv_arms():
+    from lakv_v2.pipeline.text_agent import TextAgentPipelineConfig
+
+    config = TextAgentPipelineConfig()
+    assert getattr(config, "repetition_penalty", None) == 1.05
+
+
+@pytest.mark.xfail(strict=True, reason="D7: text_agent's final budget is 1536 tokens, the kv arms' is 512 "
+                                       "(logs/ARM_PARITY.md)")
+def test_text_relay_final_token_budget_equals_the_kv_arms():
+    from lakv_v2.pipeline.text_agent import TextAgentPipelineConfig
+
+    model, tokenizer, _special = build_probe_context("qwen")
+    kv_budget = build_probe_pipeline(model, tokenizer, ARM_CONFIGS["real"], as_experiment=True).config.final_max_new_tokens
+    assert TextAgentPipelineConfig().final_max_new_tokens == kv_budget
+
+
+# ── D8, D9: padded and length-matched arms ──────────────────────────────────
+
+@pytest.mark.xfail(strict=True, reason="D8: the padded arm's donor is cut or zero-padded to the real length "
+                                       "(logs/ARM_PARITY.md)")
+def test_padded_arm_donor_needs_no_cutting_or_padding(chain):
+    for entry in hops(chain, "padded"):
+        assert entry["audit_log"]["handling"] == "exact"
+
+
+def headline_wrong_arm_samples():
+    manifest = json.loads((ROOT / "configs" / "headline_cells.json").read_text(encoding="utf-8"))
+    spec = manifest["cells"][1]["arms"]["wrong"]
+    path = ROOT / spec["file"]
+    if not path.exists():
+        pytest.skip(f"saved result {spec['file']} not present")
+    return json.loads(path.read_text(encoding="utf-8"))[spec["config"]]["per_sample"]
+
+
+@pytest.mark.xfail(strict=True, reason="D9: the length-matched donor's length is within 5% of the real length, not equal "
+                                       "(logs/ARM_PARITY.md)")
+def test_wrong_arm_cache_length_equals_the_real_cache_length():
+    for sample in headline_wrong_arm_samples():
+        for log in sample.get("audit_logs") or []:
+            if log.get("len_ratio") is not None:
+                assert log["len_ratio"] == 1.0
+
+
+@pytest.mark.xfail(strict=True, reason="D9: questions with no donor within 5% are skipped, so the wrong arm covers fewer "
+                                       "questions than the other arms (logs/ARM_PARITY.md)")
+def test_wrong_arm_covers_every_question():
+    samples = headline_wrong_arm_samples()
+    skipped = [s["idx"] for s in samples if any(l.get("skipped") for l in (s.get("audit_logs") or []))]
+    assert skipped == []
+
+
+# ── D10: the sandbox's text path ────────────────────────────────────────────
+
+@pytest.mark.xfail(strict=True, reason="D10: llm_query returns the child's decoded text to the root's code in every kv arm "
+                                       "(also zeroed), so code can pass it to final_answer (logs/ARM_PARITY.md)")
+def test_child_text_cannot_reach_the_final_answer_in_a_zeroed_kv_arm():
+    from lakv.rlm_repl_kv import RLMKVSession
+
+    model, tokenizer, _special = build_probe_context("qwen")
+    session = RLMKVSession(model, tokenizer, device="cpu", return_channel="kv", causal_audit_mode="zeroed",
+                           max_turns=6)
+    scripted = ["```python\nx = llm_query('what')\nprint('asked')\n```",
+                "```python\nfinal_answer(x)\n```", "```python\nfinal_answer(x)\n```"]
+    calls = {"n": 0}
+
+    def scripted_turn(kv, next_logits, max_new_tokens):
+        response = scripted[min(calls["n"], len(scripted) - 1)]
+        calls["n"] += 1
+        return kv, response, None
+
+    session._generate_from_primed = scripted_turn
+    result = session.run("Where does Beta live?", ["[A] Alpha is a thing.", "[B] Beta lives in a city."])
+    assert result.child_texts, "the scripted session must have delegated"
+    assert result.answer != result.child_texts[0]
+
+
+# ── D11: random arm seeding ─────────────────────────────────────────────────
+
+@pytest.mark.xfail(strict=True, reason="D11: the pipeline calls apply_causal_audit without a generator, so the random arm's "
+                                       "noise comes from the unseeded global RNG (logs/ARM_PARITY.md)")
+def test_random_arm_noise_is_reproducible():
+    from lakv.causal_audit import apply_causal_audit
+
+    real_kv = tuple((torch.randn(1, 2, 8, 4), torch.randn(1, 2, 8, 4)) for _ in range(2))
+    first, _ = apply_causal_audit("random", real_kv, agent_idx=1, question_key="q")
+    second, _ = apply_causal_audit("random", real_kv, agent_idx=1, question_key="q")
+    assert torch.equal(first[0][0], second[0][0])
+    assert copy.copy(STOP_IDS) is not None
