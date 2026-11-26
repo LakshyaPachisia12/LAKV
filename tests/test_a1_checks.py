@@ -188,3 +188,59 @@ def test_first_divergence():
     assert first_divergence([1, 2, 3], [1, 2, 3]) is None
     assert first_divergence([1, 2, 3], [1, 9, 3]) == 1
     assert first_divergence([1, 2], [1, 2, 3]) == 2
+
+
+# ── frozen-rule helpers (row_mean_kl_max, pooled_top1, KL limit) ────────────
+
+from harness.a1_checks import pooled_top1, row_mean_kl_max  # noqa: E402
+
+
+def _comp(n, top1, n_dec, top1_dec, kl):
+    return {"logits": {"n_positions": n, "top1_agree": top1, "n_decisive": n_dec,
+                       "top1_agree_decisive": top1_dec, "mean_kl": kl}}
+
+
+def test_row_mean_kl_max_takes_largest_hop():
+    row = {"hop_comparisons": [_comp(10, 1.0, 5, 1.0, 0.01), _comp(10, 1.0, 5, 1.0, 0.03),
+                               {"hop": 3, "length_ok": False}]}
+    assert row_mean_kl_max(row) == 0.03
+
+
+def test_row_mean_kl_max_without_logits_is_zero():
+    assert row_mean_kl_max({"hop_comparisons": [{"length_ok": False}]}) == 0.0
+
+
+def test_pooled_top1_weights_by_positions():
+    rows = [{"hop_comparisons": [_comp(100, 0.9, 50, 1.0, 0.0)]},
+            {"hop_comparisons": [_comp(300, 1.0, 150, 0.98, 0.0)]}]
+    pooled = pooled_top1(rows)
+    assert pooled["n_positions_all"] == 400
+    assert pooled["n_positions_decisive"] == 200
+    assert pooled["top1_agree_all_positions"] == pytest.approx((90 + 300) / 400)
+    assert pooled["top1_agree_decisive_positions"] == pytest.approx((50 + 147) / 200)
+
+
+def test_pooled_top1_empty_gives_none():
+    pooled = pooled_top1([])
+    assert pooled["top1_agree_all_positions"] is None
+    assert pooled["top1_agree_decisive_positions"] is None
+
+
+def _kl_row(kl):
+    row = _row()
+    row["hop_comparisons"] = [_comp(10, 1.0, 5, 1.0, kl)]
+    return row
+
+
+def test_verdict_kl_limit():
+    rows = [_kl_row(0.001) for _ in range(20)]
+    assert gate_verdict(rows, max_mean_kl=0.05)["passed"]
+    rows[3] = _kl_row(0.2)
+    verdict = gate_verdict(rows, max_mean_kl=0.05)
+    assert not verdict["passed"]
+    assert verdict["n_questions_high_kl"] == 1
+
+
+def test_verdict_without_kl_limit_ignores_kl():
+    rows = [_kl_row(0.9) for _ in range(20)]
+    assert gate_verdict(rows)["passed"]

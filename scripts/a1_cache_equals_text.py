@@ -15,9 +15,9 @@ For each question this script:
   5. runs a free-running TEXT chain (each receiver gets the earlier turns as
      token ids, same prompts, same greedy settings) and compares the final answer.
 
-Pass rule (fixed before the run, see harness/a1_checks.py::gate_verdict):
-no continuity or length problems, parsed answers agree on >= 95% of questions,
-teacher-forced top-1 agreement >= 99% on every question.
+Pass rule: see the FROZEN PASS RULE block below (applied by
+harness/a1_checks.py::gate_verdict). Frozen in the commit "freeze A1 pass rule,
+report filtered and unfiltered", before any 7B GPU result was seen. Do not change it.
 
 Writes, under --output_dir/a1_<timestamp>/:
   rows.jsonl      one line per question (prompts, outputs, scores, metrics, meta)
@@ -55,12 +55,34 @@ from harness.a1_checks import (  # noqa: E402
     generated_tokens_in_cache,
     kv_difference,
     logit_agreement,
+    pooled_top1,
 )
 from lakv.evaluator import Evaluator, score_sample  # noqa: E402
 from lakv.pipeline import LAKVPipeline  # noqa: E402
 from lakv.run_metadata import git_info, library_versions  # noqa: E402
 
 N_CONTEXT_EXAMPLES = 3
+
+# ── FROZEN PASS RULE (gate A1). Do not change these after the freeze commit. ──
+# A position is "decisive" when the text arm's top-1 logit beats its runner-up by
+# at least this many logits; bf16 rounding can flip near-ties but not these.
+DECISIVE_MARGIN_LOGITS = 1.0
+# Every question: top-1 agreement on decisive positions, in every receiver hop.
+MIN_TOP1_AGREEMENT_DECISIVE = 0.99
+# Every question: mean KL(cache || text) over positions, in every receiver hop, in nats.
+# Chosen as about 7x the largest bf16 rounding value seen in the 1.5B smoke run (0.007).
+MAX_MEAN_KL_NATS = 0.05
+# Fraction of questions whose parsed final answer is the same in both arms.
+MIN_ANSWER_AGREEMENT = 0.95
+# Plus, always: zero position/mask continuity problems and zero cache-length mismatches.
+PASS_RULE = {
+    "decisive_margin_logits": DECISIVE_MARGIN_LOGITS,
+    "min_top1_agreement_decisive": MIN_TOP1_AGREEMENT_DECISIVE,
+    "max_mean_kl_nats": MAX_MEAN_KL_NATS,
+    "min_answer_agreement": MIN_ANSWER_AGREEMENT,
+    "max_continuity_problems": 0,
+    "max_length_problems": 0,
+}
 
 
 # ── recording the cache arm ─────────────────────────────────────────────────
@@ -233,7 +255,8 @@ def compare_receiver_hop(model, hops: List[dict], hop_idx: int, device) -> dict:
 
     cache_logits = logits_on_top_of_cache(model, hop["injected_kv"], token_ids, device)
     text_logits, text_prefix_kv = logits_and_cache_from_text(model, stream, token_ids, device)
-    result["logits"] = logit_agreement(cache_logits, text_logits)
+    result["logits"] = logit_agreement(cache_logits, text_logits,
+                                       decisive_margin=DECISIVE_MARGIN_LOGITS)
     result["kv"] = kv_difference(hop["injected_kv"], text_prefix_kv)
     return result
 
@@ -360,7 +383,10 @@ def decoded_context_block(tok, hops: List[dict], idx: int) -> str:
 
 
 def summarize(rows: List[dict]) -> Dict[str, object]:
-    verdict = gate_verdict(rows)
+    verdict = gate_verdict(rows,
+                           min_answer_agreement=MIN_ANSWER_AGREEMENT,
+                           min_top1_agreement=MIN_TOP1_AGREEMENT_DECISIVE,
+                           max_mean_kl=MAX_MEAN_KL_NATS)
     per_hop: Dict[int, Dict[str, List[float]]] = {}
     for row in rows:
         for comp in row["hop_comparisons"]:
@@ -388,8 +414,19 @@ def summarize(rows: List[dict]) -> Dict[str, object]:
         }
 
     n = len(rows)
+    penalties = set()
+    for row in rows:
+        penalties.add(row["meta"]["repetition_penalty"])
+    if len(penalties) == 1:
+        repetition_penalty = penalties.pop()
+    else:
+        repetition_penalty = sorted(penalties)
+
     return {
         "verdict": verdict,
+        "pass_rule": PASS_RULE,
+        "repetition_penalty": repetition_penalty,
+        "top1_agreement": pooled_top1(rows),
         "per_receiver_hop": hop_summary,
         "n_same_raw_answer": sum(1 for r in rows if r["same_raw_answer"]),
         "cache_arm_accuracy": sum(r["cache_arm"]["correct"] for r in rows) / max(n, 1),
@@ -432,11 +469,49 @@ def parse_args():
     parser.add_argument("--max_new_tokens", type=int, default=None,
                         help="Override every hop's budget (for smoke tests only).")
     parser.add_argument("--output_dir", default="logs")
+    parser.add_argument("--summarize_only", default=None, metavar="RUN_DIR",
+                        help="Do not run anything: re-score RUN_DIR/rows.jsonl with the frozen rule "
+                             "and write RUN_DIR/summary_frozen_rule.json (existing files untouched).")
     return parser.parse_args()
+
+
+def read_rows(rows_path: Path) -> List[dict]:
+    rows = []
+    with open(rows_path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                rows.append(json.loads(line))
+    return rows
+
+
+def rows_have_decisive_fields(rows: List[dict]) -> bool:
+    for row in rows:
+        for comp in row["hop_comparisons"]:
+            if "logits" in comp and "top1_agree_decisive" not in comp["logits"]:
+                return False
+    return True
+
+
+def summarize_existing_run(run_dir: Path) -> None:
+    rows = read_rows(run_dir / "rows.jsonl")
+    if not rows_have_decisive_fields(rows):
+        raise SystemExit(f"{run_dir}: rows lack decisive-position fields (made by a version "
+                         f"older than commit 95ef196); cannot apply the frozen rule")
+    summary = summarize(rows)
+    out_path = run_dir / "summary_frozen_rule.json"
+    if out_path.exists():
+        raise SystemExit(f"{out_path} already exists; not overwriting")
+    out_path.write_text(json.dumps(summary, indent=2))
+    print(json.dumps(summary, indent=2))
+    print(f"[a1] GATE {'PASSED' if summary['verdict']['passed'] else 'FAILED'} -> {out_path}")
 
 
 def main():
     args = parse_args()
+    if args.summarize_only is not None:
+        summarize_existing_run(Path(args.summarize_only))
+        return
     torch.manual_seed(args.seed)
 
     from run import load_dataset_samples

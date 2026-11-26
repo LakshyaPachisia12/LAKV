@@ -169,9 +169,49 @@ def kv_difference(kv_a: Sequence, kv_b: Sequence) -> Dict[str, float]:
     return {"max_abs_diff": max_abs, "relative_error": relative_error}
 
 
+def row_mean_kl_max(row: dict) -> float:
+    """Largest per-hop mean KL in one question's hop comparisons (0.0 if none)."""
+    values = []
+    for comp in row["hop_comparisons"]:
+        if "logits" in comp:
+            values.append(comp["logits"]["mean_kl"])
+    if not values:
+        return 0.0
+    return max(values)
+
+
+def pooled_top1(rows: Sequence[dict]) -> Dict[str, object]:
+    """Top-1 agreement pooled over every compared position of every question and hop.
+
+    Reports it twice: over all positions, and over decisive positions only.
+    """
+    n_all = 0
+    agree_all = 0.0
+    n_decisive = 0
+    agree_decisive = 0.0
+    for row in rows:
+        for comp in row["hop_comparisons"]:
+            if "logits" not in comp:
+                continue
+            logits = comp["logits"]
+            n_all += logits["n_positions"]
+            agree_all += logits["top1_agree"] * logits["n_positions"]
+            n_decisive += logits["n_decisive"]
+            agree_decisive += logits["top1_agree_decisive"] * logits["n_decisive"]
+
+    result = {"n_positions_all": n_all, "n_positions_decisive": n_decisive,
+              "top1_agree_all_positions": None, "top1_agree_decisive_positions": None}
+    if n_all > 0:
+        result["top1_agree_all_positions"] = agree_all / n_all
+    if n_decisive > 0:
+        result["top1_agree_decisive_positions"] = agree_decisive / n_decisive
+    return result
+
+
 def gate_verdict(rows: Sequence[dict],
                  min_answer_agreement: float = 0.95,
-                 min_top1_agreement: float = 0.99) -> Dict[str, object]:
+                 min_top1_agreement: float = 0.99,
+                 max_mean_kl: Optional[float] = None) -> Dict[str, object]:
     """Pass/fail for gate A1, from the per-question rows of a run.
 
     Each row needs:
@@ -183,7 +223,9 @@ def gate_verdict(rows: Sequence[dict],
     The rules are fixed before the GPU run:
       1. no position/mask continuity problems and no length mismatches;
       2. the parsed final answer agrees on >= min_answer_agreement of questions;
-      3. decisive-position top-1 agreement >= min_top1_agreement on every question.
+      3. decisive-position top-1 agreement >= min_top1_agreement on every question;
+      4. if max_mean_kl is given: every question's largest per-hop mean KL
+         (row_mean_kl_max) is <= max_mean_kl.
     """
     n = len(rows)
     if n == 0:
@@ -205,8 +247,15 @@ def gate_verdict(rows: Sequence[dict],
     if n_low_top1 > 0:
         failures.append(f"{n_low_top1} questions with top-1 agreement < {min_top1_agreement}")
 
+    n_high_kl = None
+    if max_mean_kl is not None:
+        n_high_kl = sum(1 for r in rows if row_mean_kl_max(r) > max_mean_kl)
+        if n_high_kl > 0:
+            failures.append(f"{n_high_kl} questions with mean KL > {max_mean_kl}")
+
     return {
         "passed": len(failures) == 0,
+        "n_questions_high_kl": n_high_kl,
         "n_questions": n,
         "n_same_parsed_answer": n_same,
         "answer_agreement": answer_agreement,
