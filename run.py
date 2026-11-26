@@ -230,10 +230,21 @@ def mode_experiment(args):
     # examples beyond n_samples to build its KVAuditPool from — see
     # Evaluator.run_experiment's pre-pass, which raises loudly if it doesn't
     # find enough. Load the extra examples here so that never happens.
-    from lakv.evaluator import AUDIT_MISMATCHED_POOL_SIZE
-    needs_audit_pool = any(c.endswith("_audit_mismatched") for c in args.configs)
-    n_to_load = args.n_samples + (AUDIT_MISMATCHED_POOL_SIZE if needs_audit_pool else 0)
+    from lakv.evaluator import parse_config_variants, DONOR_MODES
+    needs_audit_pool = any(parse_config_variants(c)["audit_mode"] in DONOR_MODES for c in args.configs)
+    n_to_load = args.n_samples + (args.audit_pool_size if needs_audit_pool else 0)
     dataset = load_dataset_samples(args.dataset, split, n=n_to_load)
+    import subprocess, sys
+    try:
+        git_commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True,
+                                    text=True, check=True).stdout.strip()
+        git_dirty = bool(subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"],
+                                        capture_output=True, text=True).stdout.strip())
+    except Exception:
+        git_commit, git_dirty = None, None
+    run_metadata = {"model": args.model, "dataset": args.dataset, "split": split,
+                    "profile_path": args.profile_path, "argv": sys.argv,
+                    "git_commit": git_commit, "git_dirty": git_dirty}
     Evaluator(model, tokenizer, device=args.device).run_experiment(
         dataset=dataset,
         profile_path=args.profile_path,
@@ -246,6 +257,13 @@ def mode_experiment(args):
         dataset_name=args.dataset,
         greedy=args.greedy,
         audit_donor_seed=args.audit_donor_seed,
+        measure_cache_reliance=args.measure_cache_reliance,
+        audit_pool_size=args.audit_pool_size,
+        donor_assignment=args.donor_assignment,
+        n_donor_replicates=args.n_donor_replicates,
+        audit_pad_len=args.audit_pad_len,
+        audit_gap_len=args.audit_gap_len,
+        run_metadata=run_metadata,
     )
 
 
@@ -277,10 +295,26 @@ def main():
     parser.add_argument("--greedy", action="store_true",
                         help="Force do_sample=False on every config. Redundant now that greedy is the "
                              "default (kept as an explicit override / for readability in scripts)")
+    parser.add_argument("--measure_cache_reliance", action="store_true",
+                        help="For KV-relay configs: per example, also answer WITHOUT the relayed "
+                             "cache and record log-prob gain + attention mass on the cache "
+                             "(lakv/cache_reliance.py). Adds ~1 generation + 2 scoring passes per example.")
     parser.add_argument("--audit_donor_seed", type=int, default=0,
                         help="Seed for the mismatched-condition donor draw (default 0 reproduces all "
                              "earlier runs). Use 1, 2, ... with separate --output_dir for a "
                              "donor-robustness check.")
+    # Phase 1 audit design (2026-11-25, docs/reassessment/PHASE1_PILOT_SPEC.md)
+    parser.add_argument("--audit_pool_size", type=int, default=20,
+                        help="Held-out donor pool size (items n_samples..n_samples+size-1). Default 20 = legacy.")
+    parser.add_argument("--donor_assignment", choices=["legacy", "balanced"], default="legacy",
+                        help="legacy: order-dependent rng draw (reproduces old runs). balanced: "
+                             "deterministic schedule; same item -> same donor in every donor condition; "
+                             "replicate r selected with a config suffix __d<r>.")
+    parser.add_argument("--n_donor_replicates", type=int, default=3)
+    parser.add_argument("--audit_pad_len", type=int, default=512,
+                        help="Zero slots appended by *_audit_real_zero_tail.")
+    parser.add_argument("--audit_gap_len", type=int, default=512,
+                        help="Position gap used by *_audit_real_pos_gap.")
     args = parser.parse_args()
 
     if args.mode == "calibrate":

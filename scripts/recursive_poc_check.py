@@ -92,12 +92,14 @@ from lakv.qa_scoring import extract_qa_answer, exact_match_score, f1_score
 from lakv.causal_audit import KVAuditPool
 from lakv.recursive_pipeline import (
     RecursiveKVPipeline, RecursivePipelineConfig, load_hotpotqa_structured,
+    AGGREGATOR_SYSTEM_PROMPT_NEUTRAL,
 )
 
 
 CHANNEL_CHOICES = [
     "text", "kv", "kv_synthesis",
     "kv_audit_zeroed", "kv_audit_random", "kv_audit_mismatched", "kv_audit_dropped",
+    "kv_audit_mismatched_natural",
 ]
 
 # channel name -> (return_channel, causal_audit_mode)
@@ -113,6 +115,12 @@ _CHANNEL_SPEC = {
     # not a substitute. See RecursivePipelineConfig's causal_audit_mode
     # docstring for the AGGREGATOR_SYSTEM_PROMPT caveat this condition has.
     "kv_audit_dropped": ("kv", "dropped"),
+    # 2026-11-25: donor child caches at their natural length (no truncate /
+    # zero-pad). merge_child_kv already shifts by actual lengths. With the
+    # same --audit_donor_seed this draws the SAME donors as
+    # kv_audit_mismatched (fresh rng per channel, one draw per child), which
+    # the saved audit_logs donor_key fields let you verify.
+    "kv_audit_mismatched_natural": ("kv", "mismatched_natural"),
 }
 
 
@@ -157,6 +165,8 @@ def main():
                               "evidence. Run the same --channels with and without this flag.")
     parser.add_argument("--audit_donor_seed", type=int, default=0,
                          help="Seed for the mismatched-condition donor draw (0 = earlier runs).")
+    parser.add_argument("--neutral_prompts", action="store_true",
+                         help="Use AGGREGATOR_SYSTEM_PROMPT_NEUTRAL (true in every condition, incl. dropped). A separate prompt arm: compare channels only within one prompt setting.")
     args = parser.parse_args()
     causal_audit_child_idx = (
         args.causal_audit_child_idx if args.causal_audit_child_idx == "all"
@@ -164,7 +174,7 @@ def main():
     )
 
     model, tokenizer = load_model(args.model_name, device="cuda")
-    needs_pool = "kv_audit_mismatched" in args.channels
+    needs_pool = any(c in args.channels for c in ("kv_audit_mismatched", "kv_audit_mismatched_natural"))
     total_n = args.n + (args.n_held_out if needs_pool else 0)
     all_data = load_hotpotqa_structured(split=args.split, n=total_n)
     data = all_data[:args.n]
@@ -200,11 +210,12 @@ def main():
             n_children=args.n_children, return_channel=return_channel,
             causal_audit_mode=causal_audit_mode,
             causal_audit_child_idx=causal_audit_child_idx,
-            audit_pool=audit_pool if causal_audit_mode == "mismatched" else None,
+            audit_pool=audit_pool if causal_audit_mode in ("mismatched", "mismatched_natural") else None,
             reverse_child_merge_order=args.reverse_child_merge_order,
             capture_confidence=args.capture_confidence,
             aggregator_sees_passages=args.aggregator_sees_passages,
             audit_donor_seed=args.audit_donor_seed,
+            **({"aggregator_system_prompt": AGGREGATOR_SYSTEM_PROMPT_NEUTRAL} if args.neutral_prompts else {}),
         )
         pipeline = RecursiveKVPipeline(model, tokenizer, config, device="cuda")
 
@@ -255,6 +266,7 @@ def main():
                 "child_texts": result.child_texts,
                 "aggregator_reasoning_text": result.aggregator_reasoning_text,
                 "audit_logs": result.audit_logs,
+                "merge_log": result.merge_log,
                 "confidence": confidence_dict,
             })
 

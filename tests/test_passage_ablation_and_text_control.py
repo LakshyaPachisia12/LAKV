@@ -121,7 +121,9 @@ def test_text_pipeline_records_pool_in_prepass():
     pool = {}
     p = _Probe(TextAgentPipelineConfig(dataset="hotpotqa"), record_text_pool=pool)
     p.run(BLOB)
-    assert pool == {0: ["gen0"], 1: ["gen1"]}
+    # Entries are dicts since 2026-11-25 (donor key for scheduled donors).
+    assert {h: [e["text"] for e in lst] for h, lst in pool.items()} == {0: ["gen0"], 1: ["gen1"]}
+    assert pool[0][0]["question_key"] == pool[1][0]["question_key"]
 
 
 def test_text_pipeline_donor_seed_changes_draw():
@@ -185,7 +187,7 @@ def test_text_prepass_pool_fills_and_feeds_mismatched_variant():
     pipe._generate = lambda s, u, m, include_few_shot=False: "txt"
     for _ in range(3):
         pipe.run(BLOB)
-    assert pool == {0: ["txt"] * 3, 1: ["txt"] * 3}
+    assert {h: [e["text"] for e in lst] for h, lst in pool.items()} == {0: ["txt"] * 3, 1: ["txt"] * 3}
     mm, kind = ev._build_pipeline("text_agent_audit_mismatched", None, dataset="hotpotqa",
                                   audit_pools={"text_agent": pool})
     assert kind == "text" and mm.config.text_audit_mode == "mismatched" and mm.text_pool is pool

@@ -128,6 +128,7 @@ from lakv.rlm_repl_kv import RLMKVSession
 CHANNEL_CHOICES = [
     "text", "kv",
     "kv_audit_zeroed", "kv_audit_random", "kv_audit_mismatched", "kv_audit_dropped",
+    "kv_audit_mismatched_natural",
 ]
 
 # channel name -> (return_channel, causal_audit_mode)
@@ -137,6 +138,9 @@ _CHANNEL_SPEC = {
     "kv_audit_zeroed": ("kv", "zeroed"),
     "kv_audit_random": ("kv", "random"),
     "kv_audit_mismatched": ("kv", "mismatched"),
+    # 2026-11-25: splice the DONOR's own answer span at natural length
+    # (needs a pool built with prompt_len, i.e. by the current code).
+    "kv_audit_mismatched_natural": ("kv", "mismatched_natural"),
     # A real child call still happens; its KV is just never spliced onto
     # the root's cache. See RLMKVSession's causal_audit_mode docstring
     # for the kv_decision_cue false-premise caveat this condition has.
@@ -173,7 +177,7 @@ def main():
     args = parser.parse_args()
 
     model, tokenizer = load_model(args.model_name, device="cuda")
-    needs_pool = "kv_audit_mismatched" in args.channels
+    needs_pool = any(c in args.channels for c in ("kv_audit_mismatched", "kv_audit_mismatched_natural"))
     total_n = args.n + (args.n_held_out if needs_pool else 0)
     all_data = load_hotpotqa_structured(split=args.split, n=total_n)
     data = all_data[:args.n]
@@ -208,7 +212,7 @@ def main():
         session = RLMKVSession(
             model, tokenizer, device="cuda", return_channel=return_channel,
             max_turns=args.max_turns, causal_audit_mode=causal_audit_mode,
-            audit_pool=audit_pool if causal_audit_mode == "mismatched" else None,
+            audit_pool=audit_pool if causal_audit_mode in ("mismatched", "mismatched_natural") else None,
             capture_confidence=args.capture_confidence,
             kv_decision_cue=not args.no_kv_decision_cue,
         )

@@ -152,7 +152,8 @@ class RLMKVSession:
         the other two topologies in this project can also produce."""
         if return_channel not in ("text", "kv"):
             raise ValueError(f"Unknown return_channel: {return_channel!r}")
-        if causal_audit_mode not in ("none", "zeroed", "random", "mismatched", "dropped"):
+        if causal_audit_mode not in ("none", "zeroed", "random", "mismatched", "dropped",
+                                     "mismatched_natural"):
             raise ValueError(f"Unknown causal_audit_mode: {causal_audit_mode!r}")
         if record_audit_pool is not None and causal_audit_mode != "none":
             raise ValueError(
@@ -391,6 +392,22 @@ class RLMKVSession:
         return kv_tuple, text, prompt_len
 
     @staticmethod
+    def splice_start(causal_audit_mode: str, real_prompt_len: int, audit_log: dict) -> int:
+        """Where the spliced answer span starts in the (possibly substituted)
+        child KV. Legacy modes: the REAL child's prompt_len (for legacy
+        "mismatched" this cuts an arbitrary window out of the resized donor,
+        which is why that mode is kept only for reproducibility).
+        mismatched_natural: the DONOR's own prompt_len, so the donor's own
+        answer is spliced at its natural length."""
+        if causal_audit_mode == "mismatched_natural":
+            dp = audit_log.get("donor_prompt_len")
+            if dp is None:
+                raise ValueError("mismatched_natural needs a pool built with prompt_len "
+                                 "(rebuild the held-out pool with the current code)")
+            return int(dp)
+        return int(real_prompt_len)
+
+    @staticmethod
     def splice_child_kv(root_kv: tuple, child_kv: tuple, rope_theta: float,
                          answer_only_from: int = 0) -> tuple:
         """Append an independently-computed child KV cache onto the
@@ -476,7 +493,11 @@ class RLMKVSession:
                     # substitutes against below -- pool.sample()'s
                     # target_shape check needs the same pre-truncation
                     # shape a 'mismatched' run will later compare against.
-                    self.record_audit_pool.add(0, q_key, kv_tuple, question_text=question)
+                    # prompt_len stored too (2026-11-25): mismatched_natural
+                    # splices the DONOR's own answer span, which starts at
+                    # the donor's prompt_len, not the real child's.
+                    self.record_audit_pool.add(0, q_key, kv_tuple, question_text=question,
+                                               prompt_len=prompt_len)
             child_texts.append(decoded_text)
             return decoded_text
 
@@ -561,10 +582,16 @@ class RLMKVSession:
                         pool=self.audit_pool, generator=self.audit_generator,
                         rng=self._audit_rng,
                     )
+                    splice_from = self.splice_start(
+                        self.causal_audit_mode, pending_child_kv["prompt_len"], audit_log)
+                    audit_log = {**audit_log, "real_prompt_len": pending_child_kv["prompt_len"],
+                                 "splice_from": splice_from,
+                                 "spliced_len": int(child_kv_to_splice[0][0].shape[2]) - splice_from,
+                                 "root_len_before_splice": int(kv[0][0].shape[2])}
                     audit_logs.append(audit_log)
                     kv = self.splice_child_kv(
                         kv, child_kv_to_splice, self._get_rope_theta(),
-                        answer_only_from=pending_child_kv["prompt_len"],
+                        answer_only_from=splice_from,
                     )
                 else:
                     # "dropped": a real child KV exists but is never

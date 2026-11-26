@@ -73,6 +73,14 @@ class TextAgentPipelineConfig:
     receiver_sees_passages: bool = True
     # Seed for the mismatched donor draw (0 = deterministic default).
     audit_donor_seed: int = 0
+    # What the relay carries (2026-11-25, reviewer-requested content-matched
+    # control). "last" (default, every historical run): only the previous
+    # agent's response. "transcript": the whole upstream transcript -- the
+    # Reasoner's question blob INCLUDING its passages, plus every earlier
+    # agent's response -- i.e. the information a relayed KV cache holds.
+    # Under "mismatched" the donor's transcript (donor passages + donor
+    # reasoning) replaces it, matching what a mismatched cache carries.
+    relay_content: str = "last"
 
     def __post_init__(self):
         if self.system_prompts is None:
@@ -81,6 +89,8 @@ class TextAgentPipelineConfig:
             raise ValueError(
                 f"text_audit_mode must be none/dropped/mismatched, got {self.text_audit_mode!r}"
             )
+        if self.relay_content not in ("last", "transcript"):
+            raise ValueError(f"relay_content must be last/transcript, got {self.relay_content!r}")
 
 
 def question_only(question: str) -> str:
@@ -94,9 +104,23 @@ def question_only(question: str) -> str:
     return question[idx + 2:]
 
 
+ROLE_NAMES = ["Reasoner", "Verifier", "Finalizer"]
+
+
+def format_transcript(question_blob: str, responses: List[str]) -> str:
+    """Upstream transcript for relay_content="transcript": the first agent's
+    full input (passages + question), then every earlier agent's response."""
+    parts = [f"Input given to the Reasoner:\n{question_blob}"]
+    for i, r in enumerate(responses):
+        role = ROLE_NAMES[i] if i < len(ROLE_NAMES) else f"Agent {i}"
+        parts.append(f"{role}'s response:\n{r}")
+    return "\n\n".join(parts)
+
+
 def receiver_user_content(question: str, prev_role: str, prev_text: Optional[str],
                           audit_mode: str, donor_text: Optional[str],
-                          receiver_sees_passages: bool) -> str:
+                          receiver_sees_passages: bool,
+                          relay_content: str = "last") -> str:
     """User message for an agent that follows another agent.
 
     "none": real previous text. "mismatched": donor_text in the same slot.
@@ -107,6 +131,8 @@ def receiver_user_content(question: str, prev_role: str, prev_text: Optional[str
     if audit_mode == "dropped":
         return f"Question: {q}\n\n"
     text = donor_text if audit_mode == "mismatched" else prev_text
+    if relay_content == "transcript":
+        return f"Question: {q}\n\nEarlier agents' transcript:\n{text}\n"
     return f"Question: {q}\n\n{prev_role}'s response:\n{text}\n"
 
 
@@ -121,7 +147,8 @@ class TextAgentResult:
 
 class TextAgentPipeline:
     def __init__(self, model, tokenizer, config: TextAgentPipelineConfig = None, device: str = "cuda",
-                 text_pool: Optional[dict] = None, record_text_pool: Optional[dict] = None):
+                 text_pool: Optional[dict] = None, record_text_pool: Optional[dict] = None,
+                 donor_schedule: Optional[dict] = None):
         self.model = model
         self.tokenizer = tokenizer
         self.config = config or TextAgentPipelineConfig()
@@ -139,6 +166,35 @@ class TextAgentPipeline:
         import random as _random
         self._audit_rng = _random.Random(self.config.audit_donor_seed)
         self.last_run_audit_logs: List[dict] = []
+        # {scored question key: donor question key}, from
+        # lakv.causal_audit.build_donor_schedule -- the SAME schedule the KV
+        # conditions use, so text and KV arms get identical donors.
+        self.donor_schedule = donor_schedule
+
+    @staticmethod
+    def _entry_text(entry, relay_content: str = "last") -> str:
+        """Pool entries are dicts {text, question_key, question, held_out_index}
+        since 2026-11-25 (plus "transcript" when recorded with
+        relay_content="transcript"); plain strings (older pools, tests) still
+        work for "last"."""
+        if relay_content == "transcript":
+            if not isinstance(entry, dict) or "transcript" not in entry:
+                raise ValueError("relay_content='transcript' needs a pool recorded with transcripts")
+            return entry["transcript"]
+        return entry["text"] if isinstance(entry, dict) else entry
+
+    def _pick_donor(self, donors: list, q_key: str):
+        """Scheduled donor when a schedule is given, else the legacy rng draw
+        (same RNG consumption as before, so historical runs reproduce)."""
+        if self.donor_schedule is not None:
+            want = self.donor_schedule.get(q_key)
+            if want is None:
+                raise KeyError("donor_schedule has no entry for this question")
+            for e in donors:
+                if isinstance(e, dict) and e.get("question_key") == want:
+                    return e, "scheduled"
+            raise KeyError(f"scheduled donor {want!r} not in text pool")
+        return self._audit_rng.choice(donors), "legacy_rng"
 
     def _generate(self, system_prompt: str, user_content: str, max_new_tokens: int,
                    include_few_shot: bool = False) -> str:
@@ -183,8 +239,11 @@ class TextAgentPipeline:
         prev_text = None
         answer = ""
         self.last_run_audit_logs = []
+        from lakv.anchor_table import question_key as _make_key
+        q_key = _make_key(question)
 
-        role_names = ["Reasoner", "Verifier", "Finalizer"]
+        role_names = ROLE_NAMES
+        relay = self.config.relay_content
 
         for agent_idx in range(n_agents):
             system_prompt = prompts[agent_idx] if agent_idx < len(prompts) else prompts[-1]
@@ -194,18 +253,28 @@ class TextAgentPipeline:
                 user_content = question
             else:
                 prev_role = role_names[agent_idx - 1] if agent_idx - 1 < len(role_names) else f"Agent {agent_idx - 1}"
+                relayed_real = (format_transcript(question, hop_texts) if relay == "transcript"
+                                else prev_text)
                 donor_text = None
+                audit_log = {"agent_idx": agent_idx, "mode": self.config.text_audit_mode}
                 if self.config.text_audit_mode == "mismatched":
                     donors = self.text_pool.get(agent_idx - 1) or []
                     if not donors:
                         raise ValueError(f"text_pool has no donors for hop {agent_idx - 1}")
-                    donor_text = self._audit_rng.choice(donors)
+                    entry, how = self._pick_donor(donors, q_key)
+                    donor_text = self._entry_text(entry, relay)
+                    audit_log.update({
+                        "donor_assignment": how,
+                        "donor_key": entry.get("question_key") if isinstance(entry, dict) else None,
+                        "donor_held_out_index": entry.get("held_out_index") if isinstance(entry, dict) else None,
+                        "donor_text_chars": len(donor_text), "real_text_chars": len(relayed_real),
+                        "relay_content": relay,
+                    })
                 if self.config.text_audit_mode != "none":
-                    self.last_run_audit_logs.append(
-                        {"agent_idx": agent_idx, "mode": self.config.text_audit_mode})
+                    self.last_run_audit_logs.append(audit_log)
                 user_content = receiver_user_content(
-                    question, prev_role, prev_text, self.config.text_audit_mode,
-                    donor_text, self.config.receiver_sees_passages)
+                    question, prev_role, relayed_real, self.config.text_audit_mode,
+                    donor_text, self.config.receiver_sees_passages, relay)
 
             max_new = self.config.final_max_new_tokens if is_last else self.config.intermediate_max_new_tokens
             include_few_shot = (agent_idx == 0 and self.config.use_few_shot and self.config.dataset == "gsm8k")
@@ -222,11 +291,17 @@ class TextAgentPipeline:
             else:
                 hop_texts.append(text)
                 if self.record_text_pool is not None:
-                    self.record_text_pool.setdefault(agent_idx, []).append(text)
+                    hop_list = self.record_text_pool.setdefault(agent_idx, [])
+                    hop_list.append({"text": text, "question_key": q_key,
+                                     "question": question[-300:], "held_out_index": len(hop_list),
+                                     # what the NEXT agent would receive under
+                                     # relay_content="transcript"
+                                     "transcript": format_transcript(question, hop_texts)})
                 # Bytes charged to this hop = the handoff payload actually
-                # transmitted to the NEXT agent, i.e. this agent's own
-                # decoded text (what gets embedded in the next prompt).
-                hop_bytes.append(len(text.encode("utf-8")))
+                # transmitted to the NEXT agent: this agent's own decoded text
+                # ("last"), or the whole upstream transcript ("transcript").
+                payload = format_transcript(question, hop_texts) if relay == "transcript" else text
+                hop_bytes.append(len(payload.encode("utf-8")))
                 prev_text = text
 
             if getattr(self.config, "print_raw_outputs", False):

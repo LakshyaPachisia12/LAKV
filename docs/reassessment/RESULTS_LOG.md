@@ -1,0 +1,335 @@
+# Results log (paper-ready)
+
+One entry per verified result. Newest first. Each entry gives:
+- run directory and exact command;
+- table;
+- paired statistics;
+- the integrity checks done;
+- interpretation;
+- what the result does **not** show;
+- paper status.
+
+Discussion and decisions go in `RESEARCH_LOG.md`.
+
+**Conventions:**
+- Accuracy is exact match on HotpotQA (the `correct` field). F1 is mean
+  token F1.
+- McNemar tests are exact and two-sided; Holm is applied within the
+  entry's comparison family.
+- Bootstrap: 10,000 paired resamples over items, seed 0.
+- "90% CI" is used for equivalence (TOST) statements.
+
+---
+
+## R-007 Mask vs zero-fill across three models (synthesis of R-004, R-005, R-006)
+
+Same 100 HotpotQA items, same configs, each model with its own calibration
+profile. Accuracy in points. "Zero-fill cost" = C_mask − C (or D_mask − D).
+"Masked cost" = A − C_mask (or A − D_mask); a negative value means the
+masked config scored higher than full relay.
+
+| Model | Layers dropped | A | C → C_mask | Zero-fill cost (C) | Masked cost (C) | D → D_mask | Zero-fill cost (D) | Masked cost (D) |
+|---|---|---|---|---|---|---|---|---|
+| Mistral-7B-v0.3 | 9/32 | 53 | 23 → 50 | **+27** (Holm 5.7e-5) | +3 (n.s.) | 27 → 44 | **+17** (Holm 0.018) | +9 (Holm 0.098) |
+| Qwen2.5-7B | 8/28 | 56 | 43 → 62 | **+19** (Holm 0.005) | −6 (n.s.) | 50 → 61 | +11 (raw 0.019, Holm 0.058) | −5 (n.s.) |
+| Qwen3-8B | 10/36 | 63 | 63 → 61 | −2 (n.s.) | +2 (n.s.) | 60 → 60 | 0 (n.s.) | +3 (n.s.) |
+
+**What holds across all three models (facts from these runs):**
+1. With masking, dropping 28–29% of layers costs **at most 3 accuracy
+   points against full relay on every model**, and no C_mask-vs-A
+   difference is significant. Equivalence at ±10 points holds for C_mask on Mistral
+   and Qwen3 (90% CIs [−3, +9] and [−3, +7]). It does not hold at ±5 on any
+   model.
+2. **Zero-fill sensitivity, not layer-selection cost, is what differs
+   between architectures.** It is large on Mistral (+27), substantial on
+   Qwen2.5 (+19), and absent on Qwen3 (−2, CI spans 0).
+3. Wherever zero-fill hurts, it lengthens answers (Mistral 87–105 vs ~30
+   characters; Qwen2.5 C 32 vs 15). Where it does not hurt (Qwen3), answer
+   lengths barely move.
+
+**Hypotheses (untested; do not state as findings):**
+- Qwen3's insensitivity matches Finding 15 (Qwen3 tolerated a fully zeroed
+  cache: 46% vs 54% real). One candidate is QK-norm (Qwen3 has it; Qwen2.5
+  and Mistral do not), which could keep real-key logits far above the
+  logit 0 of a zero key and so shrink the diluted mass. A direct test is to
+  measure the attention mass falling on zero slots per model (N4 in
+  `NEW_DIRECTIONS.md`).
+- Qwen2.5's C_mask > A (+6, p=0.11) could be a regularisation effect of
+  hiding some relay layers, or noise. Not significant; no claim.
+
+**Paper status:** this replaces Finding 3. Proposed wording: "Layer-selected
+relay is nearly free on all three models once dropped layers are masked;
+the large, architecture-dependent losses we and others attribute to layer
+dropping come from zero-filling them, and that sensitivity is
+model-specific (Mistral ≫ Qwen2.5 ≫ Qwen3 ≈ 0)." Cite KVComm's unsent-layer
+handling. Findings 7, 8, 14 and 19 must be re-checked (see RESEARCH_LOG).
+
+---
+
+## R-006 Mask vs zero-fill (Qwen3-8B, HotpotQA, n=100)
+
+**Run:** `results/mask_vs_zero/qwen3/run_20261125_195553/` (2026-11-25).
+`results/mask_vs_zero/qwen3/run_20261125_195242/` is an aborted earlier
+start (partial file, `A` only); ignore it, do not cite it.
+
+```
+python run.py --mode experiment --model Qwen/Qwen3-8B --dataset hotpotqa --profile_path profiles/run_20260909_141104/qwen3-8b_hotpotqa.json --n_samples 100 --output_dir results/mask_vs_zero/qwen3 --configs A C C_mask D D_mask
+```
+
+**Settings:** profile drops **10 of 36 layers: 0–6, 17, 18, 33**.
+
+| Config | Acc | F1 | KV/hop | Ratio | Layers | Latency | Mean answer chars |
+|---|---|---|---|---|---|---|---|
+| A | 63.0 | 75.3 | 371.32 MB | 1.00× | 36/36 | 13.3 s | 14.2 |
+| C (zero-fill) | 63.0 | 76.7 | 266.61 MB | 1.00× | 26/36 | 12.5 s | 16.0 |
+| C_mask | 61.0 | 74.3 | 266.72 MB | 1.00× | 26/36 | 12.4 s | 20.1 |
+| D (zero-fill) | 60.0 | 74.7 | 94.58 MB | 2.81× | 26/36 | 11.6 s | 15.8 |
+| D_mask | 60.0 | 73.3 | 94.59 MB | 2.81× | 26/36 | 11.8 s | 19.6 |
+
+**Paired statistics** (Holm over the first 4; F1 Δ and accuracy Δ are
+first − second):
+
+| Comparison | Discordant (first-only / second-only) | Exact p | Holm p | F1 Δ, 95% CI | Accuracy Δ, 90% CI |
+|---|---|---|---|---|---|
+| C vs C_mask | 4 / 2 | 0.69 | 1.0 | +2.4 [−1.4, +6.7] | +2 [−2, +6] |
+| D vs D_mask | 6 / 6 | 1.0 | 1.0 | +1.5 [−4.1, +7.3] | 0 [−6, +6] |
+| A vs C_mask | 6 / 4 | 0.75 | 1.0 | +1.1 [−4.2, +6.4] | +2 [−3, +7] |
+| A vs D_mask | 8 / 5 | 0.58 | 1.0 | +2.1 [−3.7, +8.3] | +3 [−3, +9] |
+| A vs C (secondary) | 6 / 6 | 1.0 | — | −1.3 [−7.3, +4.7] | 0 [−6, +6] |
+
+**Integrity checks:**
+- Mask present on every hop of all 100 items for C_mask/D_mask (0
+  missing), always the same 10 layers, span [0, injected_len).
+- No mask on A/C/D.
+- Garbage scan on `raw_answer` (≥5-fold word repeats, CJK): 0 in every
+  config. `is_malformed` = 0.
+
+**Interpretation:** on Qwen3, neither zero-fill nor masking changes
+accuracy detectably, and layer selection is cheap either way. Masking is
+**not** better here. The ±5 equivalence margin is not met for any pair
+(all 90% CIs reach beyond ±5), so this is "no detected difference", not
+"equivalent at ±5".
+
+**Does not show:** why Qwen3 is insensitive to zero keys (see R-007
+hypotheses).
+
+---
+
+## R-005 Mask vs zero-fill (Qwen2.5-7B-Instruct, HotpotQA, n=100)
+
+**Run:** `results/mask_vs_zero/qwen25/run_20261125_183505/` (2026-11-25)
+
+```
+python run.py --mode experiment --model Qwen/Qwen2.5-7B-Instruct --dataset hotpotqa --profile_path profiles/run_20260904_115736/qwen_hotpotqa.json --n_samples 100 --output_dir results/mask_vs_zero/qwen25 --configs A C C_mask D D_mask
+```
+
+**Settings:** profile drops **8 of 28 layers: 0–3, 13, 16, 26, 27**.
+
+| Config | Acc | F1 | KV/hop | Ratio | Layers | Latency | Mean answer chars |
+|---|---|---|---|---|---|---|---|
+| A | 56.0 | 69.1 | 144.35 MB | 1.00× | 28/28 | 8.8 s | 13.5 |
+| C (zero-fill) | 43.0 | 57.8 | 104.16 MB | 1.00× | 20/28 | 10.3 s | 32.2 |
+| **C_mask** | **62.0** | **74.7** | 102.78 MB | 1.00× | 20/28 | 8.2 s | 15.1 |
+| D (zero-fill) | 50.0 | 61.9 | 37.82 MB | 2.76× | 20/28 | 10.7 s | 13.8 |
+| **D_mask** | **61.0** | **74.2** | 37.30 MB | 2.76× | 20/28 | 8.4 s | 12.3 |
+
+**Paired statistics** (Holm over the first 4; Δ = first − second):
+
+| Comparison | Discordant (first-only / second-only) | Exact p | Holm p | F1 Δ, 95% CI | Accuracy Δ, 90% CI |
+|---|---|---|---|---|---|
+| C vs C_mask | 7 / 26 | 0.0013 | **0.005** | −16.8 [−25.5, −8.4] | −19 [−28, −10] |
+| D vs D_mask | 4 / 15 | 0.019 | 0.058 | −12.2 [−19.4, −5.5] | −11 [−18, −4] |
+| A vs C_mask | 2 / 8 | 0.11 | 0.22 | −5.6 [−11.0, −0.5] | −6 [−11, −1] |
+| A vs D_mask | 4 / 9 | 0.27 | 0.27 | −5.1 [−11.0, +0.8] | −5 [−11, +1] |
+| A vs C (secondary) | 20 / 7 | 0.019 | — | +11.3 [+3.4, +19.3] | +13 [+5, +21] |
+
+**Exploratory, cross-file** (vs `B_int4_kivi`, `results/run_20260910_160111`,
+same 100 items with questions matched one to one, older code version):
+
+| Comparison | kivi-only / other-only | Exact p | F1 Δ (other − kivi), 95% CI |
+|---|---|---|---|
+| D_mask (37.30 MB) vs B_int4_kivi (36.43 MB) | 6 / 15 | 0.078 | +10.0 [+2.3, +17.9] |
+| A vs B_int4_kivi | 8 / 12 | 0.50 | +5.0 [−2.9, +12.8] |
+
+**Integrity checks:**
+- Mask present on every hop of all 100 items for C_mask/D_mask, always
+  the same 8 layers, span [0, injected_len) (first item: [0, 1534)).
+- **Reproducibility:** A, C and D reproduce the refreshed CLAUDE.md
+  numbers exactly (56.0/69.1, 43.0/57.8, 50.0/61.9). The masking code does
+  not perturb the unmasked paths.
+- Garbage scan on `raw_answer`: 2 flagged in C (zero-fill), 0 elsewhere.
+  `is_malformed` = 0.
+
+**Interpretation:**
+1. On Qwen2.5 too, **most of C's layer-selection loss was the zero-fill**:
+   C_mask recovers +19 points (Holm 0.005).
+2. D_mask's +11 over D is significant before correction (p=0.019) and
+   borderline after Holm (0.058). Report it as such.
+3. C_mask and D_mask score **above** A (62 and 61 vs 56). This is not
+   significant (p=0.11 and 0.27), so it is **not** evidence that masking
+   beats full relay.
+4. Exploratory: at almost the same size, D_mask's F1 lead over
+   `B_int4_kivi` has a CI that excludes 0, while exact-match accuracy does
+   not separate (p=0.078). This is a cross-run comparison, so it needs a
+   same-run confirmation before any claim.
+
+**Does not show:** latency effects. Masked runs are faster only because
+zero-filled runs write longer text.
+
+---
+
+## R-004 Mask vs zero-fill for layer-selected relay (Mistral-7B-v0.3, HotpotQA, n=100)
+
+**Run:** `results/mask_vs_zero/mistral/run_20261125_155040/` (2026-11-25)
+
+```
+python run.py --mode experiment --model mistralai/Mistral-7B-Instruct-v0.3 --dataset hotpotqa --profile_path profiles/run_20260907_121313/mistral-7b-instruct-v0_3_hotpotqa.json --n_samples 100 --output_dir results/mask_vs_zero/mistral --configs A C C_mask D D_mask
+```
+
+**Settings:**
+- greedy decoding (default);
+- the Mistral HotpotQA calibration profile drops **9 of 32 layers:
+  0, 11–16, 30, 31**;
+- `C`/`D` refill dropped layers with zero K/V, while `C_mask`/`D_mask`
+  mask the relayed span in those layers (`lakv/span_mask.py`);
+- bytes are identical within each pair.
+
+| Config | Acc | F1 | KV/hop | Ratio | Layers | Latency | Mean answer chars |
+|---|---|---|---|---|---|---|---|
+| A (full relay) | 53.0 | 65.1 | 354.93 MB | 1.00× | 32/32 | 7.8 s | 32 |
+| C (drop 9, zero-fill) | 23.0 | 35.0 | 252.69 MB | 1.00× | 23/32 | 6.9 s | 87 |
+| **C_mask** (drop 9, mask) | **50.0** | **63.1** | 252.81 MB | 1.00× | 23/32 | 6.0 s | 29 |
+| D (drop 9 + int8/int4 mix, zero-fill) | 27.0 | 39.9 | 90.63 MB | 2.79× | 23/32 | 7.1 s | 105 |
+| **D_mask** (drop 9 + int8/int4 mix, mask) | **44.0** | **56.4** | 90.63 MB | 2.79× | 23/32 | 5.9 s | 28 |
+
+**Paired statistics** (Holm over these 4 tests):
+
+| Comparison | Discordant pairs (first-only / second-only) | Exact p | Holm p | F1 Δ, 95% CI | Accuracy Δ, 90% CI |
+|---|---|---|---|---|---|
+| C vs C_mask | 6 / 33 | 1.4e-5 | **5.7e-5** | −28.1 [−38.3, −18.2] | — |
+| D vs D_mask | 9 / 26 | 0.0060 | **0.018** | −16.5 [−26.3, −6.8] | — |
+| A vs C_mask | 8 / 5 | 0.58 | 0.58 | +2.0 [−5.4, +9.4] | +3 [−3, +9] |
+| A vs D_mask | 13 / 4 | 0.049 | 0.098 | +8.7 [+1.2, +16.6] | +9 [+3, +16] |
+
+**Integrity checks:**
+- `hop_logs` show the mask applied at **both** hops to exactly the 9
+  dropped layers, over the whole relayed span (hop 1: [0, 1619); hop 2:
+  [0, 3082) for the first item).
+- `A`/`C`/`D` logs show no mask.
+- Garbage-pattern scan (repetition loops, CJK, character runs) finds no
+  difference between configs: 1 hop flagged in every config, 0 answers.
+- `is_malformed` = 0 everywhere.
+- Spot checks: the zero-filled versions give long, wrong answers (e.g.
+  idx 7, C: "…can seat up to 1,400 people and is the Robins Center."),
+  while C_mask gives short ones (idx 3/12 correct).
+
+**Interpretation:**
+
+1. On Mistral, **most of layer selection's cost was caused by zero-filling
+   the dropped layers, not by losing their content.** With masking,
+   dropping 9 of 32 layers costs 3 points (not significant).
+   - It sits inside a ±10-point equivalence margin (90% CI [−3, +9]).
+   - It does **not** sit inside a ±5 margin.
+2. With compression added (`D_mask`), a real cost remains: 9 points
+   (p=0.049 unadjusted, 0.098 after Holm; F1 CI excludes 0). That is
+   consistent with the int4 tiers adding real damage on top of selection.
+3. Zero-filled relays produce 3–4× longer answers, the verbose and
+   fabricated failure character already described for Mistral (CLAUDE.md
+   Finding 8). Masking removes it.
+
+**What this does not show:**
+- Replication on Qwen2.5 or Qwen3. *(Since done: R-005 replicates on
+  Qwen2.5, +19 for C; R-006 shows no effect on Qwen3. See R-007.)*
+- That masking is a *new method*. KVComm's official code
+  (Zephyroam/KVComm, `models.py`) already leaves unsent layers effectively
+  unattended: it keeps only the sender's first ("attention sink") token in
+  those layers. **Masking matches established practice; the novel part is
+  quantifying how badly zero-fill reconstruction fails**, and correcting
+  our own earlier conclusions.
+- Anything about latency. The faster masked runs reflect shorter
+  generations (shorter hop texts and answers), not cheaper relay. This
+  pipeline is single-process and nothing is transferred.
+
+**Consequences for earlier claims** (to revise before any citation):
+- **Finding 3** (Mistral layer-selection collapse, −30.5 F1, "architecture
+  dependent") was **largely a zero-fill artifact**. With masking, Mistral
+  loses 2.0 F1 (CI [−5.4, +9.4]).
+- **Finding 7** (calibration confidence vs safety) and **Finding 8**
+  (failure character), plus the Mistral `C`/`D` causal-audit attenuation
+  (Findings 14 and 19): all used zero-filled `C`/`D`. Re-examine them.
+
+**Paper status:** usable as a correction and motivating result once
+Qwen2.5 and Qwen3 replicate. Cite KVComm's handling of unsent layers.
+
+---
+
+## R-003 Oracle headroom for a per-item relay gate (CPU, saved runs)
+
+| Run | Model (from `n_layers_total`) | Setting | Real | Dropped | Oracle(real or dropped) | Relay helps / hurts (items) |
+|---|---|---|---|---|---|---|
+| `run_20261009_113254` | Qwen2.5 (28) | passages | 56 | 59 | 69 | 10 / 13 |
+| `run_20261011_122408` | Qwen2.5 (28) | passages hidden | 52 | 20 | 57 | 37 / 5 |
+| `run_20261011_141020` | Mistral (32) | passages | 53 | 49 | 59 | 10 / 6 |
+| `run_20261011_221317` | Qwen3 (36) | passages | 63 | 62 | 74 | 12 / 11 |
+
+**Interpretation:**
+- The upper bound for a gate is +5 to +11 points over the best fixed
+  policy.
+- **Caveats:**
+  - Part of the headroom is decoding noise between near-equivalent
+    conditions.
+  - The dropped arms carry the prompt-claim confound.
+  - These are legacy runs: no model field was recorded; the model was
+    inferred from hop statistics.
+
+**Paper status:** motivation only; not a result.
+
+---
+
+## R-002 Timeout-rate pairs, recomputed (RLM+KV, n=50, `results/rlm_kv_check/run_20260918_113108`)
+
+| Pair | Both time out | Only first | Only second | Neither | Exact p | Holm (6) |
+|---|---|---|---|---|---|---|
+| real vs mismatched | 7 | 4 | 14 | 25 | 0.031 | 0.062 |
+| real vs zeroed | 10 | 1 | 26 | 13 | 4.2e-7 | 2.1e-6 |
+| real vs random | 11 | 0 | 27 | 12 | 1.5e-8 | 8.9e-8 |
+| mismatched vs zeroed | 21 | 0 | 15 | 14 | 6.1e-5 | 1.8e-4 |
+| mismatched vs random | 21 | 0 | 17 | 12 | 1.5e-5 | 6.1e-5 |
+| zeroed vs random | 36 | 0 | 2 | 12 | 0.50 | 0.50 |
+
+**Rates:** real 22%, mismatched 42%, zeroed 72%, random 76%, text 14%.
+
+**Corrects the paper:**
+- "every pair significant" is false;
+- zeroed vs random is not significant;
+- real vs mismatched does not survive Holm.
+
+**Caveat:** this mismatched arm used the splice-at-real-`prompt_len` donor,
+which is being rerun.
+
+---
+
+## R-001 int4 per-head quantisation collapses on GSM8K too (saved runs)
+
+`B_int4` (uniform int4, per-head min-max, `outlier_clipping=True` at the
+99.5th percentile):
+- 0.0% on GSM8K: `run_20260331_001019` (n=100) and `run_20260331_065729`
+  (n=200);
+- 0.0% on HotpotQA (n=100, CLAUDE.md).
+
+Same root cause: post-RoPE keys quantised over the whole head range.
+
+The **early GSM8K numbers for A/C/D in those runs (24–49%) predate later
+bug fixes; do not reuse them.**
+
+**Paper status:** supports the KIVI-style fix narrative. Clipping does not
+prevent the collapse.
+
+---
+
+## Earlier results
+
+Phase 0 (wrong-cache harm by resize group, zero-key attention probe) is in
+`phase0/PHASE0_FINDINGS.md`. Historical findings 1–20 are in the repo's
+CLAUDE.md, and several are now qualified: see `DELIVERABLE_1` §A2 and R-004
+above.

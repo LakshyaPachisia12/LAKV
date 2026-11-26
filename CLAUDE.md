@@ -28,6 +28,15 @@ below for what's been statistically confirmed so far. Not yet merged to
 `lakshya/hotpotqa` — if you're reading this on a different branch, that
 section may not apply to what's currently checked out.
 
+**Direction search (2026-11-25):** `kt/` (prefill-only cross-model knowledge
+transfer) was planned then dropped the same day. New:
+`lakv/cache_reliance.py` + `run.py --measure_cache_reliance` records, per
+example, the answer with vs. without the relayed cache, so "did the receiver
+use the cache?" is measured, not inferred from accuracy. Decisions log:
+`docs/KT_PLAN.md`. That file also records a verified artifact in
+Finding 17 below (the C2C audit's "zeroed"/"random" conditions also wiped the
+receiver's own prompt cache), which must be fixed in the paper.
+
 ## Architecture
 
 - `run.py` — CLI entry point (`--mode calibrate|sanity|experiment`).

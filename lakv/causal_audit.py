@@ -24,6 +24,38 @@ relay is transmitting real reasoning content. If a substitute comes close,
 that's a real, reportable finding that qualifies the "KV relay works" story
 — see the research-extensions brief's Phase 1 section for how to interpret
 either outcome.
+
+2026-11-25 reassessment (docs/reassessment/): the legacy "mismatched" mode
+truncates OR ZERO-PADS the donor to the real cache's length (_match_seq_len),
+so roughly half of all legacy mismatched hops carried a block of zero K/V
+slots next to the receiver. That mixes three perturbations: wrong content,
+zero slots inside the softmax, and a position gap. Kept unchanged so every
+historical run stays reproducible. Phase 1 adds modes that separate them:
+
+  - mismatched_natural : donor's real cache at its OWN length, no resize.
+                         Receiver positions then start at the donor length,
+                         exactly where they would after the donor's own chain.
+  - real_zero_tail     : the REAL cache plus pad_len zero K/V slots appended
+                         (the legacy padded structure, minus the wrong
+                         content). Receiver starts after the zeros, as in
+                         legacy padding.
+  - real_pos_gap       : the REAL cache, unchanged; the CALLER starts the
+                         receiver gap_len positions later (no zero slots).
+  - real_manual_decode : the REAL cache, unchanged; the CALLER forces the
+                         manual per-token decode loop real_pos_gap needs, so
+                         a code-path difference is not mistaken for a
+                         position effect.
+
+  - masked             : the REAL cache, unchanged; the CALLER masks the
+                         whole relayed span in EVERY layer
+                         (lakv/span_mask.py). A geometry-preserving "no
+                         content" control with no zero keys in the softmax:
+                         positions are as in the real condition, but nothing
+                         relayed is attended to. Unlike "zeroed", it is
+                         invariant to the cache's values by construction.
+
+Every mode's log records the real length, injected length, donor identity and
+length, the resize operation and pad/truncation token counts.
 """
 
 from __future__ import annotations
@@ -36,6 +68,17 @@ import torch
 
 
 KVTuple = Tuple[Tuple[torch.Tensor, torch.Tensor], ...]  # per-layer (K, V)
+
+LEGACY_AUDIT_MODES = ("none", "zeroed", "random", "mismatched")
+# Phase 1 (2026-11-25) modes. In the sequential chain they act at the FINAL
+# receiving hop only: the final hop's substitution replaces the whole
+# cumulative cache anyway, so the answer depends only on it, and a zero tail
+# at hop 1 would persist into hop 2 and compound.
+PHASE1_AUDIT_MODES = ("mismatched_natural", "real_zero_tail", "real_pos_gap", "real_manual_decode",
+                      "masked")
+DONOR_AUDIT_MODES = ("mismatched", "mismatched_natural")
+DEFAULT_PAD_LEN = 512   # ~ median legacy pad on Qwen2.5 HotpotQA chain hops
+DEFAULT_GAP_LEN = 512
 
 
 # ─── stateless substitutions ──────────────────────────────────────────────────
@@ -89,6 +132,60 @@ def _match_seq_len(donor: torch.Tensor, target_shape: torch.Size, seq_dim: int =
     return donor, False
 
 
+def resize_info(donor_len: int, target_len: int) -> dict:
+    """What _match_seq_len does to a donor of donor_len for a target of
+    target_len, as loggable numbers."""
+    if donor_len < target_len:
+        return {"resize_op": "pad", "pad_tokens": target_len - donor_len, "trunc_tokens": 0}
+    if donor_len > target_len:
+        return {"resize_op": "truncate", "pad_tokens": 0, "trunc_tokens": donor_len - target_len}
+    return {"resize_op": "none", "pad_tokens": 0, "trunc_tokens": 0}
+
+
+def append_zero_tail(real_kv: KVTuple, n: int, seq_dim: int = 2) -> KVTuple:
+    """Real cache plus n zero K/V slots at the end (real_zero_tail)."""
+    if n < 0:
+        raise ValueError(f"zero-tail length must be >= 0, got {n}")
+    if n == 0:
+        return real_kv
+    out = []
+    for k, v in real_kv:
+        ks = list(k.shape); ks[seq_dim] = n
+        vs = list(v.shape); vs[seq_dim] = n
+        out.append((torch.cat([k, torch.zeros(ks, dtype=k.dtype, device=k.device)], dim=seq_dim),
+                    torch.cat([v, torch.zeros(vs, dtype=v.dtype, device=v.device)], dim=seq_dim)))
+    return tuple(out)
+
+
+def build_donor_schedule(scored_keys: List[str], donor_keys: List[str], replicate: int = 0,
+                         n_replicates: int = 3, seed: int = 0) -> Dict[str, str]:
+    """Deterministic, balanced donor assignment: {scored question key: donor key}.
+
+    Item i gets donor perm[(i + replicate * step) % P], step = P // n_replicates,
+    where perm is a seeded permutation of the P donors. Properties (unit-tested):
+      * same item -> same donor in EVERY condition that uses donors (KV
+        resized, KV natural, text), because the schedule, not run order,
+        decides the donor;
+      * an item's n_replicates donors are distinct;
+      * within a replicate, donor use counts differ by at most 1.
+    Unlike the legacy rng.choice, the draw does not depend on how many hops
+    or questions ran before, so adding or removing a config cannot change
+    another config's donors.
+    """
+    P = len(donor_keys)
+    if P < n_replicates or P == 0:
+        raise ValueError(f"need at least n_replicates={n_replicates} donors, got {P}")
+    if not (0 <= replicate < n_replicates):
+        raise ValueError(f"replicate must be in [0, {n_replicates}), got {replicate}")
+    overlap = set(scored_keys) & set(donor_keys)
+    if overlap:
+        raise ValueError(f"{len(overlap)} scored questions are also donors; the pool must be held out")
+    perm = list(range(P))
+    _random_module.Random(seed).shuffle(perm)
+    step = P // n_replicates
+    return {k: donor_keys[perm[(i + replicate * step) % P]] for i, k in enumerate(scored_keys)}
+
+
 # ─── mismatched-example pool ──────────────────────────────────────────────────
 
 @dataclass
@@ -98,6 +195,16 @@ class _PoolEntry:
     question_text: str = ""  # full question text, for post-hoc "did the wrong
     # answer bleed content from the DONOR question" analysis — question_key
     # alone is a hash, not reversible back to readable text.
+    # Donor's own prompt length inside kv (RLM+KV child calls: the answer span
+    # starts here). None where it isn't recorded or isn't needed.
+    prompt_len: Optional[int] = None
+    # Order in which this question first entered the pool (any agent_idx), so
+    # the same held-out question has the same id at every hop.
+    held_out_index: int = -1
+
+    @property
+    def seq_len(self) -> int:
+        return int(self.kv[0][0].shape[2])
 
 
 class KVAuditPool:
@@ -117,21 +224,61 @@ class KVAuditPool:
     def __init__(self, max_size_per_agent: int = 20):
         self.max_size_per_agent = max_size_per_agent
         self._pools: Dict[int, List[_PoolEntry]] = {}
+        self._order: Dict[str, int] = {}
 
-    def add(self, agent_idx: int, question_key: str, kv: KVTuple, question_text: str = "") -> None:
+    def add(self, agent_idx: int, question_key: str, kv: KVTuple, question_text: str = "",
+            prompt_len: Optional[int] = None) -> None:
         pool = self._pools.setdefault(agent_idx, [])
         if any(e.question_key == question_key for e in pool):
             return
+        held_out_index = self._order.setdefault(question_key, len(self._order))
         # Stored on CPU so a 20-example pool across both hops doesn't sit on
         # the GPU the whole time competing with the model's own memory —
         # moved back to the target device only at sample() time.
         cpu_kv = tuple((k.detach().to("cpu"), v.detach().to("cpu")) for k, v in kv)
-        pool.append(_PoolEntry(question_key, cpu_kv, question_text))
+        pool.append(_PoolEntry(question_key, cpu_kv, question_text,
+                               prompt_len=prompt_len, held_out_index=held_out_index))
         if len(pool) > self.max_size_per_agent:
             pool.pop(0)
 
     def size(self, agent_idx: int) -> int:
         return len(self._pools.get(agent_idx, []))
+
+    def donor_keys(self, agent_idx: Optional[int] = None) -> List[str]:
+        """Pool question keys in held-out order. With agent_idx=None, keys present
+        at EVERY agent_idx (the donors usable for a whole-chain substitution)."""
+        if agent_idx is not None:
+            return [e.question_key for e in self._pools.get(agent_idx, [])]
+        if not self._pools:
+            return []
+        common = set.intersection(*({e.question_key for e in p} for p in self._pools.values()))
+        return sorted(common, key=lambda k: self._order[k])
+
+    def manifest(self) -> List[dict]:
+        """Loggable description of every entry (no tensors)."""
+        return [{"agent_idx": a, "question_key": e.question_key, "held_out_index": e.held_out_index,
+                 "seq_len": e.seq_len, "prompt_len": e.prompt_len,
+                 "question": e.question_text[-300:]}
+                for a, p in sorted(self._pools.items()) for e in p]
+
+    def sample_entry(self, agent_idx: int, exclude_question_key: str,
+                     rng: Optional[_random_module.Random] = None,
+                     donor_key: Optional[str] = None) -> Optional[_PoolEntry]:
+        """Pick a donor entry. donor_key=None: legacy rng.choice over eligible
+        entries (same RNG consumption as before, so old runs reproduce).
+        donor_key given (scheduled design): exactly that entry, or an error."""
+        pool = self._pools.get(agent_idx, [])
+        if donor_key is not None:
+            if donor_key == exclude_question_key:
+                raise ValueError("scheduled donor is the scored question itself")
+            for e in pool:
+                if e.question_key == donor_key:
+                    return e
+            raise KeyError(f"scheduled donor {donor_key!r} not in pool for agent_idx={agent_idx}")
+        eligible = [e for e in pool if e.question_key != exclude_question_key]
+        if not eligible:
+            return None
+        return (rng or _random_module).choice(eligible)
 
     def sample(
         self, agent_idx: int, exclude_question_key: str, target_shape: torch.Size,
@@ -153,13 +300,14 @@ class KVAuditPool:
         toward unrelated content would be a materially different, more
         concerning finding than an accuracy drop alone.
         """
-        pool = self._pools.get(agent_idx, [])
-        eligible = [e for e in pool if e.question_key != exclude_question_key]
-        if not eligible:
+        entry = self.sample_entry(agent_idx, exclude_question_key, rng=rng)
+        if entry is None:
             return None, False, ""
+        return self.resize_entry(entry, target_shape, device)
 
-        rng = rng or _random_module
-        entry = rng.choice(eligible)
+    @staticmethod
+    def resize_entry(entry: _PoolEntry, target_shape: torch.Size, device) -> Tuple[KVTuple, bool, str]:
+        """Legacy construction: donor truncated or zero-padded to target_shape."""
         resized = False
         out = []
         for k, v in entry.kv:
@@ -181,29 +329,77 @@ def apply_causal_audit(
     pool: Optional[KVAuditPool] = None,
     generator: Optional[torch.Generator] = None,
     rng: Optional[_random_module.Random] = None,
+    donor_key: Optional[str] = None,
+    pad_len: int = DEFAULT_PAD_LEN,
+    gap_len: int = DEFAULT_GAP_LEN,
 ) -> Tuple[KVTuple, dict]:
     """Dispatch to the right substitution for PipelineConfig.causal_audit_mode.
 
-    Returns (kv_to_inject, audit_log). audit_log always has a "mode" key;
-    "mismatched" additionally reports whether the donor had to be
-    truncated/padded to match this question's own KV shape.
+    Returns (kv_to_inject, audit_log). audit_log always has "mode", "real_len"
+    (pre-substitution length) and "injected_len". Donor modes add donor_key,
+    donor_held_out_index, donor_len, donor_prompt_len, resize_op, pad_tokens,
+    trunc_tokens, donor_question. donor_key selects a scheduled donor
+    (build_donor_schedule); None keeps the legacy rng draw.
+
+    real_pos_gap / real_manual_decode return the real cache unchanged: the
+    position gap and forced decode path are applied by the caller, which
+    reads "position_gap" / "force_manual_decode" from the log.
     """
+    real_len = int(real_kv[0][0].shape[2])
+    base = {"mode": mode, "real_len": real_len}
+
     if mode == "none":
         return real_kv, {"mode": "none"}
 
     if mode == "zeroed":
-        return zero_kv(real_kv), {"mode": "zeroed"}
+        return zero_kv(real_kv), {**base, "injected_len": real_len}
 
     if mode == "random":
-        return moment_matched_random_kv(real_kv, generator=generator), {"mode": "random"}
+        return moment_matched_random_kv(real_kv, generator=generator), {**base, "injected_len": real_len}
+
+    if mode == "real_zero_tail":
+        return append_zero_tail(real_kv, pad_len), {
+            **base, "injected_len": real_len + pad_len, "resize_op": "pad",
+            "pad_tokens": pad_len, "trunc_tokens": 0}
+
+    if mode == "real_pos_gap":
+        return real_kv, {**base, "injected_len": real_len, "position_gap": gap_len,
+                         "force_manual_decode": True}
+
+    if mode == "real_manual_decode":
+        return real_kv, {**base, "injected_len": real_len, "position_gap": 0,
+                         "force_manual_decode": True}
+
+    if mode == "masked":
+        return real_kv, {**base, "injected_len": real_len, "mask_all_layers": True}
+
+    if mode == "mismatched_natural":
+        if pool is None:
+            raise ValueError("causal_audit_mode='mismatched_natural' requires a KVAuditPool")
+        entry = pool.sample_entry(agent_idx, question_key, rng=rng, donor_key=donor_key)
+        if entry is None:
+            raise RuntimeError(f"KVAuditPool has no eligible entries for agent_idx={agent_idx}")
+        device = real_kv[0][0].device
+        donor = tuple((k.to(device), v.to(device)) for k, v in entry.kv)
+        return donor, {
+            **base, "injected_len": entry.seq_len, "donor_key": entry.question_key,
+            "donor_held_out_index": entry.held_out_index, "donor_len": entry.seq_len,
+            "donor_prompt_len": entry.prompt_len,
+            "resize_op": "none", "pad_tokens": 0, "trunc_tokens": 0,
+            "length_diff": entry.seq_len - real_len,
+            "donor_question": entry.question_text,
+        }
 
     if mode == "mismatched":
         if pool is None:
             raise ValueError("causal_audit_mode='mismatched' requires a KVAuditPool")
         target_shape = real_kv[0][0].shape
         device = real_kv[0][0].device
-        substitute, was_resized, donor_question = pool.sample(
-            agent_idx, question_key, target_shape, device, rng=rng)
+        entry = pool.sample_entry(agent_idx, question_key, rng=rng, donor_key=donor_key)
+        if entry is None:
+            substitute = None
+        else:
+            substitute, was_resized, donor_question = pool.resize_entry(entry, target_shape, device)
         if substitute is None:
             # The pool for this agent_idx was never populated before this
             # audit run started — a setup bug (wrong pool passed in, or the
@@ -217,8 +413,11 @@ def apply_causal_audit(
                 f"agent before running the audit config?"
             )
         return substitute, {
-            "mode": "mismatched", "shape_resized": was_resized,
-            "donor_question": donor_question,
+            **base, "injected_len": real_len,
+            "shape_resized": was_resized, "donor_question": donor_question,
+            "donor_key": entry.question_key, "donor_held_out_index": entry.held_out_index,
+            "donor_len": entry.seq_len, "donor_prompt_len": entry.prompt_len,
+            **resize_info(entry.seq_len, real_len),
         }
 
     raise ValueError(f"Unknown causal_audit_mode: {mode!r}")

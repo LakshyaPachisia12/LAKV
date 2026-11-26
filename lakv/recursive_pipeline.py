@@ -106,6 +106,21 @@ AGGREGATOR_SYSTEM_PROMPT = (
 )
 
 
+# Condition-invariant aggregator prompt (2026-11-25 reassessment,
+# docs/reassessment/PROMPT_MANIFEST.md): the original claims "You have
+# findings from multiple sub-agents", which is false under kv_audit_dropped.
+# This one is true in every condition. Use for a SEPARATE prompt arm; compare
+# conditions only within the same prompt.
+AGGREGATOR_SYSTEM_PROMPT_NEUTRAL = (
+    "You are the final answer agent for the question below. Your context "
+    "may or may not include findings from sub-agents who each reviewed part "
+    "of the context passages. Answer the question. Output exactly one line "
+    "in this format: The answer is: <answer>. The answer should be a short "
+    "word or phrase, not a full sentence. Do not add explanation or any "
+    "other text."
+)
+
+
 def format_passage(title: str, sentences: List[str]) -> str:
     return f"[{title}] " + " ".join(sentences)
 
@@ -270,6 +285,9 @@ class RecursiveRunResult:
     hop_stats: List[RecursiveHopStat]
     aggregator_reasoning_text: str = ""
     audit_logs: List[dict] = field(default_factory=list)  # one entry per substituted child, empty if causal_audit_mode == "none"
+    # Merge geometry actually used (2026-11-25): per merged child, its length
+    # and the RoPE shift merge_child_kv applied; plus aggregator_position_start.
+    merge_log: Optional[dict] = None
     confidence: Optional[ConfidenceStats] = None  # only set when RecursivePipelineConfig.capture_confidence
 
 
@@ -395,6 +413,19 @@ class RecursiveKVPipeline:
         the sequential pipeline's own dropped-KV control, applied here to
         the fan-in merge point instead of a single hop."""
         return bool(merge_order_kvs)
+
+    @staticmethod
+    def merge_geometry(child_kvs: List[tuple]) -> dict:
+        """Positions merge_child_kv assigns: each merged child's actual length
+        and RoPE shift (cumulative length before it), and where the
+        aggregator's prompt starts (total merged length). Uses ACTUAL tensor
+        lengths, so natural-length donors need no extra position handling."""
+        children, cum = [], 0
+        for pos, kv in enumerate(child_kvs):
+            L = int(kv[0][0].shape[2])
+            children.append({"merge_pos": pos, "len": L, "rope_shift": cum})
+            cum += L
+        return {"children": children, "aggregator_position_start": cum}
 
     @staticmethod
     def merge_child_kv(child_kvs: List[tuple], rope_theta: float) -> tuple:
@@ -670,6 +701,10 @@ class RecursiveKVPipeline:
                 child_kvs, dropped_logs = self._apply_dropped(child_kvs, target_idxs)
                 audit_logs.extend(dropped_logs)
             else:
+                if self.config.causal_audit_mode in ("real_zero_tail", "real_pos_gap", "real_manual_decode",
+                                                     "masked"):
+                    raise ValueError("real_zero_tail / real_pos_gap / real_manual_decode / masked are "
+                                     "implemented for the sequential chain only")
                 for target_idx in target_idxs:
                     substituted_kv, audit_log = apply_causal_audit(
                         self.config.causal_audit_mode, child_kvs[target_idx],
@@ -677,9 +712,15 @@ class RecursiveKVPipeline:
                         pool=self.config.audit_pool, rng=self._audit_rng,
                     )
                     child_kvs[target_idx] = substituted_kv
-                    audit_logs.append(audit_log)
+                    audit_logs.append({"child_idx": target_idx, **audit_log})
 
         merge_order_kvs = list(reversed(child_kvs)) if self.config.reverse_child_merge_order else child_kvs
+
+        merge_log = None
+        if self.config.return_channel in ("kv", "kv_synthesis"):
+            merge_log = (self.merge_geometry(merge_order_kvs) if merge_order_kvs
+                         else {"children": [], "aggregator_position_start": 0})
+            merge_log["real_child_lens"] = [s.seq_len for s in hop_stats]
 
         cc = self.config.capture_confidence
         reasoning_text = ""
@@ -701,5 +742,5 @@ class RecursiveKVPipeline:
         return RecursiveRunResult(
             answer=answer, child_texts=child_texts, hop_stats=hop_stats,
             aggregator_reasoning_text=reasoning_text, audit_logs=audit_logs,
-            confidence=confidence,
+            confidence=confidence, merge_log=merge_log,
         )

@@ -111,6 +111,10 @@ class LayerSelector:
             'zeros'       – zero tensors with matching shape
             'nearest'     – copy from nearest kept layer by index
             'interpolate' – linearly interpolate between two nearest kept layers
+            'mask'        – zero placeholders (keeps cache shapes uniform);
+                            the pipeline then MASKS the relayed span in these
+                            layers (lakv/span_mask.py), so the placeholder
+                            values never reach the softmax
         """
         mask.reconstruction_strategy = strategy
 
@@ -127,7 +131,7 @@ class LayerSelector:
             if idx in kv_map:
                 full_kv.append(kv_map[idx])
             else:
-                if strategy == "zeros":
+                if strategy in ("zeros", "mask"):
                     full_kv.append(self._zeros_like(ref_k, ref_v))
                 elif strategy == "nearest":
                     full_kv.append(self._nearest(idx, kv_map))

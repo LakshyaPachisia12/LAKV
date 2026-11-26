@@ -1,0 +1,450 @@
+{
+  "params": {
+    "donor_assignment": "legacy",
+    "n_donor_replicates": 3,
+    "audit_donor_seed": 0,
+    "audit_pool_size": 20,
+    "audit_pad_len": 512,
+    "audit_gap_len": 512,
+    "n_samples": 100,
+    "configs": [
+      "A",
+      "C",
+      "C_mask",
+      "D",
+      "D_mask"
+    ],
+    "model": "mistralai/Mistral-7B-Instruct-v0.3",
+    "dataset": "hotpotqa",
+    "split": "validation",
+    "profile_path": "profiles/run_20260907_121313/mistral-7b-instruct-v0_3_hotpotqa.json",
+    "argv": [
+      "run.py",
+      "--mode",
+      "experiment",
+      "--model",
+      "mistralai/Mistral-7B-Instruct-v0.3",
+      "--dataset",
+      "hotpotqa",
+      "--profile_path",
+      "profiles/run_20260907_121313/mistral-7b-instruct-v0_3_hotpotqa.json",
+      "--n_samples",
+      "100",
+      "--output_dir",
+      "results/mask_vs_zero/mistral",
+      "--configs",
+      "A",
+      "C",
+      "C_mask",
+      "D",
+      "D_mask"
+    ],
+    "git_commit": "feb66ac5af865f8cca720faec18aebc21b4c40d7",
+    "git_dirty": true
+  },
+  "scored": [
+    {
+      "idx": 0,
+      "question_key": "1eaef387be7a"
+    },
+    {
+      "idx": 1,
+      "question_key": "791256e92198"
+    },
+    {
+      "idx": 2,
+      "question_key": "4e6537a9e926"
+    },
+    {
+      "idx": 3,
+      "question_key": "204b1746834e"
+    },
+    {
+      "idx": 4,
+      "question_key": "96d8288a7e14"
+    },
+    {
+      "idx": 5,
+      "question_key": "29c1d53036fc"
+    },
+    {
+      "idx": 6,
+      "question_key": "cfcb48a96be6"
+    },
+    {
+      "idx": 7,
+      "question_key": "c838670f0747"
+    },
+    {
+      "idx": 8,
+      "question_key": "c34d9407e9d7"
+    },
+    {
+      "idx": 9,
+      "question_key": "383fad0d7988"
+    },
+    {
+      "idx": 10,
+      "question_key": "481f34c28b0c"
+    },
+    {
+      "idx": 11,
+      "question_key": "e7a71d85b935"
+    },
+    {
+      "idx": 12,
+      "question_key": "2d965269bf03"
+    },
+    {
+      "idx": 13,
+      "question_key": "23e1369addb5"
+    },
+    {
+      "idx": 14,
+      "question_key": "89d496295c6c"
+    },
+    {
+      "idx": 15,
+      "question_key": "48f6771b2480"
+    },
+    {
+      "idx": 16,
+      "question_key": "26820f718d6f"
+    },
+    {
+      "idx": 17,
+      "question_key": "7dc18c969a38"
+    },
+    {
+      "idx": 18,
+      "question_key": "bcb4f16e2799"
+    },
+    {
+      "idx": 19,
+      "question_key": "a3624dc792a3"
+    },
+    {
+      "idx": 20,
+      "question_key": "a891d568798d"
+    },
+    {
+      "idx": 21,
+      "question_key": "b3cd87d9d49a"
+    },
+    {
+      "idx": 22,
+      "question_key": "1eff6a608ea0"
+    },
+    {
+      "idx": 23,
+      "question_key": "c3888cbb2b41"
+    },
+    {
+      "idx": 24,
+      "question_key": "b3744c2cce9a"
+    },
+    {
+      "idx": 25,
+      "question_key": "e4694a5d96a4"
+    },
+    {
+      "idx": 26,
+      "question_key": "13c57955dd6d"
+    },
+    {
+      "idx": 27,
+      "question_key": "653da5a8a7f7"
+    },
+    {
+      "idx": 28,
+      "question_key": "99a38bcea39e"
+    },
+    {
+      "idx": 29,
+      "question_key": "791703af5ea3"
+    },
+    {
+      "idx": 30,
+      "question_key": "52dd3e460415"
+    },
+    {
+      "idx": 31,
+      "question_key": "6c01213c205b"
+    },
+    {
+      "idx": 32,
+      "question_key": "47c8ad9a36d0"
+    },
+    {
+      "idx": 33,
+      "question_key": "d1172cbd8d66"
+    },
+    {
+      "idx": 34,
+      "question_key": "78c31ca29c56"
+    },
+    {
+      "idx": 35,
+      "question_key": "31e4f1514e90"
+    },
+    {
+      "idx": 36,
+      "question_key": "1980b7a1cd76"
+    },
+    {
+      "idx": 37,
+      "question_key": "95ea7fe5e484"
+    },
+    {
+      "idx": 38,
+      "question_key": "382aef2e08ff"
+    },
+    {
+      "idx": 39,
+      "question_key": "5176a4c8770f"
+    },
+    {
+      "idx": 40,
+      "question_key": "d6c9414a588d"
+    },
+    {
+      "idx": 41,
+      "question_key": "31c4ea3d94a6"
+    },
+    {
+      "idx": 42,
+      "question_key": "5e56f2cbd8b1"
+    },
+    {
+      "idx": 43,
+      "question_key": "2213ade44cb1"
+    },
+    {
+      "idx": 44,
+      "question_key": "5d94a6d19fb4"
+    },
+    {
+      "idx": 45,
+      "question_key": "d6d68ef50ed9"
+    },
+    {
+      "idx": 46,
+      "question_key": "1fb6f1361e16"
+    },
+    {
+      "idx": 47,
+      "question_key": "8039f4da0232"
+    },
+    {
+      "idx": 48,
+      "question_key": "58b2f8587fb7"
+    },
+    {
+      "idx": 49,
+      "question_key": "13f86124e05c"
+    },
+    {
+      "idx": 50,
+      "question_key": "55006755d95e"
+    },
+    {
+      "idx": 51,
+      "question_key": "73a3af08df27"
+    },
+    {
+      "idx": 52,
+      "question_key": "4d2a438e25f7"
+    },
+    {
+      "idx": 53,
+      "question_key": "961de438fe39"
+    },
+    {
+      "idx": 54,
+      "question_key": "038bc539eb87"
+    },
+    {
+      "idx": 55,
+      "question_key": "8e9101f5c70b"
+    },
+    {
+      "idx": 56,
+      "question_key": "9fce766a6747"
+    },
+    {
+      "idx": 57,
+      "question_key": "2e1ef643b794"
+    },
+    {
+      "idx": 58,
+      "question_key": "caca580d36f3"
+    },
+    {
+      "idx": 59,
+      "question_key": "21de9a50b6d8"
+    },
+    {
+      "idx": 60,
+      "question_key": "f52eddd80b9e"
+    },
+    {
+      "idx": 61,
+      "question_key": "ff541dd5064e"
+    },
+    {
+      "idx": 62,
+      "question_key": "6eccdd3363c1"
+    },
+    {
+      "idx": 63,
+      "question_key": "39627cd2fd7d"
+    },
+    {
+      "idx": 64,
+      "question_key": "1ff7f336c6b2"
+    },
+    {
+      "idx": 65,
+      "question_key": "f47ae43dc4b0"
+    },
+    {
+      "idx": 66,
+      "question_key": "1c81fc3c2d7e"
+    },
+    {
+      "idx": 67,
+      "question_key": "93c86d3dfcce"
+    },
+    {
+      "idx": 68,
+      "question_key": "705e16537091"
+    },
+    {
+      "idx": 69,
+      "question_key": "bcc3d492e59e"
+    },
+    {
+      "idx": 70,
+      "question_key": "bc07120db0cc"
+    },
+    {
+      "idx": 71,
+      "question_key": "8b3dccdba556"
+    },
+    {
+      "idx": 72,
+      "question_key": "7dce1098debf"
+    },
+    {
+      "idx": 73,
+      "question_key": "ecf00c53ff69"
+    },
+    {
+      "idx": 74,
+      "question_key": "306fdf982c00"
+    },
+    {
+      "idx": 75,
+      "question_key": "2ecac9f2531c"
+    },
+    {
+      "idx": 76,
+      "question_key": "a53660e23899"
+    },
+    {
+      "idx": 77,
+      "question_key": "ce9b866395b6"
+    },
+    {
+      "idx": 78,
+      "question_key": "f60c4b422d7b"
+    },
+    {
+      "idx": 79,
+      "question_key": "b90c37f4a246"
+    },
+    {
+      "idx": 80,
+      "question_key": "7859539c9989"
+    },
+    {
+      "idx": 81,
+      "question_key": "d6e71df567fb"
+    },
+    {
+      "idx": 82,
+      "question_key": "ccda232b90d7"
+    },
+    {
+      "idx": 83,
+      "question_key": "0ec5deb4bc99"
+    },
+    {
+      "idx": 84,
+      "question_key": "92a7de5360f7"
+    },
+    {
+      "idx": 85,
+      "question_key": "816581839633"
+    },
+    {
+      "idx": 86,
+      "question_key": "b225647507b2"
+    },
+    {
+      "idx": 87,
+      "question_key": "afe11e471f16"
+    },
+    {
+      "idx": 88,
+      "question_key": "4bbde029090d"
+    },
+    {
+      "idx": 89,
+      "question_key": "ad4d02a4b828"
+    },
+    {
+      "idx": 90,
+      "question_key": "ff7acafd7122"
+    },
+    {
+      "idx": 91,
+      "question_key": "f24443dcb292"
+    },
+    {
+      "idx": 92,
+      "question_key": "feede035ccf6"
+    },
+    {
+      "idx": 93,
+      "question_key": "bab98814ef81"
+    },
+    {
+      "idx": 94,
+      "question_key": "82b5ae031e4a"
+    },
+    {
+      "idx": 95,
+      "question_key": "923b5f0304f0"
+    },
+    {
+      "idx": 96,
+      "question_key": "9c23fd2538ea"
+    },
+    {
+      "idx": 97,
+      "question_key": "265084a73e20"
+    },
+    {
+      "idx": 98,
+      "question_key": "f6055a7788af"
+    },
+    {
+      "idx": 99,
+      "question_key": "925ff4aef7b5"
+    }
+  ],
+  "held_out": [],
+  "donor_schedules": null,
+  "pools": {}
+}

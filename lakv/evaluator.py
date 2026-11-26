@@ -20,6 +20,7 @@ from tqdm import tqdm
 from lakv.pipeline import LAKVPipeline, PipelineConfig, PROMPT_SETS, RunResult
 from lakv.qa_scoring import extract_qa_answer, exact_match_score, f1_score
 from lakv.causal_audit import KVAuditPool
+from lakv.cache_reliance import reliance_category, summarize_reliance
 
 
 TWO_AGENT_BENCH_PROMPTS = {
@@ -76,6 +77,12 @@ PRESETS: Dict[str, Optional[PipelineConfig]] = {
     # lakv_v2.pipeline.text_agent.TextAgentPipeline. Also not a PipelineConfig;
     # _build_pipeline special-cases it the same way as single_agent above.
     "text_agent": None,
+    # text_transcript (2026-11-25, reviewer-requested content-matched
+    # control): text relay of the WHOLE upstream transcript (passages +
+    # every earlier response), i.e. what a relayed KV cache holds. Same
+    # special-casing as text_agent (TextAgentPipeline, relay_content=
+    # "transcript").
+    "text_transcript": None,
     "A": PipelineConfig(
         use_layer_selection=False, compression_mode="none",
         use_offset_correction=False, reconstruction_strategy="zeros",
@@ -171,6 +178,19 @@ PRESETS: Dict[str, Optional[PipelineConfig]] = {
         use_offset_correction=False, reconstruction_strategy="zeros",
         outlier_clipping=True,
     ),
+    # "mask, don't zero" (2026-11-25, lakv/span_mask.py): dropped layers
+    # get zero placeholders that are then MASKED out of attention, so the
+    # dropped layers ignore the relayed span instead of attending to zero
+    # keys. Same bytes transmitted as C / D.
+    "C_mask": PipelineConfig(
+        use_layer_selection=True, compression_mode="none",
+        use_offset_correction=False, reconstruction_strategy="mask",
+    ),
+    "D_mask": PipelineConfig(
+        use_layer_selection=True, compression_mode="adaptive",
+        use_offset_correction=False, reconstruction_strategy="mask",
+        outlier_clipping=True,
+    ),
     "D_nearest": PipelineConfig(
         use_layer_selection=True, compression_mode="adaptive",
         use_offset_correction=False, reconstruction_strategy="nearest",
@@ -232,8 +252,51 @@ AUDIT_MODE_SUFFIXES = {
     "_audit_random": "random",
     "_audit_mismatched": "mismatched",
     "_audit_dropped": "dropped",
+    # Phase 1, 2026-11-25 (docs/reassessment/PHASE1_PILOT_SPEC.md)
+    "_audit_mismatched_natural": "mismatched_natural",
+    "_audit_real_zero_tail": "real_zero_tail",
+    "_audit_real_pos_gap": "real_pos_gap",
+    "_audit_real_manual_decode": "real_manual_decode",
+    # 2026-11-25: span masked in every layer (lakv/span_mask.py)
+    "_audit_masked": "masked",
 }
-AUDIT_MISMATCHED_POOL_SIZE = 20
+AUDIT_MISMATCHED_POOL_SIZE = 20  # legacy default; run_experiment(audit_pool_size=...) overrides
+DONOR_MODES = ("mismatched", "mismatched_natural")
+# text-relay bases -> TextAgentPipelineConfig.relay_content
+TEXT_BASES = {"text_agent": "last", "text_transcript": "transcript"}
+_REPLICATE_RE = re.compile(r"__d(\d+)$")
+
+
+def parse_config_variants(cfg_name: str) -> dict:
+    """Full parse of "<base>[_neutral][_nopass][_audit_<mode>][__d<r>]".
+
+    replicate: donor replicate index r (0 if absent; only meaningful for
+    donor modes under the balanced donor schedule). neutral: use the
+    condition-invariant prompt set (PROMPT_SETS["<dataset>_neutral"]).
+    pool_key: name without the audit suffix and replicate (keeps _neutral /
+    _nopass, so each prompt/passage variant records its own donor pool).
+    """
+    replicate = 0
+    m = _REPLICATE_RE.search(cfg_name)
+    if m:
+        replicate = int(m.group(1))
+        cfg_name = cfg_name[: m.start()]
+    base_name, audit_mode = cfg_name, "none"
+    for suffix, mode in sorted(AUDIT_MODE_SUFFIXES.items(), key=lambda kv: -len(kv[0])):
+        if cfg_name.endswith(suffix):
+            base_name, audit_mode = cfg_name[: -len(suffix)], mode
+            break
+    pool_key = base_name
+    nopass = False
+    if base_name.endswith("_nopass"):
+        base_name = base_name[: -len("_nopass")]
+        nopass = True
+    neutral = False
+    if base_name.endswith("_neutral"):
+        base_name = base_name[: -len("_neutral")]
+        neutral = True
+    return {"base": base_name, "pool_key": pool_key, "audit_mode": audit_mode,
+            "nopass": nopass, "neutral": neutral, "replicate": replicate}
 
 
 def parse_audit_config_name(cfg_name: str):
@@ -244,18 +307,11 @@ def parse_audit_config_name(cfg_name: str):
     pool_key is the name BEFORE the "_nopass" strip (so a no-passage chain
     gets its own mismatched pool, recorded from a no-passage chain);
     preset_name is the underlying preset ("A", "text_agent", ...).
+    Unchanged for every historical name; see parse_config_variants for the
+    _neutral and __d<r> extensions.
     """
-    base_name, audit_mode = cfg_name, "none"
-    for suffix, mode in AUDIT_MODE_SUFFIXES.items():
-        if cfg_name.endswith(suffix):
-            base_name, audit_mode = cfg_name[: -len(suffix)], mode
-            break
-    pool_key = base_name
-    nopass = False
-    if base_name.endswith("_nopass"):
-        base_name = base_name[: -len("_nopass")]
-        nopass = True
-    return base_name, pool_key, audit_mode, nopass
+    p = parse_config_variants(cfg_name)
+    return p["base"], p["pool_key"], p["audit_mode"], p["nopass"]
 
 
 # ── ablation presets (require custom layer indices, built at runtime) ─────────
@@ -402,8 +458,15 @@ class Evaluator:
     def _build_pipeline(self, cfg_name: str, profile_path: Optional[str], arch: str = "legacy",
                         dataset: str = "gsm8k", greedy: bool = False,
                         audit_pools: Optional[Dict[str, KVAuditPool]] = None,
-                        record_audit_pool: Optional[KVAuditPool] = None):
-        """Return a pipeline for cfg_name. Handles standard presets, ablations, single-agent,
+                        record_audit_pool: Optional[KVAuditPool] = None,
+                        donor_schedules: Optional[Dict[int, Dict[str, str]]] = None):
+        """donor_schedules: {replicate: {scored key: donor key}} (balanced
+        donor design), built once from the held-out question keys and shared
+        by EVERY donor condition (KV resized, KV natural, text, any prompt or
+        passage variant), so the same item gets the same donor everywhere.
+        None = legacy rng donor draw.
+
+        Return a pipeline for cfg_name. Handles standard presets, ablations, single-agent,
         and causal-audit variants (<base>_audit_zeroed / _audit_random / _audit_mismatched,
         base in AUDIT_BASE_CONFIGS — see Phase 1 of the research-extensions plan).
 
@@ -461,13 +524,31 @@ class Evaluator:
             return pipe, "multi"
 
         # Causal-audit / passage-ablation variant? See parse_audit_config_name.
+        variants = parse_config_variants(cfg_name)
         base_name, pool_key, audit_mode, nopass = parse_audit_config_name(cfg_name)
         receiver_sees_passages = not nopass
+        prompt_set_name = f"{dataset}_neutral" if variants["neutral"] else dataset
+        if prompt_set_name not in PROMPT_SETS:
+            raise ValueError(f"{cfg_name!r}: no prompt set {prompt_set_name!r}")
+        donor_schedule = None
+        if donor_schedules is not None and audit_mode in DONOR_MODES:
+            try:
+                donor_schedule = donor_schedules[variants["replicate"]]
+            except KeyError:
+                raise ValueError(f"{cfg_name!r}: no donor schedule for replicate {variants['replicate']}")
+        elif variants["replicate"] != 0 and audit_mode not in DONOR_MODES:
+            raise ValueError(f"{cfg_name!r}: a __d<r> replicate suffix only applies to donor modes")
+        elif variants["replicate"] != 0 and donor_schedules is None:
+            raise ValueError(f"{cfg_name!r}: donor replicates need --donor_assignment balanced")
 
         # Text-relay variants ("text_agent_audit_dropped", "text_agent_nopass",
         # "text_agent_audit_mismatched", ...): the wrong-text control.
-        if base_name == "text_agent":
+        if base_name in TEXT_BASES:
             from lakv_v2.pipeline.text_agent import TextAgentPipeline, TextAgentPipelineConfig
+            if audit_mode == "mismatched_natural":
+                # Text has no length to resize: legacy text mismatched is
+                # already "natural". Use text_agent_audit_mismatched.
+                raise ValueError(f"{cfg_name!r}: use text_agent_audit_mismatched (text is never resized)")
             if audit_mode not in ("none", "dropped", "mismatched"):
                 raise ValueError(
                     f"{cfg_name!r}: text relay only supports the dropped/mismatched "
@@ -485,12 +566,15 @@ class Evaluator:
                 dataset=dataset, text_audit_mode=audit_mode,
                 receiver_sees_passages=receiver_sees_passages,
                 audit_donor_seed=getattr(self, "_audit_donor_seed", 0),
+                system_prompts=list(PROMPT_SETS[prompt_set_name]),
+                relay_content=TEXT_BASES[base_name],
             )
             if greedy:
                 tcfg.do_sample = False
             return TextAgentPipeline(self.model, self.tokenizer, tcfg, self.device,
                                      text_pool=text_pool,
-                                     record_text_pool=record_audit_pool), "text"
+                                     record_text_pool=record_audit_pool,
+                                     donor_schedule=donor_schedule), "text"
 
         if base_name not in PRESETS or PRESETS[base_name] is None:
             raise ValueError(f"Unknown config: {cfg_name!r}")
@@ -501,10 +585,12 @@ class Evaluator:
         # clearing it back to None, since __post_init__ only fills a None.
         preset = copy.deepcopy(PRESETS[base_name])
         preset.dataset = dataset
-        preset.system_prompts = list(PROMPT_SETS[dataset])
+        preset.system_prompts = list(PROMPT_SETS[prompt_set_name])
         preset.causal_audit_mode = audit_mode
         preset.receiver_sees_passages = receiver_sees_passages
         preset.audit_donor_seed = getattr(self, "_audit_donor_seed", 0)
+        preset.audit_pad_len = getattr(self, "_audit_pad_len", preset.audit_pad_len)
+        preset.audit_gap_len = getattr(self, "_audit_gap_len", preset.audit_gap_len)
         self._apply_arch(preset, arch)
         if preset.use_layer_selection or preset.compression_mode == "adaptive":
             preset.profile_path = profile_path
@@ -512,7 +598,7 @@ class Evaluator:
             preset.generation_kwargs = dict(preset.generation_kwargs, do_sample=False)
 
         audit_pool = None
-        if audit_mode == "mismatched":
+        if audit_mode in DONOR_MODES:
             if not audit_pools or pool_key not in audit_pools:
                 raise ValueError(
                     f"{cfg_name!r} requires a pre-built KVAuditPool for base config "
@@ -522,7 +608,8 @@ class Evaluator:
             audit_pool = audit_pools[pool_key]
 
         pipe = LAKVPipeline(self.model, self.tokenizer, preset, self.device,
-                            audit_pool=audit_pool, record_audit_pool=record_audit_pool)
+                            audit_pool=audit_pool, record_audit_pool=record_audit_pool,
+                            donor_schedule=donor_schedule)
         return pipe, "multi"
 
     def _build_audit_pool(self, base_cfg_name: str, profile_path: Optional[str],
@@ -536,7 +623,7 @@ class Evaluator:
         beyond the scored n_samples range specifically so "mismatched" mode
         can never sample a question's own content back to itself.
         """
-        if parse_audit_config_name(base_cfg_name)[0] == "text_agent":
+        if parse_audit_config_name(base_cfg_name)[0] in TEXT_BASES:
             # Text-relay pool: {hop_idx: [decoded text per held-out question]},
             # recorded by a plain (unaudited) text pipeline.
             text_pool: Dict[int, List[str]] = {}
@@ -558,14 +645,57 @@ class Evaluator:
             pipe.run(s["question"])
         return pool
 
+    @staticmethod
+    def _write_audit_design(out: Path, audit_pools: dict, donor_schedules: Optional[dict],
+                            samples: List[dict], held_out: List[dict], params: dict) -> Path:
+        """audit_design.json: everything needed to reconstruct which donor
+        each item got and how long every pool cache was. No tensors."""
+        from lakv.anchor_table import question_key as _qk
+        pools = {}
+        for key, pool in audit_pools.items():
+            if isinstance(pool, KVAuditPool):
+                pools[key] = {"kind": "kv", "entries": pool.manifest()}
+            else:  # text pool {hop: [entries]}
+                pools[key] = {"kind": "text", "entries": [
+                    {"hop": h, **({k: v for k, v in e.items() if k not in ("text", "transcript")} if isinstance(e, dict) else {}),
+                     "text_chars": len(e["text"] if isinstance(e, dict) else e)}
+                    for h, lst in sorted(pool.items()) for e in lst]}
+        design = {
+            "params": params,
+            "scored": [{"idx": i, "question_key": _qk(s["question"])} for i, s in enumerate(samples)],
+            "held_out": [{"held_out_index": j, "question_key": _qk(s["question"]),
+                          "question": s["question"][-300:]} for j, s in enumerate(held_out)],
+            "donor_schedules": ({str(r): sched for r, sched in donor_schedules.items()}
+                                if donor_schedules else None),
+            "pools": pools,
+        }
+        path = out / "audit_design.json"
+        with open(path, "w") as f:
+            json.dump(design, f, indent=2, default=str)
+        return path
+
     def run_experiment(self, dataset, profile_path, configs_to_run=None,
                        n_samples=100, output_dir="results/", checkpoint_every=5,
                        resume=False, arch: str = "legacy", print_raw_outputs: bool = False,
                        dataset_name: str = "gsm8k", greedy: bool = False,
-                       audit_donor_seed: int = 0):
+                       audit_donor_seed: int = 0, measure_cache_reliance: bool = False,
+                       audit_pool_size: int = AUDIT_MISMATCHED_POOL_SIZE,
+                       donor_assignment: str = "legacy", n_donor_replicates: int = 3,
+                       audit_pad_len: int = 512, audit_gap_len: int = 512,
+                       run_metadata: Optional[dict] = None):
+        """donor_assignment: "legacy" (order-dependent rng draw; reproduces
+        every historical run) or "balanced" (build_donor_schedule: the same
+        item gets the same donor in every donor condition; replicate r via the
+        config suffix __d<r>). Writes audit_design.json (pools, schedules,
+        lengths, parameters) next to the results whenever a donor pool is built.
+        """
         # Seed for the mismatched-condition donor draw; 0 reproduces all
         # earlier runs. Read by _build_pipeline via self._audit_donor_seed.
         self._audit_donor_seed = audit_donor_seed
+        self._audit_pad_len = audit_pad_len
+        self._audit_gap_len = audit_gap_len
+        if donor_assignment not in ("legacy", "balanced"):
+            raise ValueError(f"donor_assignment must be legacy/balanced, got {donor_assignment!r}")
         if configs_to_run is None:
             # E (layer selection + adaptive compression + anchor-table offset
             # correction) was defined in PRESETS but missing from this default
@@ -586,19 +716,21 @@ class Evaluator:
         # requested), fail loudly here rather than building an
         # under-sized/degenerate pool silently.
         audit_pools: Dict[str, KVAuditPool] = {}
-        mismatched_bases = sorted({
-            cfg[: -len("_audit_mismatched")]
-            for cfg in configs_to_run if cfg.endswith("_audit_mismatched")
-        })
+        parsed = {c: parse_config_variants(c) for c in configs_to_run
+                  if c != "single_agent" and c not in ABLATION_CONFIGS}
+        mismatched_bases = sorted({p["pool_key"] for p in parsed.values()
+                                   if p["audit_mode"] in DONOR_MODES})
+        donor_schedules: Optional[Dict[int, Dict[str, str]]] = None
+        held_out: List[dict] = []
         if mismatched_bases:
-            held_out = dataset[n_samples:n_samples + AUDIT_MISMATCHED_POOL_SIZE]
-            if len(held_out) < AUDIT_MISMATCHED_POOL_SIZE:
+            held_out = dataset[n_samples:n_samples + audit_pool_size]
+            if len(held_out) < audit_pool_size:
                 raise ValueError(
-                    f"Need {AUDIT_MISMATCHED_POOL_SIZE} held-out examples beyond "
+                    f"Need {audit_pool_size} held-out examples beyond "
                     f"n_samples={n_samples} to build a causal-audit pool for "
                     f"{mismatched_bases}, but only {len(held_out)} are available "
                     f"(dataset has {len(dataset)} total). Load more examples — "
-                    f"e.g. n_samples + {AUDIT_MISMATCHED_POOL_SIZE} from the dataset loader."
+                    f"e.g. n_samples + {audit_pool_size} from the dataset loader."
                 )
             for base in mismatched_bases:
                 print(f"[Evaluator] Building causal-audit KV pool for '{base}' "
@@ -606,8 +738,28 @@ class Evaluator:
                 audit_pools[base] = self._build_audit_pool(
                     base, profile_path, held_out, arch=arch,
                     dataset_name=dataset_name, greedy=greedy)
+            if donor_assignment == "balanced":
+                from lakv.anchor_table import question_key as _qk
+                from lakv.causal_audit import build_donor_schedule
+                scored_keys = [_qk(s["question"]) for s in samples]
+                donor_keys = [_qk(s["question"]) for s in held_out]
+                donor_schedules = {
+                    r: build_donor_schedule(scored_keys, donor_keys, replicate=r,
+                                            n_replicates=n_donor_replicates, seed=audit_donor_seed)
+                    for r in range(n_donor_replicates)}
+        bad_reps = [c for c, p in parsed.items() if p["replicate"] >= max(n_donor_replicates, 1)]
+        if bad_reps:
+            raise ValueError(f"replicate suffix out of range (n_donor_replicates={n_donor_replicates}): {bad_reps}")
 
         out = Path(output_dir); out.mkdir(parents=True, exist_ok=True)
+        # Always record the design (also without donor modes): parameters,
+        # scored keys, pool manifests, donor schedules.
+        self._write_audit_design(out, audit_pools, donor_schedules, samples, held_out, {
+            "donor_assignment": donor_assignment, "n_donor_replicates": n_donor_replicates,
+            "audit_donor_seed": audit_donor_seed, "audit_pool_size": audit_pool_size,
+            "audit_pad_len": audit_pad_len, "audit_gap_len": audit_gap_len,
+            "n_samples": n_samples, "configs": list(configs_to_run),
+            **(run_metadata or {})})
 
         partial_path = out / "experiment_results.partial.json"
         all_results = {}
@@ -688,8 +840,11 @@ class Evaluator:
 
                 pipe, pipe_type = self._build_pipeline(cfg_name, profile_path, arch=arch,
                                                         dataset=dataset_name, greedy=greedy,
-                                                        audit_pools=audit_pools)
+                                                        audit_pools=audit_pools,
+                                                        donor_schedules=donor_schedules)
                 pipe.config.print_raw_outputs = print_raw_outputs
+                if measure_cache_reliance and hasattr(pipe.config, "measure_cache_reliance"):
+                    pipe.config.measure_cache_reliance = True
                 print(f"\n{'='*60}\nRunning Config {cfg_name}\n{'='*60}")
 
                 # Restore partial progress for this config if resuming mid-config
@@ -756,7 +911,8 @@ class Evaluator:
                                     s["question"], reasoner_text if reasoner_text else r.answer)) if is_gsm8k else False,
                                 "compressed_mb":total_mb,"original_mb":total_mb,
                                 "compression_ratio":1.0,"latency_s":elapsed,"hop_stats":[],
-                                "hop_latencies_s":r.hop_latencies})
+                                "hop_latencies_s":r.hop_latencies,
+                                "audit_logs":list(getattr(pipe, "last_run_audit_logs", []))})
                             tot_comp += total_mb/nh
                             tot_orig += total_mb/nh
                             tot_ratio += 1.0
@@ -783,7 +939,26 @@ class Evaluator:
                                 "hop_stats":[asdict(h) for h in r.hop_stats],
                                 "finalizer_latency_s":r.finalizer_latency_seconds,
                                 "offset_logs":list(pipe.last_run_offset_logs),
-                                "audit_logs":list(getattr(pipe, "last_run_audit_logs", []))})
+                                "audit_logs":list(getattr(pipe, "last_run_audit_logs", [])),
+                                "hop_logs":list(getattr(pipe, "last_run_hop_logs", []))})
+                            rel = getattr(r, "cache_reliance", None)
+                            if rel is not None:
+                                pred_nc, ok_nc, f1_nc = score_sample(dataset_name, rel.answer_no_cache, gold)
+                                per_sample[-1].update({
+                                    "raw_answer_no_cache": rel.answer_no_cache,
+                                    "predicted_no_cache": pred_nc,
+                                    "correct_no_cache": ok_nc,
+                                    "f1_no_cache": f1_nc,
+                                    "answer_changed": pred != pred_nc,
+                                    "reliance_category": reliance_category(ok, ok_nc),
+                                    "cache_logprob_with": rel.logprob_with_cache,
+                                    "cache_logprob_without": rel.logprob_without_cache,
+                                    "cache_logprob_gain": rel.logprob_gain,
+                                    "cache_attn_mass": rel.attn_mass_on_cache,
+                                    "cache_attn_mass_per_layer": rel.attn_mass_per_layer,
+                                    "cache_len": rel.cache_len,
+                                    "receiver_prompt_len": rel.prompt_len,
+                                })
                             tot_comp += r.total_compressed_mb/nh
                             tot_orig += r.total_original_mb/nh
                             tot_ratio += r.overall_compression_ratio
@@ -824,6 +999,17 @@ class Evaluator:
                     "n_correct":correct,"n_samples":n,
                     "n_expected":n,
                     "status":"completed"}
+                reliance_summary = summarize_reliance(per_sample)
+                if reliance_summary is not None:
+                    summary["cache_reliance"] = reliance_summary
+                    c = reliance_summary["counts"]
+                    print(f"[CacheReliance] {cfg_name}: with cache {reliance_summary['acc_with_cache']:.1%} "
+                          f"vs without {reliance_summary['acc_without_cache']:.1%} | "
+                          f"helped {c['cache_helped']} hurt {c['cache_hurt']} "
+                          f"both-right {c['both_right']} both-wrong {c['both_wrong']} | "
+                          f"McNemar p={reliance_summary['mcnemar_p']:.4f} | "
+                          f"mean logprob gain {reliance_summary['mean_logprob_gain']} | "
+                          f"attn on cache {reliance_summary['mean_attn_mass_on_cache']}")
                 all_results[cfg_name] = {"summary":summary,"per_sample":per_sample}
                 _write_partial_file()
         except KeyboardInterrupt:

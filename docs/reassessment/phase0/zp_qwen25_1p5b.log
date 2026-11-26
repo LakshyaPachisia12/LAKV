@@ -1,0 +1,112 @@
+item done, L= 1325 real answer: The answer is: American.
+
+MODEL Qwen/Qwen2.5-1.5B-Instruct items: 1
+condition                              meanKL(real||cond)  zero-block attn mass  same 20-token output as real
+dropped                                     0.453            -     1/1
+zero_tail+gap Z=64 (as in code)             3.849          0.378   0/1
+zero_tail no gap Z=64                       3.487          0.378   0/1
+gap only Z=64                               0.056            -     1/1
+zero_tail+gap Z=512 (as in code)            4.842          0.542   0/1
+zero_tail no gap Z=512                      4.979          0.544   0/1
+gap only Z=512                              0.094            -     1/1
+zero_tail+gap Z=2048 (as in code)           6.260          0.642   0/1
+zero_tail no gap Z=2048                     5.759          0.648   0/1
+gap only Z=2048                             0.021            -     0/1
+item done, L= 1467 real answer: The answer is: Lord High Treasurer.
+
+MODEL Qwen/Qwen2.5-1.5B-Instruct items: 2
+condition                              meanKL(real||cond)  zero-block attn mass  same 20-token output as real
+dropped                                     1.735            -     1/2
+zero_tail+gap Z=64 (as in code)             2.618          0.380   0/2
+zero_tail no gap Z=64                       2.888          0.381   0/2
+gap only Z=64                               0.374            -     1/2
+zero_tail+gap Z=512 (as in code)            5.911          0.554   0/2
+zero_tail no gap Z=512                      5.394          0.551   0/2
+gap only Z=512                              0.499            -     1/2
+zero_tail+gap Z=2048 (as in code)           8.526          0.647   0/2
+zero_tail no gap Z=2048                     7.993          0.650   0/2
+gap only Z=2048                             0.243            -     0/2
+item done, L= 1680 real answer: The answer is: The Animorphs.
+
+MODEL Qwen/Qwen2.5-1.5B-Instruct items: 3
+condition                              meanKL(real||cond)  zero-block attn mass  same 20-token output as real
+dropped                                     1.222            -     1/3
+zero_tail+gap Z=64 (as in code)             2.152          0.378   0/3
+zero_tail no gap Z=64                       2.234          0.378   0/3
+gap only Z=64                               0.293            -     2/3
+zero_tail+gap Z=512 (as in code)            5.108          0.545   0/3
+zero_tail no gap Z=512                      4.880          0.545   0/3
+gap only Z=512                              0.366            -     1/3
+zero_tail+gap Z=2048 (as in code)           7.583          0.649   0/3
+zero_tail no gap Z=2048                     7.291          0.649   0/3
+gap only Z=2048                             0.175            -     0/3
+item done, L= 1139 real answer: The answer is: Ortaköy
+
+MODEL Qwen/Qwen2.5-1.5B-Instruct items: 4
+condition                              meanKL(real||cond)  zero-block attn mass  same 20-token output as real
+dropped                                     1.362            -     1/4
+zero_tail+gap Z=64 (as in code)             1.788          0.382   0/4
+zero_tail no gap Z=64                       2.083          0.382   0/4
+gap only Z=64                               0.227            -     3/4
+zero_tail+gap Z=512 (as in code)            5.136          0.552   0/4
+zero_tail no gap Z=512                      4.675          0.552   0/4
+gap only Z=512                              0.277            -     2/4
+zero_tail+gap Z=2048 (as in code)           6.826          0.648   0/4
+zero_tail no gap Z=2048                     6.684          0.649   0/4
+gap only Z=2048                             0.133            -     1/4
+item done, L= 1473 real answer: The answer is: New York City.
+
+MODEL Qwen/Qwen2.5-1.5B-Instruct items: 5
+condition                              meanKL(real||cond)  zero-block attn mass  same 20-token output as real
+dropped                                     1.673            -     1/5
+zero_tail+gap Z=64 (as in code)             1.615          0.382   0/5
+zero_tail no gap Z=64                       1.950          0.383   0/5
+gap only Z=64                               0.216            -     4/5
+zero_tail+gap Z=512 (as in code)            5.496          0.555   0/5
+zero_tail no gap Z=512                      4.954          0.555   0/5
+gap only Z=512                              0.337            -     3/5
+zero_tail+gap Z=2048 (as in code)           7.576          0.649   0/5
+zero_tail no gap Z=2048                     7.519          0.648   0/5
+gap only Z=2048                             0.137            -     2/5
+item done, L= 1514 real answer: The answer is: LOEN Entertainment.
+
+MODEL Qwen/Qwen2.5-1.5B-Instruct items: 6
+condition                              meanKL(real||cond)  zero-block attn mass  same 20-token output as real
+dropped                                     2.545            -     1/6
+zero_tail+gap Z=64 (as in code)             1.878          0.383   0/6
+zero_tail no gap Z=64                       1.997          0.383   0/6
+gap only Z=64                               0.476            -     4/6
+zero_tail+gap Z=512 (as in code)            5.410          0.557   0/6
+zero_tail no gap Z=512                      4.671          0.555   0/6
+gap only Z=512                              0.583            -     3/6
+zero_tail+gap Z=2048 (as in code)           8.201          0.650   0/6
+zero_tail no gap Z=2048                     8.491          0.648   0/6
+gap only Z=2048                             0.171            -     3/6
+item done, L= 2016 real answer: The answer is: Eenasul Fateh.
+
+MODEL Qwen/Qwen2.5-1.5B-Instruct items: 7
+condition                              meanKL(real||cond)  zero-block attn mass  same 20-token output as real
+dropped                                     2.258            -     1/7
+zero_tail+gap Z=64 (as in code)             1.806          0.383   0/7
+zero_tail no gap Z=64                       1.930          0.381   0/7
+gap only Z=64                               0.475            -     5/7
+zero_tail+gap Z=512 (as in code)            5.429          0.554   0/7
+zero_tail no gap Z=512                      4.591          0.552   0/7
+gap only Z=512                              0.600            -     3/7
+zero_tail+gap Z=2048 (as in code)           8.719          0.649   0/7
+zero_tail no gap Z=2048                     8.696          0.646   0/7
+gap only Z=2048                             0.495            -     3/7
+item done, L= 3141 real answer: The answer is: 4,000.
+
+MODEL Qwen/Qwen2.5-1.5B-Instruct items: 8
+condition                              meanKL(real||cond)  zero-block attn mass  same 20-token output as real
+dropped                                     2.126            -     1/8
+zero_tail+gap Z=64 (as in code)             1.765          0.386   0/8
+zero_tail no gap Z=64                       1.835          0.383   0/8
+gap only Z=64                               0.419            -     5/8
+zero_tail+gap Z=512 (as in code)            5.416          0.555   0/8
+zero_tail no gap Z=512                      5.256          0.554   0/8
+gap only Z=512                              0.530            -     3/8
+zero_tail+gap Z=2048 (as in code)           8.232          0.649   0/8
+zero_tail no gap Z=2048                     8.309          0.646   0/8
+gap only Z=2048                             0.436            -     4/8

@@ -23,8 +23,10 @@ from lakv.layer_selector import LayerSelector, SelectionMask
 from lakv.kv_compressor import KVCompressor, KVMessage
 from lakv.offset_corrector import OffsetCorrector
 from lakv.anchor_table import AnchorTable, question_key as make_key, compute_base_kv
-from lakv.causal_audit import KVAuditPool, apply_causal_audit
+from lakv.causal_audit import KVAuditPool, apply_causal_audit, PHASE1_AUDIT_MODES, DONOR_AUDIT_MODES
+from lakv.span_mask import relay_span_mask
 from lakv.confidence import ConfidenceStats, stats_from_logits
+from lakv.cache_reliance import CacheReliance, attention_mass_on_prefix, mean_token_logprob
 
 
 # Synthetic (non-eval) few-shot exemplars for the Reasoner: demonstrate
@@ -135,6 +137,36 @@ PROMPT_SETS: Dict[str, List[str]] = {
 # literal, so this can never silently drift from HotpotQA's own prompts.
 PROMPT_SETS["2wikimultihopqa"] = PROMPT_SETS["hotpotqa"]
 
+# Condition-invariant ("neutral") HotpotQA prompts, 2026-11-25 reassessment
+# (docs/reassessment/PROMPT_MANIFEST.md). The original Verifier/Finalizer
+# prompts assert things that are false under some audit conditions: "You
+# have access to a prior agent's draft answer" (false when dropped),
+# "supported by the context passages given" and "copied from the context"
+# (passages are absent from the receiver's own prompt under _nopass). These
+# variants make no claim about what the context holds, so the SAME prompt is
+# literally true in real / dropped / mismatched / passage-hidden arms.
+# Reasoner is unchanged: it always sees the passages and the question.
+# Additional condition only; never substituted into historical configs.
+# Known cost: "may or may not contain" can itself make a receiver more
+# sceptical of a real cache, so compare arms WITHIN a prompt set only.
+PROMPT_SETS["hotpotqa_neutral"] = [
+    PROMPT_SETS["hotpotqa"][0],
+    (
+        "You are a verification agent working on the question below. Your "
+        "context may or may not include earlier work on this question by "
+        "another agent. If it does, check that work against whatever "
+        "evidence you have and correct it if it is not supported. Then state "
+        "your answer to the question explicitly."
+    ),
+    (
+        "You are the final answer agent for the question below. Your context "
+        "may or may not include earlier reasoning by other agents. Output "
+        "exactly one line in this format: The answer is: <answer>. The "
+        "answer should be a short word or phrase, not a full sentence. Do "
+        "not add explanation or any other text."
+    ),
+]
+
 
 # ─── config / result dataclasses ──────────────────────────────────────────────
 
@@ -143,7 +175,7 @@ class PipelineConfig:
     use_layer_selection: bool       # True for Config C/D/E
     compression_mode: str           # 'none'|'uniform_int8'|'uniform_int4'|'adaptive'
     use_offset_correction: bool     # True for Config E only
-    reconstruction_strategy: str    # 'zeros'|'nearest'|'interpolate'
+    reconstruction_strategy: str    # 'zeros'|'nearest'|'interpolate'|'mask'
     n_agents: int = 3
     outlier_clipping: bool = False
     clip_percentile: float = 99.5
@@ -258,6 +290,11 @@ class PipelineConfig:
     # 0 reproduces every earlier run exactly; other values give independent
     # donor assignments for a donor-robustness check.
     audit_donor_seed: int = 0
+    # Phase 1 (2026-11-25) audit-mode parameters, see lakv/causal_audit.py.
+    # real_zero_tail appends audit_pad_len zero K/V slots; real_pos_gap starts
+    # the receiver audit_gap_len positions after the cache. Final hop only.
+    audit_pad_len: int = 512
+    audit_gap_len: int = 512
     # Process-level confidence signature (2026-09-18 research audit,
     # generalizing the RLM+KV behavioral signature -- see
     # lakv/confidence.py's module docstring for the full motivation).
@@ -268,6 +305,15 @@ class PipelineConfig:
     # default: costs a small amount of extra bookkeeping (output_scores=
     # True on the generate() calls) for no benefit unless actually read.
     capture_confidence: bool = False
+    # Cache-vs-own-knowledge check for the answering (last) agent -- see
+    # lakv/cache_reliance.py. When True and a cache was injected at the last
+    # hop, RunResult.cache_reliance records the no-cache counterfactual
+    # answer, the teacher-forced log-prob of the produced answer with/without
+    # the cache, and (if reliance_attention) attention mass on cache
+    # positions. Costs roughly one extra generation + two scoring passes per
+    # example. Off by default: every existing preset is unchanged.
+    measure_cache_reliance: bool = False
+    reliance_attention: bool = True
     _custom_layer_indices: Optional[List[int]] = None  # ablation: override tier selection
     # Off by default: the exemplars measurably grow the Reasoner's prompt (and
     # therefore its KV cache — Config A's KV/hop went 37.6MB -> 56.7MB with
@@ -313,6 +359,7 @@ class RunResult:
     hop_texts: List[str]            # decoded text per intermediate hop; hop_texts[0] is the Reasoner
     finalizer_latency_seconds: float = 0.0  # wall-clock time for the last agent's generation call only
     confidence: Optional[ConfidenceStats] = None  # only set when PipelineConfig.capture_confidence
+    cache_reliance: Optional[CacheReliance] = None  # only set when PipelineConfig.measure_cache_reliance
 
 
 # ─── pipeline ─────────────────────────────────────────────────────────────────
@@ -323,8 +370,14 @@ class LAKVPipeline:
     def __init__(self, model, tokenizer, config: PipelineConfig, device: str = "cuda",
                  custom_layer_indices: Optional[List[int]] = None,
                  audit_pool: Optional["KVAuditPool"] = None,
-                 record_audit_pool: Optional["KVAuditPool"] = None):
-        """audit_pool: a pre-built KVAuditPool to sample "mismatched" held-out
+                 record_audit_pool: Optional["KVAuditPool"] = None,
+                 donor_schedule: Optional[Dict[str, str]] = None):
+        """donor_schedule: {scored question key: donor question key} from
+        causal_audit.build_donor_schedule. When given, donor modes use exactly
+        that donor (same donor in every condition) instead of the legacy
+        order-dependent rng draw. None = legacy behavior.
+
+        audit_pool: a pre-built KVAuditPool to sample "mismatched" held-out
         substitutes from — required when config.causal_audit_mode ==
         "mismatched", ignored otherwise. record_audit_pool: when given, every
         hop's REAL (pre-substitution) relayed KV is recorded into this pool
@@ -347,7 +400,9 @@ class LAKVPipeline:
         self.N_LAYERS = model.config.num_hidden_layers
         self.audit_pool = audit_pool
         self.record_audit_pool = record_audit_pool
+        self.donor_schedule = donor_schedule
         self._audit_rng = random.Random(getattr(config, "audit_donor_seed", 0))
+        self.last_run_hop_logs: List[dict] = []
 
         # load profile if provided
         self.profile: Optional[LayerProfile] = None
@@ -424,6 +479,56 @@ class LAKVPipeline:
         """
         return kv_message is not None and causal_audit_mode != "dropped"
 
+    @staticmethod
+    def _hop_audit_mode(causal_audit_mode: str, is_last: bool) -> str:
+        """Audit mode actually applied at this hop. Legacy modes act at every
+        hop (unchanged). Phase 1 modes act at the final hop only: in this
+        chain the final hop's substitution replaces the whole cumulative
+        cache, so the answer depends only on it, and earlier zero tails would
+        persist and compound."""
+        if causal_audit_mode in PHASE1_AUDIT_MODES and not is_last:
+            return "none"
+        return causal_audit_mode
+
+    @staticmethod
+    def _injected_segments(real_segments: List[list], mode: str, real_len: int,
+                           injected_len: int) -> List[list]:
+        """Segments of the cache actually injected at this hop. Modes that keep
+        the real cache keep its segments; real_zero_tail adds the zero block;
+        any substitution is one opaque "substituted" segment."""
+        if mode in ("none", "masked", "real_pos_gap", "real_manual_decode"):
+            return [list(x) for x in real_segments]
+        if mode == "real_zero_tail":
+            return [list(x) for x in real_segments] + [["zero_tail", real_len, injected_len]]
+        return [["substituted", 0, injected_len]]
+
+    @staticmethod
+    def _span_masked_layers(n_layers: int, selection_mask, strategy: str,
+                            mask_all: bool) -> List[int]:
+        """Layers whose relayed span is masked out of attention at this hop.
+
+        mask_all ("masked" audit mode): every layer. reconstruction_strategy
+        "mask" with layer selection: the layers that were dropped (their
+        zero placeholders are then never attended). Otherwise none, which is
+        every historical config."""
+        if mask_all:
+            return list(range(n_layers))
+        if strategy == "mask" and selection_mask is not None:
+            kept = set(selection_mask.kept_layer_indices)
+            return [L for L in range(n_layers) if L not in kept]
+        return []
+
+    def _decode_path(self, injected: bool, position_offset: int, force_manual: bool, is_last: bool) -> str:
+        """Which generation path a hop takes (logged; mirrors _generate and
+        _generate_intermediate_with_hidden)."""
+        if not injected:
+            return "generate_no_cache"
+        if not is_last:
+            return "intermediate_injected"
+        if position_offset == 0 and not force_manual and not self._uses_nondefault_rope_scaling():
+            return "prime_then_generate"
+        return "manual_loop"
+
     # ── public API ────────────────────────────────────────────────────────
 
     def run(self, question: str) -> RunResult:
@@ -436,10 +541,17 @@ class LAKVPipeline:
         total_bytes = 0
         answer = ""
         confidence: Optional[ConfidenceStats] = None
+        cache_reliance: Optional[CacheReliance] = None
         finalizer_latency = 0.0
         q_key = make_key(question)
         self.last_run_offset_logs = []
         self.last_run_audit_logs: List[dict] = []
+        self.last_run_hop_logs = []
+        # [(label, start, end)] key-slot segments of the cache the NEXT hop
+        # receives (2026-11-25): which slots are each agent's prompt (for the
+        # Reasoner: system prompt + passages + question) vs its generated
+        # text. Enables segment-level masking analyses.
+        relay_segments: List[list] = []
 
         # Compute base KV (no-prefix) once per question for anchor table updates
         base_kv: Optional[tuple] = None
@@ -474,6 +586,13 @@ class LAKVPipeline:
 
             # ── decompress + inject KV from previous agent ───────────
             injected_kv_tuple: Optional[tuple] = None
+            hop_mode = self._hop_audit_mode(self.config.causal_audit_mode, is_last)
+            layer_spans: Dict[int, tuple] = {}
+            gen_offset = pending_position_offset
+            force_manual = False
+            hop_log = {"agent_idx": agent_idx, "mode": hop_mode,
+                       "receiver_prompt_len": int(input_ids.shape[1]), "injected": False,
+                       "real_len": None, "injected_len": 0}
             if self._should_inject_kv(kv_message, self.config.causal_audit_mode):
                 decompressed = self.compressor.decompress(kv_message, device=self.device)
 
@@ -491,18 +610,47 @@ class LAKVPipeline:
                 if self.record_audit_pool is not None:
                     self.record_audit_pool.add(agent_idx, q_key, decompressed, question_text=question)
 
-                if self.config.causal_audit_mode != "none":
+                hop_log["real_len"] = int(decompressed[0][0].shape[2])
+                if hop_mode != "none":
+                    donor_key = (self.donor_schedule.get(q_key)
+                                 if self.donor_schedule is not None and hop_mode in DONOR_AUDIT_MODES
+                                 else None)
+                    if self.donor_schedule is not None and hop_mode in DONOR_AUDIT_MODES and donor_key is None:
+                        raise KeyError("donor_schedule has no entry for this question")
                     decompressed, audit_log = apply_causal_audit(
-                        mode=self.config.causal_audit_mode,
+                        mode=hop_mode,
                         real_kv=decompressed,
                         agent_idx=agent_idx,
                         question_key=q_key,
                         pool=self.audit_pool,
                         rng=self._audit_rng,
+                        donor_key=donor_key,
+                        pad_len=self.config.audit_pad_len,
+                        gap_len=self.config.audit_gap_len,
                     )
+                    audit_log["donor_assignment"] = "scheduled" if donor_key is not None else (
+                        "legacy_rng" if hop_mode in DONOR_AUDIT_MODES else None)
                     self.last_run_audit_logs.append({"agent_idx": agent_idx, **audit_log})
+                    gen_offset += int(audit_log.get("position_gap", 0))
+                    force_manual = bool(audit_log.get("force_manual_decode", False))
+                    hop_log.update({k: v for k, v in audit_log.items() if k != "donor_question"})
+                    hop_log["mode"] = hop_mode
 
                 injected_kv_tuple = decompressed
+                hop_log["injected"] = True
+                hop_log["injected_len"] = int(decompressed[0][0].shape[2])
+                span_masked_layers = self._span_masked_layers(
+                    n_layers=len(decompressed),
+                    selection_mask=selection_mask if self.selector else None,
+                    strategy=self.config.reconstruction_strategy,
+                    mask_all=(hop_mode == "masked"))
+                hop_log["relay_segments"] = self._injected_segments(
+                    relay_segments, hop_mode, hop_log["real_len"], hop_log["injected_len"])
+                if span_masked_layers:
+                    span = (0, hop_log["injected_len"])
+                    layer_spans = {L: span for L in span_masked_layers}
+                    hop_log["span_masked_layers"] = list(span_masked_layers)
+                    hop_log["span_mask"] = list(span)
             elif kv_message is not None:
                 # causal_audit_mode == "dropped": a real upstream cache
                 # exists at this hop but is deliberately never decompressed,
@@ -512,39 +660,65 @@ class LAKVPipeline:
                 # branch above, since that branch is exactly what this
                 # condition causes _should_inject_kv to skip.
                 self.last_run_audit_logs.append({"agent_idx": agent_idx, "mode": "dropped"})
+                hop_log["mode"] = "dropped"
+
+            if agent_idx >= 1:
+                hop_log["position_offset"] = int(gen_offset)
+                hop_log["position_start"] = (hop_log["injected_len"] + int(gen_offset)
+                                             if hop_log["injected"] else 0)
+                hop_log["decode_path"] = self._decode_path(
+                    hop_log["injected"], gen_offset, force_manual, is_last)
+                self.last_run_hop_logs.append(hop_log)
 
             if is_last:
                 if torch.cuda.is_available():
                     torch.cuda.synchronize()
                 _t0 = time.perf_counter()
-                answer, confidence = self._generate(
-                    input_ids,
-                    injected_kv_tuple,
-                    max_new_tokens=self.config.final_max_new_tokens,
-                    position_offset=pending_position_offset,
-                    receiver_prompt_len=input_ids.shape[1],
-                    capture_confidence=self.config.capture_confidence,
-                )
+                with relay_span_mask(self.model, layer_spans):
+                    answer, confidence = self._generate(
+                        input_ids,
+                        injected_kv_tuple,
+                        max_new_tokens=self.config.final_max_new_tokens,
+                        position_offset=gen_offset,
+                        receiver_prompt_len=input_ids.shape[1],
+                        capture_confidence=self.config.capture_confidence,
+                        force_manual_decode=force_manual,
+                    )
                 if torch.cuda.is_available():
                     torch.cuda.synchronize()
                 finalizer_latency = time.perf_counter() - _t0
+                # Measured AFTER the latency timer so reliance bookkeeping
+                # never inflates reported finalizer latency.
+                if self.config.measure_cache_reliance and injected_kv_tuple is not None:
+                    with relay_span_mask(self.model, layer_spans):
+                        cache_reliance = self._measure_cache_reliance(
+                            input_ids, injected_kv_tuple, answer,
+                            position_offset=gen_offset,
+                        )
 
             else:
                 # Intermediate agent: generate reasoning, KV includes generated tokens
                 if torch.cuda.is_available():
                     torch.cuda.synchronize()
                 _t0 = time.perf_counter()
-                raw_kv_tuple, agent_hidden, hop_text = self._generate_intermediate_with_hidden(
-                    input_ids,
-                    injected_kv_tuple,
-                    max_new=self.config.intermediate_max_new_tokens,
-                    position_offset=pending_position_offset,
-                    receiver_prompt_len=input_ids.shape[1],
-                )
+                with relay_span_mask(self.model, layer_spans):
+                    raw_kv_tuple, agent_hidden, hop_text = self._generate_intermediate_with_hidden(
+                        input_ids,
+                        injected_kv_tuple,
+                        max_new=self.config.intermediate_max_new_tokens,
+                        position_offset=pending_position_offset,
+                        receiver_prompt_len=input_ids.shape[1],
+                    )
                 if torch.cuda.is_available():
                     torch.cuda.synchronize()
                 hop_latency = time.perf_counter() - _t0
                 hop_texts.append(hop_text)
+                _inj = int(injected_kv_tuple[0][0].shape[2]) if injected_kv_tuple is not None else 0
+                _P = int(input_ids.shape[1])
+                _role = ("reasoner", "verifier", "finalizer")[agent_idx] if agent_idx < 3 else f"agent{agent_idx}"
+                relay_segments = (list(hop_log.get("relay_segments") or []) if _inj else []) + [
+                    [f"{_role}_prompt", _inj, _inj + _P],
+                    [f"{_role}_gen", _inj + _P, int(raw_kv_tuple[0][0].shape[2])]]
                 pending_position_offset = 0
 
                 # Populate anchor table with this agent's observation
@@ -667,6 +841,7 @@ class LAKVPipeline:
             hop_texts=hop_texts,
             finalizer_latency_seconds=finalizer_latency,
             confidence=confidence,
+            cache_reliance=cache_reliance,
         )
 
     def _prompt_len_for_agent(self, question: str, prompts: List[str], agent_idx: int) -> int:
@@ -877,6 +1052,7 @@ class LAKVPipeline:
         position_offset: int = 0,
         receiver_prompt_len: Optional[int] = None,
         capture_confidence: bool = False,
+        force_manual_decode: bool = False,
     ) -> Tuple[str, Optional[ConfidenceStats]]:
         """Run generation for the final agent. Returns (answer_text,
         confidence_stats) -- confidence_stats is None unless
@@ -954,7 +1130,9 @@ class LAKVPipeline:
         next_logits   = out.logits[:, -1, :]         # logits for the next token
         cur_pos = position_start + prompt_len
 
-        if position_offset == 0 and not self._uses_nondefault_rope_scaling():
+        # force_manual_decode: Phase 1 real_manual_decode control, so a
+        # real_pos_gap effect is not confused with the decode-path change.
+        if position_offset == 0 and not force_manual_decode and not self._uses_nondefault_rope_scaling():
             # position_start == cache_seq_len exactly (no RoPE-offset trick in
             # play), so running_cache's physical length already equals the
             # RoPE position the next token needs. generate() can take over
@@ -1022,7 +1200,93 @@ class LAKVPipeline:
         confidence = stats_from_logits(confidence_logits) if capture_confidence else None
         return self.tokenizer.decode(generated, skip_special_tokens=True), confidence
 
+    def _measure_cache_reliance(
+        self,
+        input_ids: torch.Tensor,
+        injected_kv_tuple: tuple,
+        answer: str,
+        position_offset: int = 0,
+    ) -> CacheReliance:
+        """Did the last agent use the relayed cache or its own knowledge?
+        See lakv/cache_reliance.py for what each field can and cannot show.
 
+        Positions mirror _generate exactly: the receiver prompt starts at
+        cache_len + position_offset and the answer continues right after it.
+        """
+        cache_len = injected_kv_tuple[0][0].shape[2]
+        prompt_len = input_ids.shape[1]
+
+        # (1) Counterfactual: same receiver, same prompt, relayed cache removed.
+        answer_no_cache, _ = self._generate(
+            input_ids, None, max_new_tokens=self.config.final_max_new_tokens)
+        rel = CacheReliance(answer_no_cache=answer_no_cache,
+                            cache_len=cache_len, prompt_len=prompt_len)
+
+        ans_ids = self.tokenizer(answer, return_tensors="pt",
+                                 add_special_tokens=False)["input_ids"].to(self.device)
+        n_ans = ans_ids.shape[1]
+        rel.n_answer_tokens = n_ans
+        if n_ans == 0:
+            return rel
+        targets = ans_ids[0]
+
+        # (2a) Teacher-forced log-prob of the produced answer WITHOUT the cache.
+        with torch.no_grad():
+            out = self.model(input_ids=torch.cat([input_ids, ans_ids], dim=1), use_cache=False)
+        logits_wo = out.logits[0, prompt_len - 1: prompt_len - 1 + n_ans]
+        rel.logprob_without_cache = mean_token_logprob(logits_wo, targets)
+
+        # (2b) ... and WITH the cache: prime over the prompt (sdpa, no
+        # attentions -- that would be cache_len x prompt_len per head per
+        # layer), then score the answer tokens in a second pass, which is
+        # the only place attention rows are needed.
+        position_start = cache_len + position_offset
+        with torch.no_grad():
+            out1 = self.model(
+                input_ids=input_ids,
+                past_key_values=self._to_dynamic_cache(injected_kv_tuple),
+                position_ids=torch.arange(position_start, position_start + prompt_len,
+                                          device=self.device).unsqueeze(0),
+                attention_mask=torch.ones((1, cache_len + prompt_len),
+                                          dtype=torch.long, device=self.device),
+                use_cache=True,
+            )
+        logit_rows = [out1.logits[0, -1:]]  # predicts targets[0]
+
+        want_attn = bool(self.config.reliance_attention)
+        prev_impl = getattr(self.model.config, "_attn_implementation", None)
+        switched = False
+        if want_attn and prev_impl != "eager":
+            try:
+                self.model.set_attn_implementation("eager")
+                switched = True
+            except Exception:
+                want_attn = False  # backend can't return attentions; skip, don't fail the run
+        ans_start = position_start + prompt_len
+        try:
+            with torch.no_grad():
+                out2 = self.model(
+                    input_ids=ans_ids,
+                    past_key_values=out1.past_key_values,
+                    position_ids=torch.arange(ans_start, ans_start + n_ans,
+                                              device=self.device).unsqueeze(0),
+                    attention_mask=torch.ones((1, cache_len + prompt_len + n_ans),
+                                              dtype=torch.long, device=self.device),
+                    use_cache=True,
+                    output_attentions=want_attn,
+                )
+        finally:
+            if switched:
+                self.model.set_attn_implementation(prev_impl)
+        if n_ans > 1:
+            logit_rows.append(out2.logits[0, :n_ans - 1])
+        rel.logprob_with_cache = mean_token_logprob(torch.cat(logit_rows, dim=0), targets)
+        rel.logprob_gain = rel.logprob_with_cache - rel.logprob_without_cache
+
+        attns = [a for a in (getattr(out2, "attentions", None) or []) if a is not None]
+        if want_attn and attns:
+            rel.attn_mass_on_cache, rel.attn_mass_per_layer = attention_mass_on_prefix(attns, cache_len)
+        return rel
 
     def _generate_intermediate(
         self,

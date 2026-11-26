@@ -1,0 +1,6 @@
+config,accuracy,mean_compressed_mb,mean_compression_ratio,mean_layers_transmitted,mean_latency_seconds,parse_failures,malformed_output_rate,numeric_grounding_failures,mean_f1,n_correct,n_samples
+A,0.5600,144.3503,1.0000,28.0,8.82,0,0.0000,0,0.6910,56,100
+C,0.4300,104.1578,1.0000,20.0,10.25,0,0.0000,0,0.5784,43,100
+C_mask,0.6200,102.7811,1.0000,20.0,8.18,0,0.0000,0,0.7468,62,100
+D,0.5000,37.8205,2.7585,20.0,10.72,0,0.0000,0,0.6191,50,100
+D_mask,0.6100,37.3003,2.7585,20.0,8.37,0,0.0000,0,0.7415,61,100
