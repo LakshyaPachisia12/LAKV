@@ -25,6 +25,7 @@ from lakv.causal_audit import (KVAuditPool, DiskKVAuditPool, DonorUnavailable, D
 from lakv.cache_corruption import (CONFIG_SUFFIX_RE, is_corruption_mode, split_maskzero,
                                    uses_length_matched_donor)
 from lakv.necessity_curve import HideSpec, make_receiver_question, split_hide_suffix
+from lakv.protocol import ProtocolSwitches
 
 
 TWO_AGENT_BENCH_PROMPTS = {
@@ -482,10 +483,12 @@ def is_malformed(text: str) -> bool:
 
 
 class Evaluator:
-    def __init__(self, model, tokenizer, device="cuda"):
+    def __init__(self, model, tokenizer, device="cuda", switches: Optional[ProtocolSwitches] = None):
         self.model = model
         self.tokenizer = tokenizer
         self.device = device
+        # Protocol v2 switches (docs/PROTOCOL_V2.md). None or all-off = the pipeline behaves exactly as before.
+        self.switches = switches if switches is not None else ProtocolSwitches()
 
     # ── pipeline factories ────────────────────────────────────────────────
 
@@ -575,6 +578,7 @@ class Evaluator:
             self._apply_arch(preset, arch)
             if greedy:
                 preset.generation_kwargs = dict(preset.generation_kwargs, do_sample=False)
+            preset.fix_d3 = self.switches.fix_d3
             pipe = LAKVPipeline(self.model, self.tokenizer, preset, self.device,
                                 custom_layer_indices=indices)
             return pipe, "multi"
@@ -646,6 +650,7 @@ class Evaluator:
             preset.profile_path = profile_path
         if greedy:
             preset.generation_kwargs = dict(preset.generation_kwargs, do_sample=False)
+        preset.fix_d3 = self.switches.fix_d3
 
         audit_pool = None
         if audit_mode == "mismatched":
@@ -911,6 +916,10 @@ class Evaluator:
                 "n_expected": len(samples),
                 "status": "running",
             }
+            if any("d3" in x for x in per_sample):
+                # D3 only: how many relayed turns hit the token cap (and had a stop token appended), and how many turns.
+                summary["d3_capped_hops"] = sum(1 for x in per_sample for e in x.get("d3", []) if e["capped"])
+                summary["d3_relayed_hops"] = sum(len(x.get("d3", [])) for x in per_sample)
             all_results[cfg_name] = {"summary": summary, "per_sample": per_sample}
 
         try:
@@ -1033,6 +1042,7 @@ class Evaluator:
                                 "finalizer_latency_s":r.finalizer_latency_seconds,
                                 "offset_logs":list(pipe.last_run_offset_logs),
                                 "audit_logs":list(getattr(pipe, "last_run_audit_logs", [])),
+                                **({"d3": list(pipe.last_run_d3_log)} if getattr(pipe, "last_run_d3_log", None) else {}),
                                 **({"hide": hide_info} if hide_info else {})})
                             tot_comp += r.total_compressed_mb/nh
                             tot_orig += r.total_original_mb/nh

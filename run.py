@@ -32,6 +32,8 @@ if hasattr(sys.stdout, "reconfigure"):
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+from lakv.protocol import add_protocol_arguments, switches_from_args
+
 
 def _timestamp() -> str:
     return datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -68,7 +70,8 @@ def _write_run_metadata(output_dir: Path, args, mode: str = "experiment",
             audit_donor_seed=getattr(args, "audit_donor_seed", None),
             extra={"length_matched_pool_size": getattr(args, "length_matched_pool_size", None),
                    "donor_pool_dir": getattr(args, "donor_pool_dir", None),
-                   "hide_seed": getattr(args, "hide_seed", None)},
+                   "hide_seed": getattr(args, "hide_seed", None),
+                   "protocol_switches": switches_from_args(args).as_dict()},
         )
         output_dir = Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -349,7 +352,7 @@ def mode_experiment(args):
         _merge_into_json(meta_path, {"dataset_provenance": provenance})
 
     model, tokenizer = load_model(args.model, args.device)
-    Evaluator(model, tokenizer, device=args.device).run_experiment(
+    Evaluator(model, tokenizer, device=args.device, switches=switches_from_args(args)).run_experiment(
         dataset=dataset,
         profile_path=args.profile_path,
         configs_to_run=args.configs,
@@ -411,6 +414,7 @@ def main():
                         help="Seed for the mismatched-condition donor draw (default 0 reproduces all "
                              "earlier runs). Use 1, 2, ... with separate --output_dir for a "
                              "donor-robustness check.")
+    add_protocol_arguments(parser)
     args = parser.parse_args()
 
     if args.mode == "calibrate":

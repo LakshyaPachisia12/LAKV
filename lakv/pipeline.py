@@ -26,6 +26,7 @@ from lakv.anchor_table import AnchorTable, question_key as make_key, compute_bas
 from lakv.cache_corruption import hidden_mask_from_log, hidden_mask_from_ranges
 from lakv.causal_audit import KVAuditPool, apply_causal_audit
 from lakv.confidence import ConfidenceStats, stats_from_logits
+from lakv.protocol import relay_tail, strip_leading_bos
 
 
 # Synthetic (non-eval) few-shot exemplars for the Reasoner: demonstrate
@@ -280,6 +281,10 @@ class PipelineConfig:
     # True on the generate() calls) for no benefit unless actually read.
     capture_confidence: bool = False
     _custom_layer_indices: Optional[List[int]] = None  # ablation: override tier selection
+    # Protocol v2 switch D3 (docs/PROTOCOL_V2.md, lakv/protocol.py). Off = exactly the old behaviour. On: every sender's
+    # turn is relayed together with its stop token (one extra forward pass, also for capped hops), and a prompt that
+    # follows a cache is encoded without a second BOS.
+    fix_d3: bool = False
     # Off by default: the exemplars measurably grow the Reasoner's prompt (and
     # therefore its KV cache — Config A's KV/hop went 37.6MB -> 56.7MB with
     # this on), inflating A-E's reported transmission cost for an accuracy
@@ -356,6 +361,8 @@ class LAKVPipeline:
         self.tokenizer = tokenizer
         self.config = config
         self.device = device
+        self._check_switch_support(config, tokenizer)
+        self.last_run_d3_log: List[dict] = []
         self.N_LAYERS = model.config.num_hidden_layers
         self.audit_pool = audit_pool
         self.record_audit_pool = record_audit_pool
@@ -407,6 +414,43 @@ class LAKVPipeline:
             self.corrector = OffsetCorrector(anchor_table=self.anchor_table)
 
         self._eos_ids = self._get_stop_token_ids()
+
+    def _without_leading_bos(self, input_ids: torch.Tensor) -> torch.Tensor:
+        """input_ids without a leading BOS token (D3). Unchanged for tokenizers that have no BOS (Qwen)."""
+        kept = strip_leading_bos(input_ids[0].tolist(), self.tokenizer.bos_token_id)
+        if len(kept) == input_ids.shape[1]:
+            return input_ids
+        return torch.tensor([kept], device=input_ids.device, dtype=input_ids.dtype)
+
+    def _relay_stop_token(self, kv_tuple: tuple) -> Tuple[tuple, dict]:
+        """D3: feed the sender's last sampled token and its stop token through the model, so the relayed turn ends with
+        a stop token. One extra forward pass, the same in every arm.
+
+        The cache a finished generation returns holds every generated token except the last sampled one. A turn that
+        ended on a stop token needs that token fed; a turn that hit the token cap needs its last content token and then
+        a stop token (lakv.protocol.relay_tail). Positions continue from the cache length (no position offset).
+        """
+        tail, capped = relay_tail(self._last_generated_ids, self._eos_ids, self.tokenizer.eos_token_id)
+        cache_len = int(kv_tuple[0][0].shape[2])
+        cache = self._to_dynamic_cache(kv_tuple)
+        input_ids = torch.tensor([tail], device=self.device)
+        position_ids = torch.arange(cache_len, cache_len + len(tail), device=self.device).unsqueeze(0)
+        attention_mask = torch.ones((1, cache_len + len(tail)), dtype=torch.long, device=self.device)
+        with torch.no_grad():
+            out = self.model(input_ids=input_ids, past_key_values=cache, position_ids=position_ids,
+                             attention_mask=attention_mask, use_cache=True)
+        entry = {"capped": capped, "appended_token_ids": list(tail), "cache_len_before": cache_len}
+        return self._to_tuple(out.past_key_values), entry
+
+    @staticmethod
+    def _check_switch_support(config: "PipelineConfig", tokenizer) -> None:
+        """Refuse protocol switches that this pipeline cannot honour (nothing is checked when every switch is off)."""
+        if not config.fix_d3:
+            return
+        if config.use_offset_correction or config.mask_modified_positions or config.mask_region is not None:
+            raise ValueError("fix_d3 is not supported with offset correction, _maskzero or region masking")
+        if tokenizer.eos_token_id is None:
+            raise ValueError("fix_d3 needs tokenizer.eos_token_id (the stop token appended to capped turns)")
 
     def _get_stop_token_ids(self) -> set:
         """All valid end-of-turn token ids for this model.
@@ -474,6 +518,7 @@ class LAKVPipeline:
             raise ValueError("mask_modified_positions is not supported with offset correction")
         self.last_run_offset_logs = []
         self.last_run_audit_logs: List[dict] = []
+        self.last_run_d3_log = []
         self._run_trace = {}
 
         # Compute base KV (no-prefix) once per question for anchor table updates
@@ -554,6 +599,11 @@ class LAKVPipeline:
                 # condition causes _should_inject_kv to skip.
                 self.last_run_audit_logs.append({"agent_idx": agent_idx, "mode": "dropped"})
 
+            if self.config.fix_d3 and injected_kv_tuple is not None:
+                # D3: a prompt that follows a cache is encoded without a second BOS. A prompt with no cache before it
+                # (the none arm) is the start of its sequence and keeps its BOS.
+                input_ids = self._without_leading_bos(input_ids)
+
             if is_last:
                 if torch.cuda.is_available():
                     torch.cuda.synchronize()
@@ -584,6 +634,9 @@ class LAKVPipeline:
                     receiver_prompt_len=input_ids.shape[1],
                     hidden_positions=hidden_now,
                 )
+                if self.config.fix_d3:
+                    raw_kv_tuple, d3_entry = self._relay_stop_token(raw_kv_tuple)
+                    self.last_run_d3_log.append({"agent_idx": agent_idx, **d3_entry})
                 if hidden_now is not None:
                     # this hop's output cache = [injected | prompt | generated]; the
                     # hidden prefix stays hidden for the next hop (real_* arms only)
