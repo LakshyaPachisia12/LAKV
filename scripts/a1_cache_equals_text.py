@@ -469,6 +469,9 @@ def parse_args():
     parser.add_argument("--max_new_tokens", type=int, default=None,
                         help="Override every hop's budget (for smoke tests only).")
     parser.add_argument("--output_dir", default="logs")
+    parser.add_argument("--dry_run", action="store_true",
+                        help="No weights: print settings, the frozen rule, a memory estimate and the "
+                             "first 3 questions' prompts.")
     parser.add_argument("--summarize_only", default=None, metavar="RUN_DIR",
                         help="Do not run anything: re-score RUN_DIR/rows.jsonl with the frozen rule "
                              "and write RUN_DIR/summary_frozen_rule.json (existing files untouched).")
@@ -507,8 +510,60 @@ def summarize_existing_run(run_dir: Path) -> None:
     print(f"[a1] GATE {'PASSED' if summary['verdict']['passed'] else 'FAILED'} -> {out_path}")
 
 
+def dry_run(args) -> None:
+    """Settings, frozen rule, memory estimate and prompts, without loading weights."""
+    from transformers import AutoConfig, AutoTokenizer, GenerationConfig
+    from harness.memory import a1_peak_estimate, a1_worst_case_lengths, qwen2_param_count
+    from harness.relay_scripts import abbreviate_passages, agent_prompt_texts, stub_model
+    from run import load_dataset_samples
+
+    tok = AutoTokenizer.from_pretrained(args.model)
+    cfg = AutoConfig.from_pretrained(args.model)
+    eos = GenerationConfig.from_pretrained(args.model).eos_token_id
+    pipe, _kind = Evaluator(stub_model(cfg.num_hidden_layers, eos), tok, device="cpu")._build_pipeline(
+        args.config, None, dataset=args.dataset, greedy=True)
+    budget = args.max_new_tokens or pipe.config.intermediate_max_new_tokens
+
+    samples = load_dataset_samples(args.dataset, "validation", n=args.start + args.n)[args.start:]
+    hop0_max = 0
+    receiver_max = 0
+    for sample in samples:
+        prompts = agent_prompt_texts(pipe, sample["question"])
+        hop0_max = max(hop0_max, len(tok(prompts[0], add_special_tokens=False)["input_ids"]))
+        for text in prompts[1:]:
+            receiver_max = max(receiver_max, len(tok(text, add_special_tokens=False)["input_ids"]))
+    lengths = a1_worst_case_lengths(hop0_max, receiver_max, budget, pipe.config.n_agents)
+
+    head_dim = cfg.hidden_size // cfg.num_attention_heads
+    n_params = qwen2_param_count(cfg.hidden_size, cfg.num_hidden_layers, cfg.num_attention_heads,
+                                 cfg.num_key_value_heads, cfg.intermediate_size, cfg.vocab_size,
+                                 bool(getattr(cfg, "tie_word_embeddings", False)))
+    bytes_per_value = 4 if args.dtype == "float32" else 2
+    estimate = a1_peak_estimate(n_params, cfg.num_hidden_layers, cfg.num_attention_heads,
+                                cfg.num_key_value_heads, head_dim, cfg.intermediate_size, cfg.vocab_size,
+                                bytes_per_value, lengths["max_seq"], lengths["max_receiver_tokens"])
+
+    print(f"model {args.model}; dtype {args.dtype}; config {args.config}; questions "
+          f"{args.start}..{args.start + args.n - 1}; repetition_penalty {args.repetition_penalty}; "
+          f"token budget per hop {budget}")
+    print(f"frozen pass rule: {PASS_RULE}")
+    print(f"longest hop-0 prompt {hop0_max} tokens, longest receiver prompt {receiver_max}; worst case "
+          f"(every hop uses its full budget): sequence {lengths['max_seq']}, receiver tokens "
+          f"{lengths['max_receiver_tokens']}")
+    print("peak memory estimate (GB, arithmetic): " +
+          ", ".join(f"{name} {value:.2f}" for name, value in estimate.items()))
+    for idx, sample in enumerate(samples[:N_CONTEXT_EXAMPLES]):
+        print(f"===== question {args.start + idx} | gold: {sample['answer']!r} =====")
+        for agent_idx, text in enumerate(agent_prompt_texts(pipe, sample["question"])):
+            print(f"--- agent {agent_idx} prompt ---")
+            print(abbreviate_passages(text))
+
+
 def main():
     args = parse_args()
+    if args.dry_run:
+        dry_run(args)
+        return
     if args.summarize_only is not None:
         summarize_existing_run(Path(args.summarize_only))
         return
