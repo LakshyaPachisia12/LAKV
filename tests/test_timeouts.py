@@ -80,3 +80,25 @@ def test_accuracy_two_ways_all_timed_out():
 
 def test_finished_indicator():
     assert finished_indicator({0: 1, 1: 0, 2: 0}, {1}) == {0: 1, 1: 0, 2: 1}
+
+
+def test_timeout_indicator():
+    from harness.timeouts import timeout_indicator
+    assert timeout_indicator({0: 1, 1: 0, 2: 0}, {1, 2}) == {0: 0, 1: 1, 2: 1}
+
+
+def test_timeout_pair_tests_counts_and_holm():
+    from harness.timeouts import timeout_pair_tests
+    indicators = {
+        "real": {0: 0, 1: 0, 2: 0, 3: 1},
+        "zeroed": {0: 1, 1: 1, 2: 0, 3: 1},
+        "lm": {0: 1, 3: 0},
+    }
+    results = timeout_pair_tests(indicators, [("zeroed", "real"), ("lm", "real")])
+    assert (results[0]["n"], results[0]["b"], results[0]["c"]) == (4, 2, 0)
+    assert results[0]["p"] == 0.5
+    assert results[0]["timeout_rate_first"] == 75.0
+    assert (results[1]["n"], results[1]["b"], results[1]["c"]) == (2, 1, 1)
+    assert results[1]["p"] == 1.0
+    assert results[0]["p_holm"] == 1.0   # 0.5 * 2, capped
+    assert results[1]["p_holm"] == 1.0

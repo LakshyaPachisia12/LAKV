@@ -66,3 +66,21 @@ b = first arm finished and second timed out; c = the reverse. Uncorrected p-valu
 | zeroed | random | 50 | 2 | 0 | 0.5000 |
 | real | none | 50 | 1 | 5 | 0.2188 |
 | real | wrong (length-matched) | 48 | 6 | 3 | 0.5078 |
+
+## Timeout rate with Holm correction (family of 8 tests)
+
+Appended by `python scripts/timeout_holm.py`. Outcome per question: timed out (1) or finished (0).
+b = first arm timed out and second finished; c = the reverse. Exact McNemar from (b, c) via
+`harness/stats.py`; Holm step-down over all 8 tests below. Pairs with the length-matched arm use
+only its 48 questions. Same files as the sections above.
+
+| First | Second | n | Timeout % first | Timeout % second | b | c | p | Holm p | Significant after Holm (0.05) |
+|---|---|---|---|---|---|---|---|---|---|
+| none | real | 50 | 14.0 | 22.0 | 1 | 5 | 0.2188 | 0.6562 | no |
+| wrong (length-matched) | real | 48 | 29.2 | 22.9 | 6 | 3 | 0.5078 | 1.0000 | no |
+| wrong (old padded) | real | 50 | 42.0 | 22.0 | 14 | 4 | 0.0309 | 0.1235 | no |
+| zeroed | real | 50 | 72.0 | 22.0 | 26 | 1 | 4.2e-07 | 2.9e-06 | yes |
+| random | real | 50 | 76.0 | 22.0 | 27 | 0 | 1.5e-08 | 1.2e-07 | yes |
+| zeroed | random | 50 | 72.0 | 76.0 | 0 | 2 | 0.5000 | 1.0000 | no |
+| zeroed | wrong (old padded) | 50 | 72.0 | 42.0 | 15 | 0 | 6.1e-05 | 0.0003 | yes |
+| random | wrong (old padded) | 50 | 76.0 | 42.0 | 17 | 0 | 1.5e-05 | 9.2e-05 | yes |

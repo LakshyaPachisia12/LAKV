@@ -91,3 +91,38 @@ def finished_indicator(outcomes: Dict[int, int], timeouts: Set[int]) -> Dict[int
     for idx in outcomes:
         indicator[idx] = 0 if idx in timeouts else 1
     return indicator
+
+
+def timeout_indicator(outcomes: Dict[int, int], timeouts: Set[int]) -> Dict[int, int]:
+    """{idx: 1 if the session timed out, 0 if it finished}, for timeout-rate McNemar tests."""
+    indicator = {}
+    for idx in outcomes:
+        indicator[idx] = 1 if idx in timeouts else 0
+    return indicator
+
+
+def timeout_pair_tests(indicators: Dict[str, Dict[int, int]],
+                       pairs: Sequence[Tuple[str, str]]) -> List[dict]:
+    """Exact McNemar on the timed-out indicator for each (first, second) pair.
+
+    b = first arm timed out and second finished; c = the reverse. Only questions
+    both arms have are used (so a pair with the length-matched arm uses its 48).
+    Holm-adjusted p-values over the whole list are added as p_holm.
+    """
+    from harness.stats import exact_mcnemar_p, holm_adjust, paired_counts
+
+    results = []
+    for first, second in pairs:
+        counts = paired_counts(indicators[first], indicators[second])
+        n = counts["n"]
+        results.append({
+            "first": first, "second": second, "n": n,
+            "timeout_rate_first": 100.0 * (counts["both"] + counts["a_only"]) / n,
+            "timeout_rate_second": 100.0 * (counts["both"] + counts["b_only"]) / n,
+            "b": counts["a_only"], "c": counts["b_only"],
+            "p": exact_mcnemar_p(counts["a_only"], counts["b_only"]),
+        })
+    adjusted = holm_adjust([r["p"] for r in results])
+    for result, p_holm in zip(results, adjusted):
+        result["p_holm"] = p_holm
+    return results
