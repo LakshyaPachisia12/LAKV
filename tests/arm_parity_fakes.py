@@ -31,6 +31,8 @@ class TemplateTokenizer:
         self.style = style
         self.specials = SPECIALS[style]
         self.eos_token_id = STOP_IDS[style][0]
+        # Like the real tokenizers: Mistral has a BOS token, Qwen has none.
+        self.bos_token_id = self.specials.get("<s>")
         names = sorted(self.specials, key=len, reverse=True)
         self._split = re.compile("(" + "|".join(re.escape(n) for n in names) + ")")
 

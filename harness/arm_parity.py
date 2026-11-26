@@ -179,18 +179,28 @@ def special_token_ids(tokenizer) -> Dict[str, int]:
     return found
 
 
-def structure_stream(hops: Sequence[dict], upto_hop: int) -> List[int]:
+def structure_stream(hops: Sequence[dict], upto_hop: int, stop_ids: Sequence[int] = ()) -> List[int]:
     """Like harness.a1_checks.cache_token_stream, but generated tokens are replaced by GENERATED.
 
     The probe's generated tokens are random, so only the prompts' tokens (and their positions) mean
     anything; this keeps counts of special tokens honest.
+
+    With --fix_d3 a hop record carries `appended_token_ids`, the tokens fed after the sender's turn (probe_arm copies
+    them from the pipeline's d3 log). Stop tokens (`stop_ids`) stay as they are, every other appended token is GENERATED.
     """
+    stops = set(stop_ids)
     stream: List[int] = []
     for hop in range(upto_hop):
         record = hops[hop]
         stream.extend(record["prompt_ids"])
         stream.extend([GENERATED] * record["n_gen_in_cache"])
+        for token_id in record.get("appended_token_ids", []):
+            stream.append(token_id if token_id in stops else GENERATED)
     return stream
+
+
+def stop_ids_of(special_ids: Dict[str, int]) -> List[int]:
+    return [special_ids[n] for n in ("</s>", "<|im_end|>", "<|endoftext|>") if n in special_ids]
 
 
 def padded_stream(donor_stream: Sequence[int], target_len: int) -> List[int]:
@@ -293,7 +303,7 @@ def turn_boundary_problems(special_ids: Dict[str, int], full_ids: Sequence[int])
 
 
 def build_probe_pipeline(model, tokenizer, config_name: str, audit_pool=None, record_pool=None,
-                         dataset: str = "hotpotqa", as_experiment: bool = False):
+                         dataset: str = "hotpotqa", as_experiment: bool = False, fix_d3: bool = False):
     """The evaluator's own pipeline for `config_name`.
 
     as_experiment=False (the probe): tiny token budgets so a CPU run is fast, greedy, penalty 1.05.
@@ -302,12 +312,14 @@ def build_probe_pipeline(model, tokenizer, config_name: str, audit_pool=None, re
     """
     from lakv.causal_audit import KVAuditPool
     from lakv.evaluator import Evaluator, parse_audit_config_name
+    from lakv.protocol import ProtocolSwitches
 
     _base, pool_key, mode, _nopass = parse_audit_config_name(config_name)
     if audit_pool is None and as_experiment and mode == "mismatched":
         audit_pool = KVAuditPool()
     pools = {pool_key: audit_pool} if audit_pool is not None else None
-    pipe, _kind = Evaluator(model, tokenizer, device="cpu")._build_pipeline(
+    switches = ProtocolSwitches(fix_d3=fix_d3)
+    pipe, _kind = Evaluator(model, tokenizer, device="cpu", switches=switches)._build_pipeline(
         config_name, None, dataset=dataset, greedy=as_experiment, audit_pools=pools, record_audit_pool=record_pool)
     if not as_experiment:
         pipe.config.generation_kwargs = dict(pipe.config.generation_kwargs, do_sample=False, repetition_penalty=1.05)
@@ -317,9 +329,9 @@ def build_probe_pipeline(model, tokenizer, config_name: str, audit_pool=None, re
 
 
 def probe_arm(model, tokenizer, special_ids: Dict[str, int], question: str, config_name: str,
-              audit_pool=None, record_pool=None) -> Dict[str, object]:
+              audit_pool=None, record_pool=None, fix_d3: bool = False) -> Dict[str, object]:
     """Run one question through one arm's pipeline and describe every receiver hop."""
-    pipe = build_probe_pipeline(model, tokenizer, config_name, audit_pool, record_pool)
+    pipe = build_probe_pipeline(model, tokenizer, config_name, audit_pool, record_pool, fix_d3=fix_d3)
     scope = PenaltyScopeRecorder(model, pipe)
     scope.install()
     recorder = HopIds(pipe)
@@ -330,12 +342,15 @@ def probe_arm(model, tokenizer, special_ids: Dict[str, int], question: str, conf
         scope.uninstall()
         recorder.uninstall()
 
+    for d3_entry in pipe.last_run_d3_log:
+        recorder.hops[d3_entry["agent_idx"]]["appended_token_ids"] = list(d3_entry["appended_token_ids"])
+
     hops = []
     n_hops = pipe.config.n_agents
     for hop in range(1, n_hops):
         prompt_ids = recorder.hops[hop]["prompt_ids"]
         relayed_len = recorder.hops[hop]["injected_len"]
-        real_stream = structure_stream(recorder.hops, hop)
+        real_stream = structure_stream(recorder.hops, hop, stop_ids_of(special_ids))
         stream_ids = stream_for_arm(config_name, real_stream)
         stands_for_tokens = stream_ids is not None
         entry = describe_input(special_ids, stream_ids, relayed_len, prompt_ids)
@@ -426,7 +441,7 @@ def comparison_across_arms(probes: Dict[str, dict], key_path: Callable[[dict], o
 
 
 def probe_chain_arms(model, tokenizer, special_ids: Dict[str, int], questions: Sequence[str],
-                     donor_questions: Sequence[str]) -> Dict[str, List[dict]]:
+                     donor_questions: Sequence[str], fix_d3: bool = False) -> Dict[str, List[dict]]:
     """Probe real, none, zeroed, random, padded and a wrong-cache stand-in for each question.
 
     Donors are real-arm runs of `donor_questions` (held out, like the experiments' donor pools). The padded
@@ -440,12 +455,13 @@ def probe_chain_arms(model, tokenizer, special_ids: Dict[str, int], questions: S
     donor_runs = []
     for donor in donor_questions:
         donor_runs.append((donor, probe_arm(model, tokenizer, special_ids, donor, ARM_CONFIGS["real"],
-                                            record_pool=pool)))
+                                            record_pool=pool, fix_d3=fix_d3)))
     results: Dict[str, List[dict]] = {arm: [] for arm in ("real", "none", "wrong", "zeroed", "random", "padded")}
     for position, question in enumerate(questions):
         for arm in ("real", "none", "zeroed", "random"):
-            results[arm].append(probe_arm(model, tokenizer, special_ids, question, ARM_CONFIGS[arm]))
-        padded = probe_arm(model, tokenizer, special_ids, question, ARM_CONFIGS["padded"], audit_pool=pool)
+            results[arm].append(probe_arm(model, tokenizer, special_ids, question, ARM_CONFIGS[arm], fix_d3=fix_d3))
+        padded = probe_arm(model, tokenizer, special_ids, question, ARM_CONFIGS["padded"], audit_pool=pool,
+                           fix_d3=fix_d3)
         derive_padded_streams(padded, donor_runs, special_ids)
         results["padded"].append(padded)
         results["wrong"].append(wrong_stand_in(donor_runs[position % len(donor_runs)][1],
@@ -461,7 +477,7 @@ def derive_padded_streams(padded_probe: dict, donor_runs: Sequence, special_ids:
         donor_run = donors.get(log.get("donor_question"))
         if donor_run is None:
             continue
-        donor_stream = structure_stream(donor_run["hop_records"], entry["hop"])
+        donor_stream = structure_stream(donor_run["hop_records"], entry["hop"], stop_ids_of(special_ids))
         stream = padded_stream(donor_stream, entry["relayed_len"])
         description = describe_input(special_ids, stream, entry["relayed_len"], entry["receiver_prompt_ids"])
         for key in ("stream_tokens", "zero_positions_in_cache", "counts", "positions", "stop_tokens_in_input"):
@@ -479,7 +495,7 @@ def wrong_stand_in(donor_run: dict, receiver_run: dict, special_ids: Dict[str, i
     """
     hops = []
     for entry in receiver_run["hops"]:
-        stream = structure_stream(donor_run["hop_records"], entry["hop"])
+        stream = structure_stream(donor_run["hop_records"], entry["hop"], stop_ids_of(special_ids))
         description = describe_input(special_ids, stream, len(stream), entry["receiver_prompt_ids"])
         description["hop"] = entry["hop"]
         description["stands_for_tokens"] = True

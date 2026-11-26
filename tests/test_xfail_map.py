@@ -69,17 +69,17 @@ def test_uncovered_and_totals(tmp_path):
 def test_every_xfail_in_the_real_parity_tests_is_mapped():
     rows = collect_xfails(PARITY_TESTS)
     assert uncovered(rows) == []
-    assert sum(r["runs"] for r in rows) == 21
+    assert sum(r["runs"] for r in rows) == 18
     assert set(TEST_PLAN) == {r["test"] for r in rows}
 
 
 def test_totals_for_the_real_parity_tests():
     totals = outcome_totals(collect_xfails(PARITY_TESTS))
-    assert totals == {FLIPS: 13, RETARGET: 3, PERMANENT: 5}
+    assert totals == {FLIPS: 10, RETARGET: 3, PERMANENT: 5}
 
 
 def test_rendered_table_has_one_row_per_test_and_a_total_line():
     rows = collect_xfails(PARITY_TESTS)
     table = render_table(rows)
     assert table.count("\n| `test_") == len(rows) - 1 or table.count("| `test_") == len(rows)
-    assert "Total 21 strict xfail runs: 13 flip" in table
+    assert "Total 18 strict xfail runs: 10 flip" in table

@@ -139,8 +139,6 @@ keeps the difference on purpose.
 | `test_first_generated_token_is_picked_under_the_same_processors_in_every_arm` | 2 | D1 | Same scope for the first token in every arm | flips | The test counts the pipeline's own first-token picks, a mechanism. It flips only if the none arm takes the same prime-then-handoff path; otherwise rewrite it to compare the ids visible to the penalty at the first token. |
 | `test_repetition_penalty_covers_the_same_tokens_in_every_arm` | 2 | D1 | Penalty applies to the current turn's generated tokens only, in every hop of every arm | flips |  |
 | `test_receiver_tokens_start_at_the_same_position_in_every_arm` | 2 | D2 | Add the none_filler arm (same-length neutral filler in place of the cache) | retarget | It compares real with the plain none arm, which is kept and still starts at position 0. Compare real with none_filler instead. |
-| `test_every_relayed_sender_turn_ends_with_a_stop_token` | 2 | D3 | Relay the sender's turn together with its stop token | flips |  |
-| `test_no_bos_token_sits_in_the_middle_of_a_mistral_receiver_input` | 1 | D3 | Encode later prompts without a second BOS (Mistral: BOS only at position 0) | flips |  |
 | `test_every_sentence_in_the_receiver_prompt_is_true_for_every_arm` | 2 | D4 | One neutral system prompt per hop, shared by all arms | flips | The fixture must read the system prompts from the v2 pipeline config. |
 | `test_rlm_decision_cue_is_true_in_every_kv_arm` | 1 | D5 | Run all RLM arms with --no_kv_decision_cue | retarget | With the cue off there is no sentence left to be false. Rewrite to assert that no cue token is appended in any kv arm. |
 | `test_rlm_text_and_kv_arms_append_the_same_kind_of_tokens` | 1 | D6 | None. The text arm is flagged (D6) and reported | permanent | The channels differ by design (text versus cache). |
@@ -152,9 +150,11 @@ keeps the difference on purpose.
 | `test_child_text_cannot_reach_the_final_answer_in_a_zeroed_kv_arm` | 1 | D10 | llm_query returns a placeholder in the kv channels | flips |  |
 | `test_random_arm_noise_is_reproducible` | 1 | D11 | Seed the random arm per question | flips | The test calls apply_causal_audit directly with no generator, so the seed must be derived inside it. |
 
-Total 21 strict xfail runs: 13 flip with the decisions as written, 3 need the test retargeted, 5 stay expected failures by design.
+Total 18 strict xfail runs: 10 flip with the decisions as written, 3 need the test retargeted, 5 stay expected failures by design.
 
 Count of xfails that no decision covers: none.
+
+Implemented so far: **D3** (`--fix_d3`). Its three strict xfail runs (`test_every_relayed_sender_turn_ends_with_a_stop_token` for Qwen and Mistral, `test_no_bos_token_sits_in_the_middle_of_a_mistral_receiver_input`) now pass with the switch on and were removed from the table above; the 21 runs before D3 are now 18.
 
 ## 6. Points still open
 

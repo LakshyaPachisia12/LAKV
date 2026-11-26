@@ -29,10 +29,6 @@ TEST_PLAN: Dict[str, Tuple[str, str, str]] = {
         "Add the none_filler arm (same-length neutral filler in place of the cache)", RETARGET,
         "It compares real with the plain none arm, which is kept and still starts at position 0. Compare real with "
         "none_filler instead."),
-    "test_every_relayed_sender_turn_ends_with_a_stop_token": (
-        "Relay the sender's turn together with its stop token", FLIPS, ""),
-    "test_no_bos_token_sits_in_the_middle_of_a_mistral_receiver_input": (
-        "Encode later prompts without a second BOS (Mistral: BOS only at position 0)", FLIPS, ""),
     "test_every_sentence_in_the_receiver_prompt_is_true_for_every_arm": (
         "One neutral system prompt per hop, shared by all arms", FLIPS,
         "The fixture must read the system prompts from the v2 pipeline config."),

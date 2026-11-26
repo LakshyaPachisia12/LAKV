@@ -52,6 +52,23 @@ def mistral_chain():
     return SimpleNamespace(probes=probes, special=special)
 
 
+@pytest.fixture(scope="module", params=["qwen", "mistral"])
+def chain_d3(request):
+    """The same probe with --fix_d3 on (docs/PROTOCOL_V2.md decision D3)."""
+    model, tokenizer, special = build_probe_context(request.param)
+    probes = probe_chain_arms(model, tokenizer, special, [fake_question(0), fake_question(1)],
+                              [fake_question(2), fake_question(3), fake_question(4)], fix_d3=True)
+    return SimpleNamespace(style=request.param, probes=probes, special=special)
+
+
+@pytest.fixture(scope="module")
+def mistral_chain_d3():
+    model, tokenizer, special = build_probe_context("mistral")
+    probes = probe_chain_arms(model, tokenizer, special, [fake_question(0)],
+                              [fake_question(2), fake_question(3)], fix_d3=True)
+    return SimpleNamespace(probes=probes, special=special)
+
+
 def hops(chain, arm, question=0):
     return chain.probes[arm][question]["hops"]
 
@@ -122,20 +139,19 @@ def test_receiver_tokens_start_at_the_same_position_in_every_arm(chain):
 
 # ── D3: malformed relayed chat ──────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="D3: every relayed sender turn lacks its stop token (the pipeline never feeds the "
-                                       "last sampled token back) (logs/ARM_PARITY.md)")
-def test_every_relayed_sender_turn_ends_with_a_stop_token(chain):
+# Fixed by --fix_d3: these two tests build their pipelines with fix_d3=True. The same checks with the switch off still
+# fail (tests/test_d3_switch.py::test_without_the_switch_every_relayed_turn_still_lacks_its_stop_token).
+
+def test_every_relayed_sender_turn_ends_with_a_stop_token(chain_d3):
     for arm in ["real", "wrong"]:
-        for entry in hops(chain, arm):
+        for entry in hops(chain_d3, arm):
             assert entry["sender_turns_without_stop_token"] == 0, (arm, entry["hop"])
 
 
-@pytest.mark.xfail(strict=True, reason="D3: Mistral prompts start with <s>, so a relayed chain has a BOS in the middle of "
-                                       "the sequence (logs/ARM_PARITY.md section 4)")
-def test_no_bos_token_sits_in_the_middle_of_a_mistral_receiver_input(mistral_chain):
-    bos_id = mistral_chain.special["<s>"]
+def test_no_bos_token_sits_in_the_middle_of_a_mistral_receiver_input(mistral_chain_d3):
+    bos_id = mistral_chain_d3.special["<s>"]
     for arm in ["real", "wrong", "padded"]:
-        for entry in mistral_chain.probes[arm][0]["hops"]:
+        for entry in mistral_chain_d3.probes[arm][0]["hops"]:
             assert entry["full_input_problems"]["bos_not_at_start"] == 0, (arm, entry["hop"], bos_id)
 
 
