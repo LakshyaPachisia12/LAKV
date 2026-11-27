@@ -25,6 +25,7 @@ from lakv.causal_audit import (KVAuditPool, DiskKVAuditPool, DonorUnavailable, D
 from lakv.cache_corruption import (CONFIG_SUFFIX_RE, is_corruption_mode, split_maskzero,
                                    uses_length_matched_donor)
 from lakv.necessity_curve import HideSpec, make_receiver_question, split_hide_suffix
+from lakv.filler import FILLER_MODES, FILLER_SUFFIXES, check_filler_order, filler_real_config, real_arm_cache_lengths
 from lakv.protocol import ProtocolSwitches, describe_switches
 from lakv.skipped import skipped_questions_report
 
@@ -253,6 +254,8 @@ AUDIT_MODE_SUFFIXES = {
     "_audit_matched_passages": "matched_passages",
     "_audit_matched_wrong_answer": "matched_wrong_answer",
     "_audit_self_replay": "self_replay",
+    # D2 (--fix_d2): a cache of neutral filler tokens as long as the real arm's cache. See lakv/filler.py.
+    **FILLER_SUFFIXES,
 }
 AUDIT_MISMATCHED_POOL_SIZE = 20
 # length_matched needs many donors so a within-5% length match usually exists
@@ -508,6 +511,17 @@ class Evaluator:
         preset.intermediate_max_new_tokens = 64
         preset.final_max_new_tokens = 16
 
+    @staticmethod
+    def _filler_lengths_for(all_results: Dict[str, dict], cfg_name: str, idx: int) -> List[Optional[int]]:
+        """D2: the cache length per hop of the real arm on question `idx`, for the filler arm `cfg_name`.
+
+        A question the real arm has no length for (skipped, out of memory) cannot be matched: it is recorded as skipped."""
+        real_config = filler_real_config(cfg_name)
+        lengths = real_arm_cache_lengths(all_results.get(real_config), idx)
+        if lengths is None:
+            raise DonorUnavailable(f"no cache length recorded by the real arm {real_config} for this question")
+        return lengths
+
     def _check_resume_switches(self, all_results: Dict[str, dict]) -> None:
         """Refuse to resume a partial run that was started with other protocol switches (cells would not be comparable).
 
@@ -617,6 +631,11 @@ class Evaluator:
         # Causal-audit / passage-ablation variant? See parse_audit_config_name.
         base_name, pool_key, audit_mode, nopass = parse_audit_config_name(cfg_name)
         receiver_sees_passages = not nopass
+        if audit_mode in FILLER_MODES:
+            if not self.switches.fix_d2:
+                raise ValueError(f"{cfg_name!r} is a D2 arm: turn on --fix_d2")
+            if base_name != "A":
+                raise ValueError(f"{cfg_name!r}: filler arms are defined for the uncompressed chain A (A_nopass) only")
         maskzero = split_maskzero(cfg_name)[1]
         if maskzero and (base_name != "A" or not (audit_mode == "mismatched" or is_corruption_mode(audit_mode))):
             raise ValueError(f"{cfg_name!r}: _maskzero is defined only for the A chain with a corruption "
@@ -883,6 +902,8 @@ class Evaluator:
             completed = [c for c, d in all_results.items() if d["summary"].get("status") == "completed"]
             print(f"[Evaluator] Resuming — already completed: {completed or 'none'}")
 
+        check_filler_order(configs_to_run, list(all_results))
+
         def _write_partial_file():
             with open(partial_path, "w") as f:
                 json.dump(all_results, f, indent=2, default=str)
@@ -1050,6 +1071,8 @@ class Evaluator:
                             tot_lat += elapsed
                         else:
                             hide_info = None
+                            if getattr(pipe.config, "causal_audit_mode", "none") in FILLER_MODES:
+                                pipe.filler_lengths = self._filler_lengths_for(all_results, cfg_name, i)
                             if hide_spec is not None:
                                 rq, hide_info = make_receiver_question(
                                     s["question"], s.get("gold_titles"), hide_spec, hide_seed)
@@ -1078,6 +1101,7 @@ class Evaluator:
                                 "offset_logs":list(pipe.last_run_offset_logs),
                                 "audit_logs":list(getattr(pipe, "last_run_audit_logs", [])),
                                 **({"d3": list(pipe.last_run_d3_log)} if getattr(pipe, "last_run_d3_log", None) else {}),
+                                **({"relay_cache_lens": list(pipe.last_run_relay_lens)} if self.switches.fix_d2 else {}),
                                 **({"hide": hide_info} if hide_info else {})})
                             tot_comp += r.total_compressed_mb/nh
                             tot_orig += r.total_original_mb/nh

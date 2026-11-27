@@ -26,6 +26,7 @@ from lakv.anchor_table import AnchorTable, question_key as make_key, compute_bas
 from lakv.cache_corruption import hidden_mask_from_log, hidden_mask_from_ranges
 from lakv.causal_audit import KVAuditPool, apply_causal_audit
 from lakv.confidence import ConfidenceStats, stats_from_logits
+from lakv.filler import FILLER_MODES, filler_token_ids
 from lakv.protocol import relay_tail, strip_leading_bos
 
 
@@ -464,6 +465,24 @@ class LAKVPipeline:
 
         self._eos_ids = self._get_stop_token_ids()
         self._current_agent_idx = 0   # set by run() for the hop being generated (read by the D1 scope check)
+        # D2: cache length per agent index (None for agent 0) that run() last handed each receiver, and, for a
+        # filler arm, the lengths to build the filler caches with (set by the evaluator before every run()).
+        self.last_run_relay_lens: List[Optional[int]] = []
+        self.filler_lengths: Optional[List[Optional[int]]] = None
+
+    def _filler_cache(self, agent_idx: int) -> Optional[tuple]:
+        """D2: a cache of neutral filler tokens, as long as the real arm's cache for this hop (None if that is 0)."""
+        mode = self.config.causal_audit_mode
+        if self.filler_lengths is None or self.filler_lengths[agent_idx] is None:
+            raise ValueError(f"{mode}: no real-arm cache length for hop {agent_idx} (filler_lengths not set)")
+        length = int(self.filler_lengths[agent_idx])
+        ids = filler_token_ids(self.tokenizer, mode, length)
+        if len(ids) == 0:
+            return None
+        with torch.no_grad():
+            out = self.model(input_ids=torch.tensor([ids], device=self.device), use_cache=True)
+        self.last_run_audit_logs.append({"agent_idx": agent_idx, "mode": mode, "filler_len": length})
+        return self._to_tuple(out.past_key_values)
 
     def _prime_without_cache(self) -> bool:
         """D1: should the current hop, which has no cache to continue, prime-then-decode like a cache hop?"""
@@ -581,6 +600,7 @@ class LAKVPipeline:
         self.last_run_offset_logs = []
         self.last_run_audit_logs: List[dict] = []
         self.last_run_d3_log = []
+        self.last_run_relay_lens = [None] * self.config.n_agents
         self._run_trace = {}
 
         # Compute base KV (no-prefix) once per question for anchor table updates
@@ -602,7 +622,9 @@ class LAKVPipeline:
             # ── decompress + inject KV from previous agent ───────────
             injected_kv_tuple: Optional[tuple] = None
             hidden_now = None
-            if self._should_inject_kv(kv_message, self.config.causal_audit_mode):
+            if kv_message is not None and self.config.causal_audit_mode in FILLER_MODES:
+                injected_kv_tuple = self._filler_cache(agent_idx)
+            elif self._should_inject_kv(kv_message, self.config.causal_audit_mode):
                 decompressed = self.compressor.decompress(kv_message, device=self.device)
 
                 if self.selector and selection_mask is not None:
@@ -661,6 +683,9 @@ class LAKVPipeline:
                 # branch above, since that branch is exactly what this
                 # condition causes _should_inject_kv to skip.
                 self.last_run_audit_logs.append({"agent_idx": agent_idx, "mode": "dropped"})
+
+            if injected_kv_tuple is not None:
+                self.last_run_relay_lens[agent_idx] = int(injected_kv_tuple[0][0].shape[2])
 
             if self.config.fix_d3 and injected_kv_tuple is not None:
                 # D3: a prompt that follows a cache is encoded without a second BOS. A prompt with no cache before it

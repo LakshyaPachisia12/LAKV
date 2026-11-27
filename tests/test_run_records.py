@@ -128,4 +128,4 @@ def test_sanity_mode_hands_the_switches_to_the_evaluator(monkeypatch, tmp_path):
                          arch="legacy", print_raw_outputs=False, greedy=True)
     run_module.mode_sanity(args)
     assert seen["sanity_called"] is True
-    assert seen["switches"].enabled() == ["fix_d3", "fix_d1_hop0", "fix_d1_receivers", "fix_d4"]
+    assert seen["switches"].enabled() == ["fix_d3", "fix_d1_hop0", "fix_d1_receivers", "fix_d4", "fix_d2"]

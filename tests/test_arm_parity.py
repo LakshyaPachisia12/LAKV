@@ -92,6 +92,16 @@ def chain_d4(request):
     return SimpleNamespace(style=request.param, probes=probes, special=special, system_prompts=prompts)
 
 
+@pytest.fixture(scope="module", params=["qwen", "mistral"])
+def chain_d2(request):
+    """The same probe with --fix_d2 on: adds the two none_filler arms, sized from the real arm's cache lengths."""
+    model, tokenizer, special = build_probe_context(request.param)
+    probes = probe_chain_arms(model, tokenizer, special, [fake_question(0), fake_question(1)],
+                              [fake_question(2), fake_question(3), fake_question(4)],
+                              switches=ProtocolSwitches(fix_d2=True))
+    return SimpleNamespace(style=request.param, probes=probes, special=special)
+
+
 def hops(chain, arm, question=0):
     return chain.probes[arm][question]["hops"]
 
@@ -151,12 +161,20 @@ def test_first_generated_token_is_picked_under_the_same_processors_in_every_arm(
 
 # ── D2: positions ───────────────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="D2: the none arm's receiver tokens start at position 0, the cache arms' at the "
-                                       "relayed length (logs/ARM_PARITY.md)")
-def test_receiver_tokens_start_at_the_same_position_in_every_arm(chain):
+# Retargeted by D2: the plain none arm is kept and still starts at position 0 (the first test below says so); the
+# none_filler arms are the ones that start where the real arm does.
+
+def test_receiver_tokens_start_at_the_same_position_in_real_and_filler_arms(chain_d2):
     for position in range(2):
-        starts = {arm: hops(chain, arm)[position]["receiver_prompt_starts_at_position"] for arm in ["real", "none"]}
+        starts = {arm: hops(chain_d2, arm)[position]["receiver_prompt_starts_at_position"]
+                  for arm in ["real", "filler_a", "filler_b"]}
         assert len(set(starts.values())) == 1, starts
+        assert starts["real"] > 0
+
+
+def test_the_plain_none_arm_still_starts_at_position_zero(chain_d2):
+    for position in range(2):
+        assert hops(chain_d2, "none")[position]["receiver_prompt_starts_at_position"] == 0
 
 
 # ── D3: malformed relayed chat ──────────────────────────────────────────────

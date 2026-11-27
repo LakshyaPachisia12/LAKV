@@ -121,20 +121,21 @@ def test_strip_leading_bos_without_a_bos_id_changes_nothing():
 
 # ── D1 and D4 switches, and the v2 bundle ───────────────────────────────────
 
-def test_the_v2_bundle_is_d3_d1_and_d4():
-    assert V2_BUNDLE == {"fix_d3": True, "fix_d1_hop0": True, "fix_d1_receivers": True, "fix_d4": True}
-    assert resolve_switches("v2", {}).enabled() == ["fix_d3", "fix_d1_hop0", "fix_d1_receivers", "fix_d4"]
+def test_the_v2_bundle_is_d3_d1_d4_and_d2():
+    assert V2_BUNDLE == {"fix_d3": True, "fix_d1_hop0": True, "fix_d1_receivers": True, "fix_d4": True,
+                         "fix_d2": True}
+    assert resolve_switches("v2", {}).enabled() == ["fix_d3", "fix_d1_hop0", "fix_d1_receivers", "fix_d4", "fix_d2"]
 
 
 def test_each_new_switch_can_be_turned_on_alone_under_v1():
-    for name in ("fix_d1_hop0", "fix_d1_receivers", "fix_d4"):
+    for name in ("fix_d1_hop0", "fix_d1_receivers", "fix_d4", "fix_d2"):
         assert resolve_switches("v1", {name: True}).enabled() == [name]
 
 
 def test_each_new_switch_can_be_turned_off_under_v2():
-    for name in ("fix_d1_hop0", "fix_d1_receivers", "fix_d4"):
+    for name in ("fix_d1_hop0", "fix_d1_receivers", "fix_d4", "fix_d2"):
         enabled = resolve_switches("v2", {name: False}).enabled()
-        assert name not in enabled and len(enabled) == 3
+        assert name not in enabled and len(enabled) == 4
 
 
 def test_command_line_flags_for_d1_and_d4():
@@ -149,4 +150,4 @@ def test_the_singular_spelling_of_the_receivers_flag_is_accepted():
 
 def test_command_line_v2_with_one_switch_off():
     args = parse(["--protocol", "v2", "--no-fix_d1_hop0", "--no-fix_d4"])
-    assert switches_from_args(args).enabled() == ["fix_d3", "fix_d1_receivers"]
+    assert switches_from_args(args).enabled() == ["fix_d3", "fix_d1_receivers", "fix_d2"]

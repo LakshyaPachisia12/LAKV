@@ -21,6 +21,11 @@ ARM_CONFIGS = {
     "random": "A_nopass_audit_random",
     "padded": "A_nopass_audit_mismatched",
 }
+# D2: the none_filler arms (need --fix_d2 and the real arm's cache lengths).
+FILLER_CONFIGS = {
+    "filler_a": "A_nopass_audit_filler_a",
+    "filler_b": "A_nopass_audit_filler_b",
+}
 SPECIAL_TOKEN_NAMES = ["<s>", "</s>", "<|im_start|>", "<|im_end|>", "<|endoftext|>", "[INST]", "[/INST]",
                        "<think>", "</think>"]
 STOP_STEP = 6
@@ -333,10 +338,14 @@ def build_probe_pipeline(model, tokenizer, config_name: str, audit_pool=None, re
 
 
 def probe_arm(model, tokenizer, special_ids: Dict[str, int], question: str, config_name: str,
-              audit_pool=None, record_pool=None, fix_d3: bool = False, switches=None) -> Dict[str, object]:
-    """Run one question through one arm's pipeline and describe every receiver hop."""
+              audit_pool=None, record_pool=None, fix_d3: bool = False, switches=None,
+              filler_lengths=None) -> Dict[str, object]:
+    """Run one question through one arm's pipeline and describe every receiver hop.
+
+    filler_lengths: for a filler arm, the real arm's cache length per hop (see real_cache_lengths)."""
     pipe = build_probe_pipeline(model, tokenizer, config_name, audit_pool, record_pool, fix_d3=fix_d3,
                                 switches=switches)
+    pipe.filler_lengths = filler_lengths
     scope = PenaltyScopeRecorder(model, pipe)
     scope.install()
     recorder = HopIds(pipe)
@@ -482,6 +491,12 @@ def comparison_across_arms(probes: Dict[str, dict], key_path: Callable[[dict], o
     return {"values": values, "all_equal": len(distinct) == 1}
 
 
+def real_cache_lengths(real_probe: dict) -> list:
+    """The cache length each hop of a probed real arm was handed (None for hop 0), for the filler arms."""
+    records = real_probe["hop_records"]
+    return [None] + [record["injected_len"] for record in records[1:]]
+
+
 def probe_chain_arms(model, tokenizer, special_ids: Dict[str, int], questions: Sequence[str],
                      donor_questions: Sequence[str], fix_d3: bool = False, switches=None) -> Dict[str, List[dict]]:
     """Probe real, none, zeroed, random, padded and a wrong-cache stand-in for each question.
@@ -498,11 +513,20 @@ def probe_chain_arms(model, tokenizer, special_ids: Dict[str, int], questions: S
     for donor in donor_questions:
         donor_runs.append((donor, probe_arm(model, tokenizer, special_ids, donor, ARM_CONFIGS["real"],
                                             record_pool=pool, fix_d3=fix_d3, switches=switches)))
-    results: Dict[str, List[dict]] = {arm: [] for arm in ("real", "none", "wrong", "zeroed", "random", "padded")}
+    arms = ["real", "none", "wrong", "zeroed", "random", "padded"]
+    use_fillers = switches is not None and switches.fix_d2
+    if use_fillers:
+        arms += list(FILLER_CONFIGS)
+    results: Dict[str, List[dict]] = {arm: [] for arm in arms}
     for position, question in enumerate(questions):
         for arm in ("real", "none", "zeroed", "random"):
             results[arm].append(probe_arm(model, tokenizer, special_ids, question, ARM_CONFIGS[arm], fix_d3=fix_d3,
                                           switches=switches))
+        if use_fillers:
+            lengths = real_cache_lengths(results["real"][-1])
+            for kind, config in FILLER_CONFIGS.items():
+                results[kind].append(probe_arm(model, tokenizer, special_ids, question, config, switches=switches,
+                                               filler_lengths=lengths))
         padded = probe_arm(model, tokenizer, special_ids, question, ARM_CONFIGS["padded"], audit_pool=pool,
                            fix_d3=fix_d3, switches=switches)
         derive_padded_streams(padded, donor_runs, special_ids)

@@ -21,7 +21,7 @@ or the whole bundle with one fix off.
 | `--fix_d1_receivers` (also `--fix_d1_receiver`) | D1, hops 1 and 2 | legacy penalty scope | on |
 | `--fix_d1_hop0` | D1, hop 0 | legacy penalty scope | on |
 | `--fix_d4` | D4 | the original system prompts | on (neutral set) |
-| `--fix_d2` | D2 | no filler arms | adds the `none_filler` arms |
+| `--fix_d2` | D2 | no filler arms | on: the `none_filler` configs are allowed |
 | `--rlm_cue` | D5 | `legacy` | `none`; the pilot also runs `legacy` and `neutral` |
 | `--fix_d7` | D7 | `text_agent` as it was | on |
 | `--fix_d10` | D10 | `llm_query` returns the child's text | on |
@@ -30,7 +30,7 @@ or the whole bundle with one fix off.
 
 Penalty 1.0 is a separate sensitivity setting (`--repetition_penalty 1.0`), not a switch.
 
-Implemented so far, and therefore what `--protocol v2` means today: **D3, D1 (both switches) and D4**. The other rows are
+Implemented so far, and therefore what `--protocol v2` means today: **D3, D1 (both switches), D4 and D2**. The other rows are
 still decisions only. Every run prints the list of switches that are on, first thing (`protocol switches on: ...`), and
 saves it as `protocol_switches_on` in each cell's summary. Resuming a partial run with a different list is refused.
 
@@ -79,6 +79,13 @@ setting.
 cache. Keep the plain `none` arm.
 - The real arm runs first. The filler length at each hop is the real arm's cache length for that question and hop.
 - Two fillers are tested.
+- **Implemented as** configs `<real arm>_audit_filler_a` and `_audit_filler_b` (base `A` only, for example
+  `A_nopass_audit_filler_a`), allowed only with `--fix_d2`. The fillers (`lakv/filler.py`) are A: a short neutral English
+  sentence repeated, B: a single newline token repeated; both start with BOS when the tokenizer has one, so under D3 the
+  filler carries the only BOS. With `--fix_d2` every chain cell saves `relay_cache_lens` per question (the cache length
+  each receiver was handed); a filler arm reads them from its real arm's cell, so the real arm must come first in
+  `--configs` (refused otherwise). A question the real arm has no length for is recorded as skipped in
+  `skipped_questions.json`. The filler replaces the cache at every hop independently, as the none arm drops it.
 
 **D5. RLM decision cue.** All RLM arms run with the cue switched off (`--no_kv_decision_cue`). The text arm is flagged
 (D6) and reported.
@@ -155,7 +162,6 @@ keeps the difference on purpose.
 
 | Test | Runs | Decision | Fix that should flip it | Outcome | Note |
 |---|---|---|---|---|---|
-| `test_receiver_tokens_start_at_the_same_position_in_every_arm` | 2 | D2 | Add the none_filler arm (same-length neutral filler in place of the cache) | retarget | It compares real with the plain none arm, which is kept and still starts at position 0. Compare real with none_filler instead. |
 | `test_rlm_decision_cue_is_true_in_every_kv_arm` | 1 | D5 | Run all RLM arms with --no_kv_decision_cue | retarget | With the cue off there is no sentence left to be false. Rewrite to assert that no cue token is appended in any kv arm. |
 | `test_rlm_text_and_kv_arms_append_the_same_kind_of_tokens` | 1 | D6 | None. The text arm is flagged (D6) and reported | permanent | The channels differ by design (text versus cache). |
 | `test_text_relay_final_token_budget_equals_the_kv_arms` | 1 | D7 | text_agent gets the same 512-token budget | flips |  |
@@ -166,16 +172,18 @@ keeps the difference on purpose.
 | `test_child_text_cannot_reach_the_final_answer_in_a_zeroed_kv_arm` | 1 | D10 | llm_query returns a placeholder in the kv channels | flips |  |
 | `test_random_arm_noise_is_reproducible` | 1 | D11 | Seed the random arm per question | flips | The test calls apply_causal_audit directly with no generator, so the seed must be derived inside it. |
 
-Total 12 strict xfail runs: 4 flip with the decisions as written, 3 need the test retargeted, 5 stay expected failures by design.
+Total 10 strict xfail runs: 4 flip with the decisions as written, 1 need the test retargeted, 5 stay expected failures by design.
 
 Count of xfails that no decision covers: none.
 
-Implemented so far: **D3** (`--fix_d3`), **D1** (`--fix_d1_hop0`, `--fix_d1_receivers`) and **D4** (`--fix_d4`). Their
-strict xfail runs now pass with the switch on and were removed from the table above: D3 three runs (21 to 18), D1 four
+Implemented so far: **D3** (`--fix_d3`), **D1** (`--fix_d1_hop0`, `--fix_d1_receivers`), **D4** (`--fix_d4`) and **D2**
+(`--fix_d2`). Their strict xfail runs now pass and were removed from the table above: D3 three runs (21 to 18), D1 four
 (`test_repetition_penalty_covers_the_same_tokens_in_every_arm` and `test_first_generated_token_is_picked_under_the_same_processors_in_every_arm`,
-each for Qwen and Mistral), D4 two (`test_every_sentence_in_the_receiver_prompt_is_true_for_every_arm`, Qwen and Mistral);
-18 to 12 runs. With the switches off the same checks still fail, which `tests/test_d3_switch.py`, `tests/test_d1_switch.py`
-and `tests/test_d4_switch.py` assert.
+each for Qwen and Mistral), D4 two (`test_every_sentence_in_the_receiver_prompt_is_true_for_every_arm`, Qwen and Mistral),
+D2 two (`test_receiver_tokens_start_at_the_same_position_in_every_arm`, retargeted to real vs `none_filler` as the table
+had said, now `test_receiver_tokens_start_at_the_same_position_in_real_and_filler_arms`); 18 to 10 runs after D1, D4 and
+D2. With the switches off the same checks still fail, which `tests/test_d3_switch.py`, `tests/test_d1_switch.py`,
+`tests/test_d4_switch.py` and `tests/test_d2_switch.py` assert.
 
 ## 6. Points still open
 

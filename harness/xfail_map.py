@@ -19,10 +19,6 @@ RETARGET = "retarget"
 PERMANENT = "permanent"
 
 TEST_PLAN: Dict[str, Tuple[str, str, str]] = {
-    "test_receiver_tokens_start_at_the_same_position_in_every_arm": (
-        "Add the none_filler arm (same-length neutral filler in place of the cache)", RETARGET,
-        "It compares real with the plain none arm, which is kept and still starts at position 0. Compare real with "
-        "none_filler instead."),
     "test_rlm_decision_cue_is_true_in_every_kv_arm": (
         "Run all RLM arms with --no_kv_decision_cue", RETARGET,
         "With the cue off there is no sentence left to be false. Rewrite to assert that no cue token is appended in "

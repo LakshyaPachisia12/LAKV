@@ -16,6 +16,7 @@ class ProtocolSwitches:
     fix_d1_hop0: bool = False       # repetition penalty covers the current turn's generated tokens only, at hop 0
     fix_d1_receivers: bool = False  # the same at hops 1 and 2 (matters for arms that relay no cache, like none)
     fix_d4: bool = False            # one neutral system prompt per hop, shared by every arm
+    fix_d2: bool = False            # the none_filler arms exist: same-length neutral filler in place of the cache
 
     def enabled(self) -> List[str]:
         return [f.name for f in fields(self) if getattr(self, f.name)]
@@ -24,7 +25,8 @@ class ProtocolSwitches:
         return {f.name: getattr(self, f.name) for f in fields(self)}
 
 
-V2_BUNDLE: Dict[str, bool] = {"fix_d3": True, "fix_d1_hop0": True, "fix_d1_receivers": True, "fix_d4": True}
+V2_BUNDLE: Dict[str, bool] = {"fix_d3": True, "fix_d1_hop0": True, "fix_d1_receivers": True, "fix_d4": True,
+                             "fix_d2": True}
 
 
 def switch_names() -> List[str]:
@@ -55,7 +57,7 @@ def describe_switches(switches: ProtocolSwitches) -> str:
 def add_protocol_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--protocol", choices=["v1", "v2"], default="v1",
                         help="v1 (default): every protocol switch off, behaviour unchanged. v2: the bundle of "
-                             "docs/PROTOCOL_V2.md (only the switches implemented so far: D3 + D1 + D4).")
+                             "docs/PROTOCOL_V2.md (only the switches implemented so far).")
     parser.add_argument("--fix_d3", action=argparse.BooleanOptionalAction, default=None,
                         help="D3: relay the sender's turn with its stop token (also for capped hops, one extra forward "
                              "pass); no second BOS in a prompt that follows a cache.")
@@ -67,6 +69,10 @@ def add_protocol_arguments(parser: argparse.ArgumentParser) -> None:
                         help="D1, hops 1 and 2: the same scope for a receiver that has no cache (the none arm).")
     parser.add_argument("--fix_d4", action=argparse.BooleanOptionalAction, default=None,
                         help="D4: the neutral system prompts (PROMPT_SETS['<dataset>_neutral']) for every arm.")
+    parser.add_argument("--fix_d2", action=argparse.BooleanOptionalAction, default=None,
+                        help="D2: allow the none_filler arms (configs <real arm>_audit_filler_a / _filler_b): a cache "
+                             "of neutral filler tokens as long as the real arm's cache for that question and hop. "
+                             "The real arm must come first in --configs.")
 
 
 def switches_from_args(args: argparse.Namespace) -> ProtocolSwitches:
