@@ -1,0 +1,120 @@
+"""Compare two experiment run directories arm by arm, paired by question index (scripts/compare_runs.py).
+
+Built for "the new penalty-1.0 run against the saved penalty-1.05 run": the same questions in both runs, so each arm
+is compared with exact McNemar on the questions both runs scored. Read-only: nothing is written into a run directory.
+Tested in tests/test_compare_runs.py. No model, no GPU.
+"""
+
+import json
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence
+
+from harness.relay_scripts import CELL_ARMS
+from lakv.stats import _align_by_idx, mcnemar_test
+
+FINAL_FILE = "experiment_results.json"
+PARTIAL_FILE = "experiment_results.partial.json"
+
+
+def load_results(run_dir: Path, allow_partial: bool = False) -> Dict[str, dict]:
+    """The {config: {summary, per_sample}} of a finished run directory.
+
+    A directory with only the partial file is a run that has not finished (or is still running): refused unless
+    `allow_partial` is set, so a live run is never compared by accident.
+    """
+    run_dir = Path(run_dir)
+    final = run_dir / FINAL_FILE
+    partial = run_dir / PARTIAL_FILE
+    if final.exists():
+        path = final
+    elif allow_partial and partial.exists():
+        path = partial
+    elif partial.exists():
+        raise FileNotFoundError(f"{run_dir} has no {FINAL_FILE}, only {PARTIAL_FILE}: the run has not finished "
+                                f"(pass --allow_partial to read it anyway)")
+    else:
+        raise FileNotFoundError(f"{run_dir} has neither {FINAL_FILE} nor {PARTIAL_FILE}")
+    with open(path, encoding="utf-8") as handle:
+        results = json.load(handle)
+    return {name: value for name, value in results.items() if not name.startswith("_")}
+
+
+def mean_or_none(values: Sequence[float]) -> Optional[float]:
+    if len(values) == 0:
+        return None
+    return sum(values) / len(values)
+
+
+def compare_arm(old_cell: Optional[dict], new_cell: Optional[dict]) -> Dict[str, object]:
+    """Old vs new for one arm, on the questions both runs scored (matched by `idx`, skipped questions never pair).
+
+    old_only / new_only are the discordant counts: questions correct in one run and wrong in the other.
+    """
+    if old_cell is None or new_cell is None:
+        missing = [name for name, cell in (("old", old_cell), ("new", new_cell)) if cell is None]
+        return {"missing_in": missing}
+    old_samples = old_cell["per_sample"]
+    new_samples = new_cell["per_sample"]
+    pairs = _align_by_idx(old_samples, new_samples)
+    entry: Dict[str, object] = {"n_old": len(old_samples), "n_new": len(new_samples), "n_paired": len(pairs)}
+    if len(pairs) == 0:
+        entry["error"] = "no question was scored in both runs"
+        return entry
+    test = mcnemar_test(old_samples, new_samples)
+    n_correct_old = test.n_both_correct + test.n_a_only
+    n_correct_new = test.n_both_correct + test.n_b_only
+    f1_old = [old["f1"] for old, _new in pairs if old.get("f1") is not None]
+    f1_new = [new["f1"] for _old, new in pairs if new.get("f1") is not None]
+    entry.update({
+        "accuracy_old": n_correct_old / len(pairs),
+        "accuracy_new": n_correct_new / len(pairs),
+        "both_correct": test.n_both_correct,
+        "both_wrong": test.n_both_wrong,
+        "old_only_correct": test.n_a_only,
+        "new_only_correct": test.n_b_only,
+        "n_discordant": test.n_discordant,
+        "mcnemar_exact_p": test.p_value,
+        "mean_f1_old": mean_or_none(f1_old),
+        "mean_f1_new": mean_or_none(f1_new),
+    })
+    return entry
+
+
+def compare_runs(old_results: Dict[str, dict], new_results: Dict[str, dict], arms: Sequence[str]) -> Dict[str, dict]:
+    """compare_arm for each named arm (real, none, wrong) of the headline cell, keyed by arm name."""
+    report: Dict[str, dict] = {}
+    for arm in arms:
+        config = CELL_ARMS[arm]
+        entry = compare_arm(old_results.get(config), new_results.get(config))
+        entry["config"] = config
+        report[arm] = entry
+    return report
+
+
+def format_percent(value: Optional[float]) -> str:
+    if value is None:
+        return "-"
+    return f"{100 * value:5.1f}%"
+
+
+def format_report(report: Dict[str, dict], old_label: str, new_label: str) -> str:
+    """A small text table: one line per arm."""
+    lines: List[str] = [f"old = {old_label}", f"new = {new_label}", ""]
+    header = (f"{'arm':<6} {'paired':>6} {'acc old':>8} {'acc new':>8} {'old only':>9} {'new only':>9} "
+              f"{'McNemar p':>10} {'F1 old':>7} {'F1 new':>7}")
+    lines.append(header)
+    for arm, entry in report.items():
+        if "missing_in" in entry:
+            where = " and ".join(entry["missing_in"])
+            lines.append(f"{arm:<6} config {entry['config']} is missing in the {where} run")
+            continue
+        if "error" in entry:
+            lines.append(f"{arm:<6} {entry['error']}")
+            continue
+        lines.append(f"{arm:<6} {entry['n_paired']:>6} {format_percent(entry['accuracy_old']):>8} "
+                     f"{format_percent(entry['accuracy_new']):>8} {entry['old_only_correct']:>9} "
+                     f"{entry['new_only_correct']:>9} {entry['mcnemar_exact_p']:>10.4f} "
+                     f"{format_percent(entry['mean_f1_old']):>7} {format_percent(entry['mean_f1_new']):>7}")
+    lines.append("")
+    lines.append("old only / new only = discordant questions: correct in that run and wrong in the other.")
+    return "\n".join(lines)
