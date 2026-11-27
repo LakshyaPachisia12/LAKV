@@ -253,3 +253,19 @@ D10: only the three that stay expected failures by design (D6, D8). With the swi
     cache arm's by about one token per relayed turn (the first id) plus any decode-encode drift. B1 therefore matches length in
     tokens as each channel sees them, reports the measured per-turn difference, and states the content match as "same text,
     same donor ids, equal up to the re-tokenization of each turn's first token".
+11. **Open, wording to approve: the neutral receiver prompt must be true in every arm.** `hotpotqa_neutral` (D4) says the Verifier's
+    context "may or may not include earlier work **on this question** by another agent". Read strictly it is true in every arm (a
+    possibility). But in a wrong-donor arm (wrong cache, wrong text) the context does hold earlier work, about *another* question, and the
+    sentence suggests it is about this one; so it is true yet misleading there. `harness/prompt_truth.py` and `tests/test_prompt_truth.py`
+    check both over the arms real, none, dropped, wrong, zeroed, random, filler a and b, text real and text wrong (and the prompts the
+    pipelines of those arms actually hold): the original `hotpotqa` prompts assert things that are false in all but the real arms; the
+    approved `hotpotqa_neutral` has no false sentence but is misleading in the two wrong arms; the proposals below have neither defect.
+    **Proposed new sets, not the default** (`--fix_d4 --d4_wording b1|b1_explicit`; the default stays `neutral`, kept as the sensitivity run):
+    - `hotpotqa_neutral_b1` (recommended): Verifier "You are a verification agent working on the question below. Your context may or may not
+      include earlier work by another agent. If it does, check that work against whatever evidence you have and correct it if it is not
+      supported. Then state your answer to the question explicitly." The Finalizer is unchanged from `hotpotqa_neutral`. The only edit is
+      the removal of "on this question".
+    - `hotpotqa_neutral_b1_explicit` (sensitivity): says the topic openly as a possibility ("any earlier work in it may or may not be about
+      the question below. If it does include earlier work about the question below, check ..."; the same for the Finalizer). True and not misleading
+      in every arm, but it is itself a hint to distrust the context; compare arms only within one wording.
+    Awaiting approval of the wording before either becomes the default of D4 or of B1.

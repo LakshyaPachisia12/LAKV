@@ -16,6 +16,7 @@ class ProtocolSwitches:
     fix_d1_hop0: bool = False       # repetition penalty covers the current turn's generated tokens only, at hop 0
     fix_d1_receivers: bool = False  # the same at hops 1 and 2 (matters for arms that relay no cache, like none)
     fix_d4: bool = False            # one neutral system prompt per hop, shared by every arm
+    d4_wording: str = "neutral"     # which neutral wording --fix_d4 uses: neutral (approved), b1 or b1_explicit (proposed)
     fix_d2: bool = False            # the none_filler arms exist: same-length neutral filler in place of the cache
     fix_d11: bool = False           # the random arm's noise is seeded per question and hop
     report_d9: bool = False         # write d9_report.json: wrong-arm skips, length ratios, real vs none on both sets
@@ -37,6 +38,7 @@ V2_BUNDLE: Dict[str, bool] = {"fix_d3": True, "fix_d1_hop0": True, "fix_d1_recei
 
 
 RLM_CUE_CHOICES = ("legacy", "none", "neutral")
+D4_WORDING_CHOICES = ("neutral", "b1", "b1_explicit")
 
 
 def switch_names() -> List[str]:
@@ -55,6 +57,8 @@ def resolve_switches(protocol: str, overrides: Dict[str, Optional[bool]]) -> Pro
             values[name] = value
     if values.get("rlm_cue", "legacy") not in RLM_CUE_CHOICES:
         raise ValueError(f"rlm_cue must be one of {RLM_CUE_CHOICES}, got {values['rlm_cue']!r}")
+    if values.get("d4_wording", "neutral") not in D4_WORDING_CHOICES:
+        raise ValueError(f"d4_wording must be one of {D4_WORDING_CHOICES}, got {values['d4_wording']!r}")
     return ProtocolSwitches(**values)
 
 
@@ -99,6 +103,11 @@ def add_protocol_arguments(parser: argparse.ArgumentParser) -> None:
                         help="D10 (RLM scripts only): in the kv channels llm_query returns a fixed placeholder instead of "
                              "the child's decoded text, so the root's code cannot hand the child's text to final_answer "
                              "in the zeroed or random arm. The text channel is unchanged.")
+    parser.add_argument("--d4_wording", choices=list(D4_WORDING_CHOICES), default=None,
+                        help="Which neutral wording --fix_d4 puts on the receivers: neutral (the approved set, default), "
+                             "b1 (drops 'on this question', so no arm is told its earlier context is about this question) "
+                             "or b1_explicit (says it openly as a possibility). b1 and b1_explicit are proposals, not "
+                             "the default; compare arms only within one wording.")
     parser.add_argument("--rlm_cue", choices=list(RLM_CUE_CHOICES), default=None,
                         help="D5 (RLM scripts only): the sentence appended after a kv splice. legacy (default): 'A "
                              "sub-call's answer was just added to your context above. If you now have enough "

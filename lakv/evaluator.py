@@ -608,7 +608,7 @@ class Evaluator:
         if self.switches.fix_d4:
             if arch != "legacy":
                 raise ValueError("fix_d4 is defined for the three-agent chain (--arch legacy) only")
-            preset.system_prompts = neutral_prompt_set(preset.dataset)
+            preset.system_prompts = neutral_prompt_set(preset.dataset, self.switches.d4_wording)
 
     def _build_pipeline(self, cfg_name: str, profile_path: Optional[str], arch: str = "legacy",
                         dataset: str = "gsm8k", greedy: bool = False,
@@ -734,7 +734,7 @@ class Evaluator:
                 audit_donor_seed=getattr(self, "_audit_donor_seed", 0),
             )
             if self.switches.fix_d4:
-                tcfg.system_prompts = neutral_prompt_set(dataset)
+                tcfg.system_prompts = neutral_prompt_set(dataset, self.switches.d4_wording)
             tcfg.fix_d3 = self.switches.fix_d3
             tcfg.fix_d1_hop0 = self.switches.fix_d1_hop0
             if self.switches.fix_d7:

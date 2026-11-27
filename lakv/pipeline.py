@@ -172,9 +172,55 @@ PROMPT_SETS["hotpotqa_neutral"] = [
 PROMPT_SETS["2wikimultihopqa_neutral"] = PROMPT_SETS["hotpotqa_neutral"]
 
 
-def neutral_prompt_set(dataset: str) -> List[str]:
-    """The neutral system prompts of `dataset` (protocol v2, D4). Only datasets with a neutral set have one."""
-    name = f"{dataset}_neutral"
+# Proposed wording for the B1 control and every other arm comparison (docs/PROTOCOL_V2.md, section 6, point 11). NOT the default:
+# --fix_d4 still uses "<dataset>_neutral" until the wording is approved; select these with --d4_wording b1 / b1_explicit.
+# "hotpotqa_neutral" says the context may or may not include "earlier work ON THIS QUESTION": literally true in every arm (a modal
+# sentence), but in a wrong-donor arm the context does hold earlier work, about ANOTHER question, so the sentence implies something
+# it is not. The b1 wording drops "on this question" and leaves everything else as it was. The explicit wording says the topic
+# openly, as a possibility, which is also true in every arm but is itself a hint to the receiver (compare only within a set).
+PROMPT_SETS["hotpotqa_neutral_b1"] = [
+    PROMPT_SETS["hotpotqa"][0],
+    (
+        "You are a verification agent working on the question below. Your "
+        "context may or may not include earlier work by another agent. If it "
+        "does, check that work against whatever evidence you have and correct "
+        "it if it is not supported. Then state your answer to the question "
+        "explicitly."
+    ),
+    PROMPT_SETS["hotpotqa_neutral"][2],
+]
+PROMPT_SETS["hotpotqa_neutral_b1_explicit"] = [
+    PROMPT_SETS["hotpotqa"][0],
+    (
+        "You are a verification agent working on the question below. Your "
+        "context may or may not include earlier work by another agent, and "
+        "any earlier work in it may or may not be about the question below. "
+        "If it does include earlier work about the question below, check that "
+        "work against whatever evidence you have and correct it if it is not "
+        "supported. Then state your answer to the question explicitly."
+    ),
+    (
+        "You are the final answer agent for the question below. Your context "
+        "may or may not include earlier reasoning by other agents, and any "
+        "such reasoning may or may not be about the question below. Output "
+        "exactly one line in this format: The answer is: <answer>. The "
+        "answer should be a short word or phrase, not a full sentence. Do "
+        "not add explanation or any other text."
+    ),
+]
+PROMPT_SETS["2wikimultihopqa_neutral_b1"] = PROMPT_SETS["hotpotqa_neutral_b1"]
+PROMPT_SETS["2wikimultihopqa_neutral_b1_explicit"] = PROMPT_SETS["hotpotqa_neutral_b1_explicit"]
+
+D4_WORDINGS = ("neutral", "b1", "b1_explicit")
+
+
+def neutral_prompt_set(dataset: str, wording: str = "neutral") -> List[str]:
+    """The neutral system prompts of `dataset` (protocol v2, D4). Only datasets with a neutral set have one.
+
+    wording: "neutral" (the approved set, the default), "b1" or "b1_explicit" (proposed, see above)."""
+    if wording not in D4_WORDINGS:
+        raise ValueError(f"d4_wording must be one of {D4_WORDINGS}, got {wording!r}")
+    name = f"{dataset}_neutral" if wording == "neutral" else f"{dataset}_neutral_{wording}"
     if name not in PROMPT_SETS:
         raise ValueError(f"--fix_d4: no neutral prompt set for dataset {dataset!r} (have: "
                          f"{sorted(n[:-8] for n in PROMPT_SETS if n.endswith('_neutral'))})")
