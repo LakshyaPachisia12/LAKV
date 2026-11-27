@@ -73,6 +73,15 @@ class TextAgentPipelineConfig:
     receiver_sees_passages: bool = True
     # Seed for the mismatched donor draw (0 = deterministic default).
     audit_donor_seed: int = 0
+    # Protocol v2 (docs/PROTOCOL_V2.md). All off = exactly the old behaviour.
+    # repetition_penalty: None = not passed to generate() (the model's own default); a number = passed.
+    # fix_d7 (set with the penalty and budget by the evaluator): the penalty covers the generated tokens of the current
+    #   turn only at every receiver, and at hop 0 when fix_d1_hop0 is on (D1's scope), instead of the whole prompt.
+    # fix_d3 + fix_d7: every relayed turn is followed by the tokenizer's stop token (also a capped turn, D3's rule).
+    repetition_penalty: Optional[float] = None
+    fix_d7: bool = False
+    fix_d3: bool = False
+    fix_d1_hop0: bool = False
 
     def __post_init__(self):
         if self.system_prompts is None:
@@ -139,6 +148,66 @@ class TextAgentPipeline:
         import random as _random
         self._audit_rng = _random.Random(self.config.audit_donor_seed)
         self.last_run_audit_logs: List[dict] = []
+        self.last_run_d3_log: List[dict] = []        # fix_d7 + fix_d3: one entry per relayed turn
+        self.last_run_hop_records: List[dict] = []   # prompt ids, generated ids and capped flag of every hop
+        self.last_run_hop_texts: List[str] = []      # decoded text of every non-final hop (what is relayed, before the stop)
+        self._current_agent_idx = 0
+        self._last_generation = {"prompt_ids": [], "gen_ids": [], "capped": False}
+
+    def _stop_ids(self) -> set:
+        """Every token id that ends a turn for this model (its generation config's and the tokenizer's)."""
+        ids = set()
+        configured = getattr(getattr(self.model, "generation_config", None), "eos_token_id", None)
+        if configured is not None:
+            ids.update(configured if isinstance(configured, (list, tuple, set)) else [configured])
+        if self.tokenizer.eos_token_id is not None:
+            ids.add(self.tokenizer.eos_token_id)
+        return ids
+
+    def _stop_text(self) -> str:
+        """The stop token as text, so it can be written into the next agent's user message (it tokenizes back to the id)."""
+        return self.tokenizer.decode([self.tokenizer.eos_token_id])
+
+    def _relays_stop_token(self) -> bool:
+        """D7 with D3: relayed turns carry their stop token, as the kv arms' relayed caches do."""
+        return self.config.fix_d7 and self.config.fix_d3
+
+    def _relayed(self, text: str) -> str:
+        """The text as it is put into the next agent's message."""
+        if self._relays_stop_token():
+            return text + self._stop_text()
+        return text
+
+    def _primed_scope(self) -> bool:
+        """D7/D1: prime on the prompt, then decode with the penalty over generated tokens only."""
+        if not self.config.fix_d7:
+            return False
+        return self._current_agent_idx > 0 or self.config.fix_d1_hop0
+
+    def _generate_primed(self, input_ids: torch.Tensor, attention_mask: torch.Tensor, max_new_tokens: int) -> List[int]:
+        """One forward pass over the prompt, the first token picked with nothing to penalise, then generate() on the
+        generated tokens alone: the same decoding as a kv-arm hop that has a cache. Greedy only."""
+        if self.config.do_sample:
+            raise ValueError("fix_d7: the generated-tokens-only penalty scope is implemented for greedy decoding "
+                             "(do_sample False) only")
+        stop_ids = self._stop_ids()
+        with torch.no_grad():
+            primed = self.model(input_ids=input_ids, attention_mask=attention_mask, use_cache=True)
+        first_token = primed.logits[:, -1, :].argmax(-1, keepdim=True)
+        first_id = int(first_token.item())
+        if first_id in stop_ids:
+            return []
+        if max_new_tokens <= 1:
+            return [first_id]
+        handoff_mask = torch.ones((1, input_ids.shape[1] + 1), dtype=torch.long, device=self.device)
+        generate_kwargs = dict(input_ids=first_token, past_key_values=primed.past_key_values,
+                               attention_mask=handoff_mask, max_new_tokens=max_new_tokens - 1, do_sample=False,
+                               num_beams=1, pad_token_id=self.tokenizer.eos_token_id, use_cache=True)
+        if self.config.repetition_penalty is not None:
+            generate_kwargs["repetition_penalty"] = self.config.repetition_penalty
+        with torch.no_grad():
+            output = self.model.generate(**generate_kwargs)
+        return output[0].tolist()
 
     def _generate(self, system_prompt: str, user_content: str, max_new_tokens: int,
                    include_few_shot: bool = False) -> str:
@@ -167,12 +236,20 @@ class TextAgentPipeline:
         if self.config.do_sample:
             gen_kwargs["temperature"] = self.config.temperature
             gen_kwargs["top_p"] = self.config.top_p
+        if self.config.repetition_penalty is not None:
+            gen_kwargs["repetition_penalty"] = self.config.repetition_penalty
 
-        with torch.no_grad():
-            output_ids = self.model.generate(**gen_kwargs)
+        if self._primed_scope():
+            new_ids = self._generate_primed(input_ids, attention_mask, max_new_tokens)
+        else:
+            with torch.no_grad():
+                output_ids = self.model.generate(**gen_kwargs)
+            new_ids = output_ids[0, input_ids.shape[1]:].tolist()
 
-        new_tokens = output_ids[0, input_ids.shape[1]:]
-        return self.tokenizer.decode(new_tokens, skip_special_tokens=True)
+        stop_ids = self._stop_ids()
+        capped = len(new_ids) >= max_new_tokens and (len(new_ids) == 0 or new_ids[-1] not in stop_ids)
+        self._last_generation = {"prompt_ids": input_ids[0].tolist(), "gen_ids": list(new_ids), "capped": capped}
+        return self.tokenizer.decode(new_ids, skip_special_tokens=True)
 
     def run(self, question: str) -> TextAgentResult:
         prompts = self.config.system_prompts
@@ -183,10 +260,14 @@ class TextAgentPipeline:
         prev_text = None
         answer = ""
         self.last_run_audit_logs = []
+        self.last_run_d3_log = []
+        self.last_run_hop_records = []
+        self.last_run_hop_texts = []
 
         role_names = ["Reasoner", "Verifier", "Finalizer"]
 
         for agent_idx in range(n_agents):
+            self._current_agent_idx = agent_idx
             system_prompt = prompts[agent_idx] if agent_idx < len(prompts) else prompts[-1]
             is_last = (agent_idx == n_agents - 1)
 
@@ -199,7 +280,7 @@ class TextAgentPipeline:
                     donors = self.text_pool.get(agent_idx - 1) or []
                     if not donors:
                         raise ValueError(f"text_pool has no donors for hop {agent_idx - 1}")
-                    donor_text = self._audit_rng.choice(donors)
+                    donor_text = self._relayed(self._audit_rng.choice(donors))
                 if self.config.text_audit_mode != "none":
                     self.last_run_audit_logs.append(
                         {"agent_idx": agent_idx, "mode": self.config.text_audit_mode})
@@ -216,18 +297,23 @@ class TextAgentPipeline:
             if torch.cuda.is_available():
                 torch.cuda.synchronize()
             hop_latencies.append(time.perf_counter() - _t0)
+            self.last_run_hop_records.append(dict(self._last_generation))
 
             if is_last:
                 answer = text
             else:
                 hop_texts.append(text)
+                self.last_run_hop_texts.append(text)
+                if self._relays_stop_token():
+                    self.last_run_d3_log.append({"agent_idx": agent_idx, "capped": self._last_generation["capped"],
+                                                 "appended_token_ids": [self.tokenizer.eos_token_id]})
                 if self.record_text_pool is not None:
                     self.record_text_pool.setdefault(agent_idx, []).append(text)
                 # Bytes charged to this hop = the handoff payload actually
                 # transmitted to the NEXT agent, i.e. this agent's own
                 # decoded text (what gets embedded in the next prompt).
                 hop_bytes.append(len(text.encode("utf-8")))
-                prev_text = text
+                prev_text = self._relayed(text)
 
             if getattr(self.config, "print_raw_outputs", False):
                 print(f"\n[RAW OUTPUT Text Agent {agent_idx}] {text}\n")

@@ -19,6 +19,7 @@ class ProtocolSwitches:
     fix_d2: bool = False            # the none_filler arms exist: same-length neutral filler in place of the cache
     fix_d11: bool = False           # the random arm's noise is seeded per question and hop
     report_d9: bool = False         # write d9_report.json: wrong-arm skips, length ratios, real vs none on both sets
+    fix_d7: bool = False            # the text relay: the kv arms' penalty, budget and penalty scope; D3's stop-token rule
     rlm_cue: str = "legacy"         # D5, RLM only: the sentence after a kv splice: legacy, none or neutral
 
     def enabled(self) -> List[str]:
@@ -31,7 +32,7 @@ class ProtocolSwitches:
 
 V2_BUNDLE: Dict[str, bool] = {"fix_d3": True, "fix_d1_hop0": True, "fix_d1_receivers": True, "fix_d4": True,
                              "fix_d2": True, "fix_d11": True,
-                             "report_d9": True, "rlm_cue": "none"}
+                             "report_d9": True, "fix_d7": True, "rlm_cue": "none"}
 
 
 RLM_CUE_CHOICES = ("legacy", "none", "neutral")
@@ -88,6 +89,11 @@ def add_protocol_arguments(parser: argparse.ArgumentParser) -> None:
                         help="D9 (output only): write d9_report.json - for each length-matched arm the skipped "
                              "questions, the donor/real length ratios, and real vs none on the full set and on the "
                              "matched subset.")
+    parser.add_argument("--fix_d7", action=argparse.BooleanOptionalAction, default=None,
+                        help="D7: the text_agent relay gets the kv arms' repetition penalty and 512-token budget, the "
+                             "penalty scope of D1 (generated tokens of the current turn only: receivers always, hop 0 "
+                             "with --fix_d1_hop0) and, with --fix_d3, the stop-token rule of D3 (every relayed turn is "
+                             "followed by its stop token; capped turns are counted).")
     parser.add_argument("--rlm_cue", choices=list(RLM_CUE_CHOICES), default=None,
                         help="D5 (RLM scripts only): the sentence appended after a kv splice. legacy (default): 'A "
                              "sub-call's answer was just added to your context above. If you now have enough "

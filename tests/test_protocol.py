@@ -123,7 +123,7 @@ def test_strip_leading_bos_without_a_bos_id_changes_nothing():
 
 def test_the_v2_bundle_is_every_implemented_decision():
     assert V2_BUNDLE == {"fix_d3": True, "fix_d1_hop0": True, "fix_d1_receivers": True, "fix_d4": True,
-                         "fix_d2": True, "fix_d11": True, "report_d9": True, "rlm_cue": "none"}
+                         "fix_d2": True, "fix_d11": True, "report_d9": True, "fix_d7": True, "rlm_cue": "none"}
     assert resolve_switches("v2", {}).enabled() == list(V2_BUNDLE)
 
 

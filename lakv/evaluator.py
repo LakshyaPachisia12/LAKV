@@ -733,6 +733,13 @@ class Evaluator:
             )
             if self.switches.fix_d4:
                 tcfg.system_prompts = neutral_prompt_set(dataset)
+            tcfg.fix_d3 = self.switches.fix_d3
+            tcfg.fix_d1_hop0 = self.switches.fix_d1_hop0
+            if self.switches.fix_d7:
+                # D7: the text relay decodes like the kv arms: the A preset's penalty and final token budget.
+                tcfg.fix_d7 = True
+                tcfg.repetition_penalty = PRESETS["A"].generation_kwargs["repetition_penalty"]
+                tcfg.final_max_new_tokens = PRESETS["A"].final_max_new_tokens
             if base_name == "text_agent_matched":
                 # Matched-budget variant (from feat/lakv_nvidia dd612b6): same
                 # final-hop token cap as the KV-relay configs (512) instead of
@@ -1145,7 +1152,8 @@ class Evaluator:
                                     s["question"], reasoner_text if reasoner_text else r.answer)) if is_gsm8k else False,
                                 "compressed_mb":total_mb,"original_mb":total_mb,
                                 "compression_ratio":1.0,"latency_s":elapsed,"hop_stats":[],
-                                "hop_latencies_s":r.hop_latencies})
+                                "hop_latencies_s":r.hop_latencies,
+                                **({"d3": list(pipe.last_run_d3_log)} if getattr(pipe, "last_run_d3_log", None) else {})})
                             tot_comp += total_mb/nh
                             tot_orig += total_mb/nh
                             tot_ratio += 1.0

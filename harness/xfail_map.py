@@ -22,11 +22,6 @@ TEST_PLAN: Dict[str, Tuple[str, str, str]] = {
     "test_rlm_text_and_kv_arms_append_the_same_kind_of_tokens": (
         "None. The text arm is flagged (D6) and reported", PERMANENT,
         "The channels differ by design (text versus cache)."),
-    "test_text_relay_sets_the_same_repetition_penalty_as_the_kv_arms": (
-        "text_agent gets the same penalty scope as the kv arms", FLIPS,
-        "The test reads a repetition_penalty field on TextAgentPipelineConfig; give it that field."),
-    "test_text_relay_final_token_budget_equals_the_kv_arms": (
-        "text_agent gets the same 512-token budget", FLIPS, ""),
     "test_padded_arm_donor_needs_no_cutting_or_padding": (
         "None. The padded arm is kept only as a labelled legacy ablation", PERMANENT,
         "Convert to a check that the arm is labelled legacy."),

@@ -247,23 +247,28 @@ def test_rlm_text_and_kv_arms_append_the_same_kind_of_tokens():
 
 # ── D7: text relay baseline ─────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="D7: text_agent sets no repetition_penalty (model default); the kv arms set 1.05 "
-                                       "(logs/ARM_PARITY.md)")
+# These two pass with --fix_d7 (the evaluator then builds the text relay with the kv arms' penalty and budget); without it
+# the text relay still differs, which tests/test_d7_switch.py asserts.
+
+def text_relay_config(model, tokenizer, switches):
+    from lakv.evaluator import Evaluator
+
+    evaluator = Evaluator(model, tokenizer, device="cpu", switches=switches)
+    pipe, _kind = evaluator._build_pipeline("text_agent", None, dataset="hotpotqa", greedy=True)
+    return pipe.config
+
+
 def test_text_relay_sets_the_same_repetition_penalty_as_the_kv_arms():
-    from lakv_v2.pipeline.text_agent import TextAgentPipelineConfig
+    model, tokenizer, _special = build_probe_context("qwen")
+    kv_config = build_probe_pipeline(model, tokenizer, ARM_CONFIGS["real"], as_experiment=True).config
+    text_config = text_relay_config(model, tokenizer, ProtocolSwitches(fix_d7=True))
+    assert text_config.repetition_penalty == kv_config.generation_kwargs["repetition_penalty"]
 
-    config = TextAgentPipelineConfig()
-    assert getattr(config, "repetition_penalty", None) == 1.05
 
-
-@pytest.mark.xfail(strict=True, reason="D7: text_agent's final budget is 1536 tokens, the kv arms' is 512 "
-                                       "(logs/ARM_PARITY.md)")
 def test_text_relay_final_token_budget_equals_the_kv_arms():
-    from lakv_v2.pipeline.text_agent import TextAgentPipelineConfig
-
     model, tokenizer, _special = build_probe_context("qwen")
     kv_budget = build_probe_pipeline(model, tokenizer, ARM_CONFIGS["real"], as_experiment=True).config.final_max_new_tokens
-    assert TextAgentPipelineConfig().final_max_new_tokens == kv_budget
+    assert text_relay_config(model, tokenizer, ProtocolSwitches(fix_d7=True)).final_max_new_tokens == kv_budget
 
 
 # ── D8, D9: padded and length-matched arms ──────────────────────────────────
