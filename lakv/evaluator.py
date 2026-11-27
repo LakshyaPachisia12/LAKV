@@ -26,6 +26,7 @@ from lakv.cache_corruption import (CONFIG_SUFFIX_RE, is_corruption_mode, split_m
                                    uses_length_matched_donor)
 from lakv.necessity_curve import HideSpec, make_receiver_question, split_hide_suffix
 from lakv.protocol import ProtocolSwitches, describe_switches
+from lakv.skipped import skipped_questions_report
 
 
 TWO_AGENT_BENCH_PROMPTS = {
@@ -885,6 +886,11 @@ class Evaluator:
         def _write_partial_file():
             with open(partial_path, "w") as f:
                 json.dump(all_results, f, indent=2, default=str)
+            _write_skipped_file()
+
+        def _write_skipped_file():
+            with open(out / "skipped_questions.json", "w") as f:
+                json.dump(skipped_questions_report(all_results, len(samples)), f, indent=2, default=str)
 
         def _update_running_summary(cfg_name: str, per_sample: List[dict], correct: int):
             n_done = len(per_sample)
@@ -1139,6 +1145,7 @@ class Evaluator:
             print(f"[Evaluator] Resume with: --resume --output_dir {out}")
             raise
 
+        _write_skipped_file()
         self._print_table(all_results)
         # Provenance (model, dataset, dtype, attention backend, decoding
         # budgets, seeds, git commit, library versions) goes under a reserved
