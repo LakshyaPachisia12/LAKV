@@ -315,13 +315,14 @@ def test_the_d9_report_lists_every_question_the_wrong_arm_skipped():
 
 # ── D10: the sandbox's text path ────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="D10: llm_query returns the child's decoded text to the root's code in every kv arm "
-                                       "(also zeroed), so code can pass it to final_answer (logs/ARM_PARITY.md)")
+# Passes with --fix_d10 (the session is built with fix_d10=True below); without it the child's text still reaches the
+# answer, which tests/test_d10_switch.py asserts.
+
 def test_child_text_cannot_reach_the_final_answer_in_a_zeroed_kv_arm():
     from lakv.rlm_repl_kv import RLMKVSession
 
     model, tokenizer, _special = build_probe_context("qwen")
-    session = RLMKVSession(model, tokenizer, device="cpu", return_channel="kv", causal_audit_mode="zeroed",
+    session = RLMKVSession(model, tokenizer, device="cpu", return_channel="kv", causal_audit_mode="zeroed", fix_d10=True,
                            max_turns=6)
     scripted = ["```python\nx = llm_query('what')\nprint('asked')\n```",
                 "```python\nfinal_answer(x)\n```", "```python\nfinal_answer(x)\n```"]

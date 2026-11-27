@@ -30,7 +30,7 @@ or the whole bundle with one fix off.
 
 Penalty 1.0 is a separate sensitivity setting (`--repetition_penalty 1.0`), not a switch.
 
-Implemented so far, and therefore what `--protocol v2` means today: **D3, D1 (both switches), D4, D2, D11, the D9 report, D5 and D7**. The other rows are
+Implemented so far, and therefore what `--protocol v2` means today: **D3, D1 (both switches), D4, D2, D11, the D9 report, D5, D7 and D10**; with this, every decision of the table in section 1 is implemented. The other rows are
 still decisions only. Every run prints the list of switches that are on, first thing (`protocol switches on: ...`), and
 saves it as `protocol_switches_on` in each cell's summary. Resuming a partial run with a different list is refused.
 
@@ -124,6 +124,10 @@ uses the matched subset, and real vs none is reported on the full set as well.
   Nothing it reads or writes changes a result.
 
 **D10. Sandbox.** `llm_query` returns a placeholder in the kv channels.
+- **Implemented as** `--fix_d10` (`RLMKVSession(fix_d10=True)`): in a kv channel `llm_query` returns the fixed string
+  `KV_CHANNEL_PLACEHOLDER` ("[the sub-call's answer was added to your context]") in every arm, so the root's code cannot hand
+  the child's text to `final_answer` (a route that gave the zeroed and random arms the real answer). `child_texts` still keeps
+  the decoded text for inspection. The text channel is unchanged.
 
 **D11. Random arm.** It is seeded.
 - **Implemented as** a generator seeded from (audit seed, question, hop) (`crc32`, as the corruption modes do), used when
@@ -194,9 +198,8 @@ keeps the difference on purpose.
 |---|---|---|---|---|---|
 | `test_rlm_text_and_kv_arms_append_the_same_kind_of_tokens` | 1 | D6 | None. The text arm is flagged (D6) and reported | permanent | The channels differ by design (text versus cache). |
 | `test_padded_arm_donor_needs_no_cutting_or_padding` | 2 | D8 | None. The padded arm is kept only as a labelled legacy ablation | permanent | Convert to a check that the arm is labelled legacy. |
-| `test_child_text_cannot_reach_the_final_answer_in_a_zeroed_kv_arm` | 1 | D10 | llm_query returns a placeholder in the kv channels | flips |  |
 
-Total 4 strict xfail runs: 1 flip with the decisions as written, 0 need the test retargeted, 3 stay expected failures by design.
+Total 3 strict xfail runs: 0 flip with the decisions as written, 0 need the test retargeted, 3 stay expected failures by design.
 
 Count of xfails that no decision covers: none.
 
@@ -204,10 +207,10 @@ Implemented so far: **D3** (`--fix_d3`), **D1** (`--fix_d1_hop0`, `--fix_d1_rece
 (`--fix_d2`). Their strict xfail runs now pass and were removed from the table above: D3 three runs (21 to 18), D1 four
 (`test_repetition_penalty_covers_the_same_tokens_in_every_arm` and `test_first_generated_token_is_picked_under_the_same_processors_in_every_arm`,
 each for Qwen and Mistral), D4 two (`test_every_sentence_in_the_receiver_prompt_is_true_for_every_arm`, Qwen and Mistral),
-D11 one (`test_random_arm_noise_is_reproducible`), D9 two (turned from expected failures into label checks: the saved wrong arm stays within the tolerance, and the report lists every skipped question), D7 two (`test_text_relay_sets_the_same_repetition_penalty_as_the_kv_arms` and `test_text_relay_final_token_budget_equals_the_kv_arms`, now building the text relay through the evaluator with the switch), D5 one (`test_rlm_decision_cue_is_true_in_every_kv_arm`, retargeted as the table said to `test_no_cue_token_is_appended_in_any_kv_arm_when_the_cue_is_off`), D2 two (`test_receiver_tokens_start_at_the_same_position_in_every_arm`, retargeted to real vs `none_filler` as the table
-had said, now `test_receiver_tokens_start_at_the_same_position_in_real_and_filler_arms`); 18 to 4 runs after D1, D4, D2, D11, D9, D5 and
-D7. With the switches off the same checks still fail, which `tests/test_d3_switch.py`, `tests/test_d1_switch.py`,
-`tests/test_d4_switch.py`, `tests/test_d2_switch.py`, `tests/test_d11_switch.py` and `tests/test_d7_switch.py` assert (D9 has `tests/test_d9_report.py`, D5 `tests/test_d5_switch.py`).
+D11 one (`test_random_arm_noise_is_reproducible`), D9 two (turned from expected failures into label checks: the saved wrong arm stays within the tolerance, and the report lists every skipped question), D10 one (`test_child_text_cannot_reach_the_final_answer_in_a_zeroed_kv_arm`, the session is built with `fix_d10=True`), D7 two (`test_text_relay_sets_the_same_repetition_penalty_as_the_kv_arms` and `test_text_relay_final_token_budget_equals_the_kv_arms`, now building the text relay through the evaluator with the switch), D5 one (`test_rlm_decision_cue_is_true_in_every_kv_arm`, retargeted as the table said to `test_no_cue_token_is_appended_in_any_kv_arm_when_the_cue_is_off`), D2 two (`test_receiver_tokens_start_at_the_same_position_in_every_arm`, retargeted to real vs `none_filler` as the table
+had said, now `test_receiver_tokens_start_at_the_same_position_in_real_and_filler_arms`); 18 to 3 runs after D1, D4, D2, D11, D9, D5, D7 and
+D10: only the three that stay expected failures by design (D6, D8). With the switches off the same checks still fail, which `tests/test_d3_switch.py`, `tests/test_d1_switch.py`,
+`tests/test_d4_switch.py`, `tests/test_d2_switch.py`, `tests/test_d11_switch.py`, `tests/test_d7_switch.py` and `tests/test_d10_switch.py` assert (D9 has `tests/test_d9_report.py`, D5 `tests/test_d5_switch.py`).
 
 ## 6. Points still open
 

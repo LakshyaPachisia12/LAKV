@@ -75,6 +75,9 @@ CHILD_SYSTEM_PROMPT = (
 # arm-parity source check still finds it); "none" appends nothing; "neutral" drops the legacy cue's first sentence, which
 # claims something was added to the context (false in the none, zeroed and random arms), and keeps its conditional.
 CUE_VARIANTS = (None, "legacy", "none", "neutral")
+# D10: what llm_query returns to the root's code in a kv channel under fix_d10. The child's answer reaches the root only
+# through the spliced cache (or not at all in the dropped, zeroed and random arms), never as text the code can pass on.
+KV_CHANNEL_PLACEHOLDER = "[the sub-call's answer was added to your context]"
 NEUTRAL_DECISION_CUE = ("If you now have enough information to answer the question, call final_answer(...) "
                         "instead of checking more passages.")
 
@@ -107,8 +110,12 @@ class RLMKVSession:
                  donor_source=None,
                  audit_donor_seed: int = 0,
                  capture_confidence: bool = False,
-                 cue_variant: Optional[str] = None):
-        """cue_variant (D5): None = the old behaviour, set by kv_decision_cue (True: the legacy cue, False: no cue).
+                 cue_variant: Optional[str] = None,
+                 fix_d10: bool = False):
+        """fix_d10 (D10): in the kv channel llm_query returns KV_CHANNEL_PLACEHOLDER instead of the child's decoded text
+        (child_texts still keeps the text, for inspection). No effect on the text channel.
+
+        cue_variant (D5): None = the old behaviour, set by kv_decision_cue (True: the legacy cue, False: no cue).
         "legacy" forces the legacy cue, "none" forces no cue, "neutral" appends NEUTRAL_DECISION_CUE after every kv
         splice, in every arm. Only the kv channel ever gets a cue.
 
@@ -193,6 +200,7 @@ class RLMKVSession:
         if cue_variant not in CUE_VARIANTS:
             raise ValueError(f"cue_variant must be one of {CUE_VARIANTS}, got {cue_variant!r}")
         self.cue_variant = cue_variant
+        self.fix_d10 = fix_d10
         if cue_variant == "legacy":
             self.kv_decision_cue = True
         self.record_audit_pool = record_audit_pool
@@ -536,6 +544,8 @@ class RLMKVSession:
                     else:
                         self.record_audit_pool.add(0, q_key, kv_tuple, question_text=question)
             child_texts.append(decoded_text)
+            if self.fix_d10 and self.return_channel == "kv":
+                return KV_CHANNEL_PLACEHOLDER
             return decoded_text
 
         sandbox = CodeSandbox(question, passages, llm_query=llm_query_and_capture)

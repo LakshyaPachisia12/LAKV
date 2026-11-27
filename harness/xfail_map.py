@@ -25,8 +25,6 @@ TEST_PLAN: Dict[str, Tuple[str, str, str]] = {
     "test_padded_arm_donor_needs_no_cutting_or_padding": (
         "None. The padded arm is kept only as a labelled legacy ablation", PERMANENT,
         "Convert to a check that the arm is labelled legacy."),
-    "test_child_text_cannot_reach_the_final_answer_in_a_zeroed_kv_arm": (
-        "llm_query returns a placeholder in the kv channels", FLIPS, ""),
 }
 
 
