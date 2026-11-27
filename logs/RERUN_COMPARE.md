@@ -28,9 +28,13 @@ Read it with these in mind:
 - **Questions are matched by index, skipped ones leave out.** The wrong arm skips questions with no donor within 5%
   (the old run skipped 12 of 300, so its paired n is at most 288). At penalty 1.0 the donors' caches change, so the skipped
   set can differ; the paired n for `wrong` is the questions both runs scored.
-- **Both runs sample** (`greedy` is False in `rep_penalty_rerun.py` and in the old run), so a question can flip between the
-  runs by sampling alone, not only because of the penalty. The discordant counts are the difference of two noisy runs; do not
-  read a few discordant pairs as an effect. The McNemar test is the right test for the paired change, not a sampling-noise correction.
+- **Both runs are greedy, not sampled** (this corrects an earlier version of this file, which said they sample). `rep_penalty_rerun.py`
+  passes `greedy=False` (lines 86 and 188), which only means "do not override the preset"; the preset's own
+  `generation_kwargs["do_sample"]` is `False` (`lakv/pipeline.py:273`; the same line was 229 at commit `c0802cb`, the old run's
+  commit). The saved run's metadata also records `greedy: False` (no override) and `global_seed: None` (no seed exists, none is
+  needed). The "temperature/top_p not valid" warning is HF noticing temperature and top_p next to `do_sample=False`. So no
+  question flips because of sampling. A flip between the runs comes from the penalty, from the wrong arm's different donors, and from
+  small GPU numerics (bf16): see `logs/NOISE_BASELINE.md` for how big the last one is and how to measure it.
 - **The old run's code is the same as the new run's** apart from the penalty value and the pool format (`logs/GPU_RUN_PLAN.md`,
   section 2), so this is a penalty comparison, not a protocol comparison (no v2 switch is on).
 

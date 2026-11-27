@@ -238,3 +238,18 @@ D10: only the three that stay expected failures by design (D6, D8). With the swi
    rerun reports its capped-hop count.
 9. `single_agent` keeps its own prompt under `--fix_d4`, so a `single_agent` number must not be compared with a v2 cell
    without saying so.
+10. **Known property, not a fix: the text relay re-tokenizes decoded text.** A cache arm relays the token ids the sender generated;
+    the text arm decodes them and the receiver's tokenizer encodes the text again, inside a user message. `scripts/check_d7_tokens.py`
+    (real Qwen2.5 and Mistral tokenizers, no weights; 3 questions, a turn that stopped by itself and a capped one) shows:
+    - **Qwen2.5:** the sender turn and its stop token are the same ids in both arms.
+    - **Mistral-7B-Instruct-v0.3:** the same ids except the first id of the turn. Sentencepiece writes the first word of a text
+      standalone as `<space>word` (`▁The`, 1183) but as `word` (`The`) right after the newline that precedes it in the text arm's
+      message, so the text arm's first id differs; every other id and the `</s>` stop id (2) are equal. More generally a real
+      generation is not guaranteed to survive decode-then-encode unchanged, for either model.
+    We keep it. It is the realistic text baseline: a text relay *is* decoded text that the next model tokenizes afresh. We do not
+    insert a leading space or otherwise force token identity, because that would make the text arm a token relay.
+    **What it means for the content-matched control (B1, `logs/B1_DESIGN.md`):** "same content in both channels" can be exact at the
+    level of text and of the donor's token ids, but not of the receiver's tokens for Mistral: the text arm's turn differs from the
+    cache arm's by about one token per relayed turn (the first id) plus any decode-encode drift. B1 therefore matches length in
+    tokens as each channel sees them, reports the measured per-turn difference, and states the content match as "same text,
+    same donor ids, equal up to the re-tokenization of each turn's first token".
