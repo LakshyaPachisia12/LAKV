@@ -619,10 +619,12 @@ class Evaluator:
         and causal-audit variants (<base>_audit_zeroed / _audit_random / _audit_mismatched,
         base in AUDIT_BASE_CONFIGS — see Phase 1 of the research-extensions plan).
 
-        greedy=True forces do_sample=False on every config, overriding each
-        pipeline's own sampling defaults (do_sample=True, temperature=0.6,
-        top_p=0.95) — useful as a deterministic accuracy control run, since
-        every preset otherwise samples per commit 1890b6a.
+        greedy=True forces do_sample=False on every config. Since commit c0802cb the
+        presets are greedy already (PipelineConfig.generation_kwargs["do_sample"] is
+        False, lakv/pipeline.py), so greedy=False means "no override" and does NOT
+        sample; temperature and top_p are kept only for when sampling is turned on.
+        (An earlier version of this comment said the presets sample, with
+        temperature 0.6; that was true of commit 1890b6a and is no longer.)
 
         audit_pools: {base_config_name: KVAuditPool}, required when cfg_name
         is a "*_audit_mismatched" variant — built ahead of time by
