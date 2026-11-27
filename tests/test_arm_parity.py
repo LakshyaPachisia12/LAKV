@@ -313,13 +313,14 @@ def test_child_text_cannot_reach_the_final_answer_in_a_zeroed_kv_arm():
 
 # ── D11: random arm seeding ─────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="D11: the pipeline calls apply_causal_audit without a generator, so the random arm's "
-                                       "noise comes from the unseeded global RNG (logs/ARM_PARITY.md)")
+# Passes with --fix_d11 (seed_random=True is what the pipeline passes then); without it the noise still differs on every
+# call, which tests/test_d11_switch.py asserts.
+
 def test_random_arm_noise_is_reproducible():
     from lakv.causal_audit import apply_causal_audit
 
     real_kv = tuple((torch.randn(1, 2, 8, 4), torch.randn(1, 2, 8, 4)) for _ in range(2))
-    first, _ = apply_causal_audit("random", real_kv, agent_idx=1, question_key="q")
-    second, _ = apply_causal_audit("random", real_kv, agent_idx=1, question_key="q")
+    first, _ = apply_causal_audit("random", real_kv, agent_idx=1, question_key="q", seed_random=True)
+    second, _ = apply_causal_audit("random", real_kv, agent_idx=1, question_key="q", seed_random=True)
     assert torch.equal(first[0][0], second[0][0])
     assert copy.copy(STOP_IDS) is not None

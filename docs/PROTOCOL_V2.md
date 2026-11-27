@@ -30,7 +30,7 @@ or the whole bundle with one fix off.
 
 Penalty 1.0 is a separate sensitivity setting (`--repetition_penalty 1.0`), not a switch.
 
-Implemented so far, and therefore what `--protocol v2` means today: **D3, D1 (both switches), D4 and D2**. The other rows are
+Implemented so far, and therefore what `--protocol v2` means today: **D3, D1 (both switches), D4, D2 and D11**. The other rows are
 still decisions only. Every run prints the list of switches that are on, first thing (`protocol switches on: ...`), and
 saves it as `protocol_switches_on` in each cell's summary. Resuming a partial run with a different list is refused.
 
@@ -104,6 +104,9 @@ uses the matched subset, and real vs none is reported on the full set as well.
 **D10. Sandbox.** `llm_query` returns a placeholder in the kv channels.
 
 **D11. Random arm.** It is seeded.
+- **Implemented as** a generator seeded from (audit seed, question, hop) (`crc32`, as the corruption modes do), used when
+  `--fix_d11` is on and no generator is passed: the same question gets the same noise on every run, a different question,
+  hop or `--audit_donor_seed` a different one. Each tensor still gets noise with its own mean and standard deviation.
 
 ## 3. Implementation order, and the gates of every step
 
@@ -170,9 +173,8 @@ keeps the difference on purpose.
 | `test_wrong_arm_cache_length_equals_the_real_cache_length` | 1 | D9 | None. The tolerance stays at +/-5% | permanent | Convert to a check that the ratio stays within 5%. |
 | `test_wrong_arm_covers_every_question` | 1 | D9 | None. Skipped questions are reported per cell; analysis uses the matched subset | permanent | Convert to a check that the report lists the skipped questions. |
 | `test_child_text_cannot_reach_the_final_answer_in_a_zeroed_kv_arm` | 1 | D10 | llm_query returns a placeholder in the kv channels | flips |  |
-| `test_random_arm_noise_is_reproducible` | 1 | D11 | Seed the random arm per question | flips | The test calls apply_causal_audit directly with no generator, so the seed must be derived inside it. |
 
-Total 10 strict xfail runs: 4 flip with the decisions as written, 1 need the test retargeted, 5 stay expected failures by design.
+Total 9 strict xfail runs: 3 flip with the decisions as written, 1 need the test retargeted, 5 stay expected failures by design.
 
 Count of xfails that no decision covers: none.
 
@@ -180,10 +182,10 @@ Implemented so far: **D3** (`--fix_d3`), **D1** (`--fix_d1_hop0`, `--fix_d1_rece
 (`--fix_d2`). Their strict xfail runs now pass and were removed from the table above: D3 three runs (21 to 18), D1 four
 (`test_repetition_penalty_covers_the_same_tokens_in_every_arm` and `test_first_generated_token_is_picked_under_the_same_processors_in_every_arm`,
 each for Qwen and Mistral), D4 two (`test_every_sentence_in_the_receiver_prompt_is_true_for_every_arm`, Qwen and Mistral),
-D2 two (`test_receiver_tokens_start_at_the_same_position_in_every_arm`, retargeted to real vs `none_filler` as the table
-had said, now `test_receiver_tokens_start_at_the_same_position_in_real_and_filler_arms`); 18 to 10 runs after D1, D4 and
-D2. With the switches off the same checks still fail, which `tests/test_d3_switch.py`, `tests/test_d1_switch.py`,
-`tests/test_d4_switch.py` and `tests/test_d2_switch.py` assert.
+D11 one (`test_random_arm_noise_is_reproducible`), D2 two (`test_receiver_tokens_start_at_the_same_position_in_every_arm`, retargeted to real vs `none_filler` as the table
+had said, now `test_receiver_tokens_start_at_the_same_position_in_real_and_filler_arms`); 18 to 9 runs after D1, D4, D2 and
+D11. With the switches off the same checks still fail, which `tests/test_d3_switch.py`, `tests/test_d1_switch.py`,
+`tests/test_d4_switch.py`, `tests/test_d2_switch.py` and `tests/test_d11_switch.py` assert.
 
 ## 6. Points still open
 

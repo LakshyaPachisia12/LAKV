@@ -37,7 +37,7 @@ from typing import Dict, List, Optional, Tuple
 import torch
 
 from lakv.cache_corruption import (apply_corruption_mode, is_corruption_mode,
-                                   parse_corruption_mode)
+                                   parse_corruption_mode, stable_seed)
 
 
 KVTuple = Tuple[Tuple[torch.Tensor, torch.Tensor], ...]  # per-layer (K, V)
@@ -406,6 +406,13 @@ class DiskAnswerRegionPool(DiskKVAuditPool):
 
 # ─── dispatch ─────────────────────────────────────────────────────────────────
 
+def seeded_generator(device, audit_seed: int, question_key: str, agent_idx: int) -> torch.Generator:
+    """A generator whose seed depends only on (audit seed, question, hop) - the same noise on every run (D11)."""
+    generator = torch.Generator(device=device)
+    generator.manual_seed(stable_seed("random", audit_seed, question_key, agent_idx))
+    return generator
+
+
 def apply_causal_audit(
     mode: str,
     real_kv: KVTuple,
@@ -417,8 +424,13 @@ def apply_causal_audit(
     donor_source=None,
     context: Optional[dict] = None,
     audit_seed: int = 0,
+    seed_random: bool = False,
 ) -> Tuple[KVTuple, dict]:
     """Dispatch to the right substitution for PipelineConfig.causal_audit_mode.
+
+    seed_random (D11): with no `generator` given, draw the random arm's noise from a generator seeded by
+    (audit_seed, question_key, agent_idx), so the same question gets the same noise on every run. Off = the old
+    behaviour (the global RNG, different on every run).
 
     Returns (kv_to_inject, audit_log). audit_log always has a "mode" key;
     "mismatched" additionally reports whether the donor had to be
@@ -431,6 +443,8 @@ def apply_causal_audit(
         return zero_kv(real_kv), {"mode": "zeroed"}
 
     if mode == "random":
+        if generator is None and seed_random:
+            generator = seeded_generator(real_kv[0][0].device, audit_seed, question_key, agent_idx)
         return moment_matched_random_kv(real_kv, generator=generator), {"mode": "random"}
 
     if is_corruption_mode(mode):

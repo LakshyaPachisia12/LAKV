@@ -17,6 +17,7 @@ class ProtocolSwitches:
     fix_d1_receivers: bool = False  # the same at hops 1 and 2 (matters for arms that relay no cache, like none)
     fix_d4: bool = False            # one neutral system prompt per hop, shared by every arm
     fix_d2: bool = False            # the none_filler arms exist: same-length neutral filler in place of the cache
+    fix_d11: bool = False           # the random arm's noise is seeded per question and hop
 
     def enabled(self) -> List[str]:
         return [f.name for f in fields(self) if getattr(self, f.name)]
@@ -26,7 +27,7 @@ class ProtocolSwitches:
 
 
 V2_BUNDLE: Dict[str, bool] = {"fix_d3": True, "fix_d1_hop0": True, "fix_d1_receivers": True, "fix_d4": True,
-                             "fix_d2": True}
+                             "fix_d2": True, "fix_d11": True}
 
 
 def switch_names() -> List[str]:
@@ -69,6 +70,9 @@ def add_protocol_arguments(parser: argparse.ArgumentParser) -> None:
                         help="D1, hops 1 and 2: the same scope for a receiver that has no cache (the none arm).")
     parser.add_argument("--fix_d4", action=argparse.BooleanOptionalAction, default=None,
                         help="D4: the neutral system prompts (PROMPT_SETS['<dataset>_neutral']) for every arm.")
+    parser.add_argument("--fix_d11", action=argparse.BooleanOptionalAction, default=None,
+                        help="D11: seed the random arm's noise per (audit seed, question, hop), so a rerun gives the "
+                             "same noise.")
     parser.add_argument("--fix_d2", action=argparse.BooleanOptionalAction, default=None,
                         help="D2: allow the none_filler arms (configs <real arm>_audit_filler_a / _filler_b): a cache "
                              "of neutral filler tokens as long as the real arm's cache for that question and hop. "

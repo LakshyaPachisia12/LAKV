@@ -335,6 +335,9 @@ class PipelineConfig:
     # current turn's generated tokens only and the first token is unpenalised, in every arm.
     fix_d1_hop0: bool = False
     fix_d1_receivers: bool = False
+    # Protocol v2 switch D11: the random arm's noise is seeded per (audit seed, question, hop) instead of drawn from the
+    # global RNG, so a rerun gives the same noise.
+    fix_d11: bool = False
     # Off by default: the exemplars measurably grow the Reasoner's prompt (and
     # therefore its KV cache — Config A's KV/hop went 37.6MB -> 56.7MB with
     # this on), inflating A-E's reported transmission cost for an accuracy
@@ -652,6 +655,7 @@ class LAKVPipeline:
                         donor_source=self.donor_source,
                         context={"pipeline": self, "question": question},
                         audit_seed=getattr(self.config, "audit_donor_seed", 0),
+                        seed_random=self.config.fix_d11,
                     )
                     self.last_run_audit_logs.append({"agent_idx": agent_idx, **audit_log})
                     if self.config.mask_modified_positions:

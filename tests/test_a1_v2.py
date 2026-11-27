@@ -188,7 +188,7 @@ def test_the_script_refuses_to_run_without_the_d3_switch(monkeypatch):
 def test_the_default_switches_are_d3_alone_and_v2_adds_the_rest():
     assert switches_from_args(v2.parse_args([])).enabled() == ["fix_d3"]
     assert switches_from_args(v2.parse_args(["--protocol", "v2"])).enabled() == [
-        "fix_d3", "fix_d1_hop0", "fix_d1_receivers", "fix_d4", "fix_d2"]
+        "fix_d3", "fix_d1_hop0", "fix_d1_receivers", "fix_d4", "fix_d2", "fix_d11"]
     assert switches_from_args(v2.parse_args(["--fix_d4"])).enabled() == ["fix_d3", "fix_d4"]
 
 

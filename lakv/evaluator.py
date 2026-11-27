@@ -537,6 +537,7 @@ class Evaluator:
         preset.fix_d3 = self.switches.fix_d3
         preset.fix_d1_hop0 = self.switches.fix_d1_hop0
         preset.fix_d1_receivers = self.switches.fix_d1_receivers
+        preset.fix_d11 = self.switches.fix_d11
         if self.switches.fix_d4:
             if arch != "legacy":
                 raise ValueError("fix_d4 is defined for the three-agent chain (--arch legacy) only")

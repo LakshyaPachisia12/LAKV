@@ -41,9 +41,6 @@ TEST_PLAN: Dict[str, Tuple[str, str, str]] = {
         "Convert to a check that the report lists the skipped questions."),
     "test_child_text_cannot_reach_the_final_answer_in_a_zeroed_kv_arm": (
         "llm_query returns a placeholder in the kv channels", FLIPS, ""),
-    "test_random_arm_noise_is_reproducible": (
-        "Seed the random arm per question", FLIPS,
-        "The test calls apply_causal_audit directly with no generator, so the seed must be derived inside it."),
 }
 
 
