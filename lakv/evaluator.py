@@ -27,6 +27,9 @@ from lakv.cache_corruption import (CONFIG_SUFFIX_RE, is_corruption_mode, split_m
 from lakv.necessity_curve import HideSpec, make_receiver_question, split_hide_suffix
 from lakv.d9_report import d9_report, format_cell
 from lakv.filler import FILLER_MODES, FILLER_SUFFIXES, check_filler_order, filler_real_config, real_arm_cache_lengths
+from lakv.pool_fingerprint import (PoolFingerprintError, build_fingerprint, check_pool_fingerprint,
+                                   differs_only_in_donor_count, fingerprint_differences, read_fingerprint,
+                                   write_fingerprint)
 from lakv.protocol import ProtocolSwitches, describe_switches
 from lakv.skipped import skipped_questions_report
 
@@ -487,6 +490,9 @@ def is_malformed(text: str) -> bool:
     return False
 
 
+NEWLINE_INDENT = "\n  "
+
+
 class Evaluator:
     # Class-level default, so an Evaluator made without __init__ (tests do this) still has every switch off.
     switches: ProtocolSwitches = ProtocolSwitches()
@@ -522,6 +528,24 @@ class Evaluator:
         if lengths is None:
             raise DonorUnavailable(f"no cache length recorded by the real arm {real_config} for this question")
         return lengths
+
+    def _pool_fingerprint(self, pool_key, held, pool_size, profile_path, arch, dataset_name, greedy, n_samples=0) -> dict:
+        """The fingerprint of the length-matched pool this run needs (lakv/pool_fingerprint.py)."""
+        pipe, _kind = self._build_pipeline(pool_key, profile_path, arch=arch, dataset=dataset_name, greedy=greedy)
+        return build_fingerprint(self.model, self.tokenizer, dataset_name, pool_key, getattr(pipe, "config", None),
+                                 self.switches, [sample["question"] for sample in held], pool_size,
+                                 held_out_start=n_samples)
+
+    @staticmethod
+    def _refuse_to_overwrite_other_setup(directory: Path, expected: dict) -> None:
+        """A pool that is about to be rebuilt (incomplete, or another size) is deleted first. Do not delete one that
+        was built for a different setup: it may be somebody's finished pool. Only the donor count may differ."""
+        found = read_fingerprint(directory)
+        if found is not None and not differs_only_in_donor_count(expected, found):
+            raise PoolFingerprintError(
+                f"{directory} holds a pool built for a different setup; it would be deleted and rebuilt, so this run "
+                f"stops instead:" + NEWLINE_INDENT + NEWLINE_INDENT.join(fingerprint_differences(expected, found))
+                + NEWLINE_INDENT + "Use another --donor_pool_dir (nothing was deleted).")
 
     def _check_resume_switches(self, all_results: Dict[str, dict]) -> None:
         """Refuse to resume a partial run that was started with other protocol switches (cells would not be comparable).
@@ -734,7 +758,7 @@ class Evaluator:
 
     def _build_donor_sources(self, configs_to_run, samples, dataset, n_samples, profile_path, arch,
                              dataset_name, greedy, base_seed, out, donor_pool_dir, pool_size,
-                             pool_hop2_only=False):
+                             pool_hop2_only=False, accept_unfingerprinted_pool=False):
         """Pre-pass for the matched-donor modes (UNTESTED ON GPU).
 
         length_matched -> disk-backed pool of `pool_size` held-out questions'
@@ -762,19 +786,25 @@ class Evaluator:
             d = root / pool_key / donor_dir_name("length_matched" if lm_like else mode, base_seed)
             if lm_like:
                 pool = DiskKVAuditPool.open(d)
+                held = dataset[n_samples:n_samples + pool_size]
+                expected = self._pool_fingerprint(pool_key, held, pool_size, profile_path, arch, dataset_name, greedy,
+                                                  n_samples)
                 # Reuse only a COMPLETE pool of exactly the requested size for both
-                # relayed hops; anything else (e.g. a 30-donor smoke-test pool when
-                # 100 are requested) is rebuilt, never silently reused.
+                # relayed hops, built for this same setup (fingerprint); anything else
+                # (e.g. a 30-donor smoke-test pool when 100 are requested) is rebuilt,
+                # never silently reused.
                 if pool.complete and pool.size(1) == pool_size and pool.size(2) == pool_size:
+                    check_pool_fingerprint(d, expected, accept_unfingerprinted_pool)
                     print(f"[Evaluator] Re-using complete length_matched pool ({pool_size} donors) at {d}")
                 else:
-                    held = dataset[n_samples:n_samples + pool_size]
+                    self._refuse_to_overwrite_other_setup(d, expected)
                     if len(held) < pool_size:
                         raise ValueError(
                             f"length_matched needs {pool_size} held-out examples beyond n_samples={n_samples}, "
                             f"only {len(held)} available (load n_samples + {pool_size}).")
                     shutil.rmtree(d, ignore_errors=True)
                     pool = DiskKVAuditPool(d, hop2_only=pool_hop2_only)
+                    write_fingerprint(d, expected)
                     print(f"[Evaluator] Building disk-backed length_matched pool for {pool_key!r}: "
                           f"{pool_size} held-out chains -> {d}")
                     pipe, _ = self._build_pipeline(pool_key, profile_path, arch=arch, dataset=dataset_name,
@@ -843,7 +873,8 @@ class Evaluator:
                        donor_pool_dir: Optional[str] = None,
                        hide_seed: int = 0,
                        dataset_provenance: Optional[dict] = None,
-                       pool_hop2_only: bool = False):
+                       pool_hop2_only: bool = False,
+                       accept_unfingerprinted_pool: bool = False):
         # Seed for the mismatched-condition donor draw; 0 reproduces all
         # earlier runs. Read by _build_pipeline via self._audit_donor_seed.
         self._audit_donor_seed = audit_donor_seed
@@ -893,7 +924,8 @@ class Evaluator:
 
         donor_sources = self._build_donor_sources(
             configs_to_run, samples, dataset, n_samples, profile_path, arch, dataset_name, greedy,
-            audit_donor_seed, out, donor_pool_dir, length_matched_pool_size, pool_hop2_only=pool_hop2_only)
+            audit_donor_seed, out, donor_pool_dir, length_matched_pool_size, pool_hop2_only=pool_hop2_only,
+            accept_unfingerprinted_pool=accept_unfingerprinted_pool)
 
         partial_path = out / "experiment_results.partial.json"
         all_results = {}

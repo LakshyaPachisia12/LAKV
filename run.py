@@ -369,6 +369,7 @@ def mode_experiment(args):
         hide_seed=args.hide_seed,
         dataset_provenance=provenance or None,
         pool_hop2_only=getattr(args, "pool_hop2_only", False),
+        accept_unfingerprinted_pool=getattr(args, "accept_unfingerprinted_pool", False),
     )
 
 
@@ -412,6 +413,10 @@ def main():
                         help="Store only the hop-2 cache of each length_matched donor chain and slice the hop-1 donor "
                              "out of it (the hop-2 cache starts with the hop-1 cache). About 48%% less pool disk, "
                              "same donor choices, same tensors. See logs/POOL_DISK_OPTIONS.md, option 1.")
+    parser.add_argument("--accept_unfingerprinted_pool", action="store_true",
+                        help="Reuse a complete length_matched pool that has no fingerprint.json (built before "
+                             "fingerprints existed). Without this such a pool is refused; a pool whose fingerprint "
+                             "differs from this run's is always refused.")
     parser.add_argument("--hide_seed", type=int, default=0,
                         help="Seed (zlib.crc32) for which passages the *_hide<PCT> / *_hidegold<G> configs hide. "
                              "Identical for the real and dropped arms. Default 0; use 1 for the seed-sensitivity pair.")
