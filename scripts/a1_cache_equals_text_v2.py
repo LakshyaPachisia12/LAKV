@@ -46,7 +46,14 @@ from harness.a1_checks import (  # noqa: E402
 )
 from harness.a1_v2 import gate_verdict_v2, relayed_stream  # noqa: E402
 from lakv.evaluator import Evaluator, score_sample  # noqa: E402
-from lakv.protocol import ProtocolSwitches, add_protocol_arguments, relayed_turn_ids, strip_leading_bos, switches_from_args  # noqa: E402
+from lakv.protocol import (  # noqa: E402
+    ProtocolSwitches,
+    add_protocol_arguments,
+    describe_switches,
+    relayed_turn_ids,
+    strip_leading_bos,
+    switches_from_args,
+)
 from lakv.run_metadata import git_info, library_versions  # noqa: E402
 
 # The frozen thresholds, taken from the v1 script so there is one copy of each number.
@@ -323,8 +330,24 @@ def parse_args(argv=None):
                              "answer agreement.")
     parser.add_argument("--dry_run", action="store_true", help="No weights: settings, rule, memory, prompts.")
     add_protocol_arguments(parser)
-    parser.set_defaults(protocol="v2")
+    # This variant is A1 on the D3 stream, so D3 alone is the default. Add --fix_d1_hop0 --fix_d1_receivers --fix_d4
+    # (or --protocol v2) to run it under more of the protocol.
+    parser.set_defaults(protocol="v1", fix_d3=True)
     return parser.parse_args(argv)
+
+
+def penalty_scope_warning(repetition_penalty: float, switches: ProtocolSwitches) -> Optional[str]:
+    """A warning when D1 is on with a real penalty: the free-running text chain below still penalises the whole text.
+
+    The gated numbers (length, continuity, KL, decisive top-1) are teacher-forced on the cache arm's own tokens and do
+    not depend on the penalty. Only the reported answer agreement does.
+    """
+    d1_on = switches.fix_d1_hop0 or switches.fix_d1_receivers
+    if d1_on and repetition_penalty != 1.0:
+        return ("D1 is on with repetition_penalty != 1.0: the cache arm's penalty covers generated tokens only, the "
+                "text chain's (model.generate on the whole text) still covers the whole text, so the reported answer "
+                "agreement mixes two penalty scopes. The gated numbers are unaffected.")
+    return None
 
 
 def read_noise_floor(noise_floor_dir: Optional[str]) -> Optional[dict]:
@@ -337,7 +360,11 @@ def main():
     args = parse_args()
     switches = switches_from_args(args)
     if not switches.fix_d3:
-        raise SystemExit("this variant tests the D3 stream: use --protocol v2 (default) or --fix_d3")
+        raise SystemExit("this variant tests the D3 stream: leave --fix_d3 on (the default)")
+    print(describe_switches(switches))
+    warning = penalty_scope_warning(args.repetition_penalty, switches)
+    if warning is not None:
+        print(f"WARNING: {warning}")
     if args.dry_run:
         dry_run_v2(args, switches)
         return

@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 from arm_parity_fakes import STOP_IDS, VOCAB, TemplateTokenizer, fake_question  # noqa: E402
+from lakv.protocol import switches_from_args  # noqa: E402
 from harness.a1_v2 import (  # noqa: E402
     answer_agreement_report,
     gate_verdict_v2,
@@ -182,3 +183,19 @@ def test_the_script_refuses_to_run_without_the_d3_switch(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["a1_cache_equals_text_v2.py", "--no-fix_d3", "--dry_run"])
     with pytest.raises(SystemExit):
         v2.main()
+
+
+def test_the_default_switches_are_d3_alone_and_v2_adds_the_rest():
+    assert switches_from_args(v2.parse_args([])).enabled() == ["fix_d3"]
+    assert switches_from_args(v2.parse_args(["--protocol", "v2"])).enabled() == [
+        "fix_d3", "fix_d1_hop0", "fix_d1_receivers", "fix_d4"]
+    assert switches_from_args(v2.parse_args(["--fix_d4"])).enabled() == ["fix_d3", "fix_d4"]
+
+
+def test_a_penalty_scope_warning_only_when_d1_is_on_with_a_real_penalty():
+    from lakv.protocol import ProtocolSwitches
+
+    d1 = ProtocolSwitches(fix_d3=True, fix_d1_receivers=True)
+    assert v2.penalty_scope_warning(1.05, d1) is not None
+    assert v2.penalty_scope_warning(1.0, d1) is None
+    assert v2.penalty_scope_warning(1.05, ProtocolSwitches(fix_d3=True)) is None
