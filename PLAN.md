@@ -20,6 +20,13 @@ Tick a box only when its test passes. Work on an `exp/...` branch. See
   - Pass rule changed before any GPU run: top-1 agreement is counted at
     decisive positions only (text-arm margin >= 1 logit), because bf16
     rounding flips near-ties (seen in a 1.5B bf16 smoke run).
+  - Status 2026-11-27 (box stays open: the gate is not passed): the 7B bf16
+    run FAILED the frozen rule (answer agreement 0.92, no continuity or
+    length problems; `logs/A1_FOLLOWUP.md`). It PASSED in fp32 on
+    Qwen2.5-3B and Qwen3-1.7B (answer agreement 1.0). The A1 v2 variant
+    (`scripts/a1_cache_equals_text_v2.py`, D3 stream, answer agreement
+    reported not gated) is written and is being run on real weights; its
+    result is not in yet.
 - [x] **Log audit.** For the headline cells, check that we still have
   per-question results, exact prompts for every agent and condition, seeds
   and package versions. Write what is missing in `logs/AUDIT.md`.
