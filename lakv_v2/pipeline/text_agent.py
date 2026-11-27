@@ -209,8 +209,8 @@ class TextAgentPipeline:
             output = self.model.generate(**generate_kwargs)
         return output[0].tolist()
 
-    def _generate(self, system_prompt: str, user_content: str, max_new_tokens: int,
-                   include_few_shot: bool = False) -> str:
+    def _prompt_input_ids(self, system_prompt: str, user_content: str, include_few_shot: bool = False) -> torch.Tensor:
+        """The token ids of one agent's whole prompt (chat template applied), exactly what _generate hands the model."""
         messages = [{"role": "system", "content": system_prompt}]
         if include_few_shot:
             for exemplar_q, exemplar_a in self.config.few_shot_examples:
@@ -220,9 +220,13 @@ class TextAgentPipeline:
         prompt_text = self.tokenizer.apply_chat_template(
             messages, tokenize=False, add_generation_prompt=True, enable_thinking=False
         )
-        input_ids = self.tokenizer(
+        return self.tokenizer(
             prompt_text, return_tensors="pt", add_special_tokens=False
         )["input_ids"].to(self.device)
+
+    def _generate(self, system_prompt: str, user_content: str, max_new_tokens: int,
+                   include_few_shot: bool = False) -> str:
+        input_ids = self._prompt_input_ids(system_prompt, user_content, include_few_shot)
         attention_mask = torch.ones_like(input_ids)
 
         gen_kwargs = dict(
