@@ -1,6 +1,7 @@
 # v2 pilot plan: n=100 chain pilots and the RLM pilot
 
-Written 2026-11-27. Nothing here has been run. **Estimates are marked "(est.)"**; measured figures say where they come from.
+Written 2026-11-27, updated the same day. Nothing here has been run, and **none of it runs before the penalty-1.0 rerun has reported its
+capped-hop count** (the v2 pilots wait for it). **Estimates are marked "(est.)"**; measured figures say where they come from.
 Commands are for the user to run, from a frozen worktree of the commit that carries these switches (the same rule as
 `logs/GPU_RUN_PLAN.md`, item 8):
 
@@ -14,13 +15,14 @@ Do not run any of this in `gpu-rerun`, `gpu-a1v2` or `gpu-a1v3`.
 ## 0. What `--protocol v2` turns on today
 
 D3 (stop token relayed, no second BOS), D1 (penalty scope, hop 0 and receivers), D4 (neutral prompts, also for the text
-relay), D2 (filler arms allowed), D11 (seeded random arm), D9 report (`d9_report.json`). The penalty stays at the preset's
+relay), D2 (filler arms allowed), D11 (seeded random arm), D9 report (`d9_report.json`), and now also D7 (the text relay's
+penalty, budget, scope and stop token; no text arm is in these chain pilots), D10 and D5 (RLM only: they have no effect on `run.py`). The penalty stays at the preset's
 1.05: `run.py` has no penalty flag, so a penalty-1.0 pilot is not available through this command (the 1.0 rerun uses
 `scripts/rep_penalty_rerun.py`, on v1 code). Per `docs/PROTOCOL_V2.md`, section 6, whether v2 uses 1.0 is decided after that
 rerun reports its capped-hop count.
 
-Not implemented yet, so **not in these pilots**: D5 (three RLM cue variants), D7 (text relay scope and budget), D10 (sandbox
-placeholder). The chain pilots are not affected. The RLM pilot is (section 4).
+Every decision of the protocol table is implemented. A chain run with `--protocol v2` prints `protocol switches on:` with ten entries
+(including `rlm_cue=none`); the RLM-only ones do nothing there.
 
 Arms and their configs (chain, hidden-passage setting):
 
@@ -50,7 +52,7 @@ pool is built before any arm starts, then only the wrong arm reads it).
 3. **Pilot A: Qwen2.5-7B HotpotQA** (disk fits, best reference).
 4. **Pilot B: Mistral-7B 2Wiki**, only after pilot A's pool is gone (its pool is 19 GB with option 1 and the drive has about
    27 GB free; the two never coexist).
-5. **Pilot C: RLM, n=50**, last, and only after the decision in section 4.
+5. **Pilot C: RLM, n=50** (three cue variants), last. **Nothing in this plan runs before the penalty-1.0 rerun has reported its capped-hop count.**
 
 ## 2. Chain pilots: commands
 
@@ -138,28 +140,55 @@ them with the new real, none and wrong arms in the same run with `lakv.stats`
 (`python -m lakv.stats <new>/experiment_results.json A_nopass A_nopass_audit_filler_a A_nopass A_nopass_audit_dropped ...`, config names in pairs).
 `<new>/d9_report.json` has real vs none on the full set and the matched subset.
 
-## 4. RLM pilot (n=50): blocked on a decision
+## 4. RLM pilot (n=50): the three cue variants
 
-`scripts/rlm_repl_kv_check.py` has no `--protocol` and no filler arm, and D5 (the three cue variants), D7 and D10 are not
-implemented. What exists: the channels `text`, `kv`, `kv_audit_dropped` (none), `kv_audit_length_matched` (wrong),
-`kv_audit_zeroed`, `kv_audit_random`, `kv_audit_mismatched`, and `--no_kv_decision_cue` (the cue off, which is D5's first
-variant only). The closest thing to the requested pilot is therefore a v1 RLM run with the cue off:
+Status 2026-11-27: D5, D7 and D10 are implemented, so the RLM script takes `--protocol` and the pilot below can be written as
+v2 commands. **Nothing here runs until the penalty-1.0 rerun has reported its capped-hop count** (decision of 2026-11-27: the
+v2 pilots wait for it). No v1 RLM pilot is planned.
+
+`scripts/rlm_repl_kv_check.py --protocol v2` means: the cue off (`--rlm_cue none`, D5), `llm_query` returns a placeholder in
+the kv channels (D10), and the D3/D1/D4/D2/D11/D9 switches, which this script does not read. The text channel is flagged as D6 in
+the saved file. The pilot runs the cue three ways, one run each, same questions, same channels:
 
 ```
-python scripts/rlm_repl_kv_check.py --model_name Qwen/Qwen2.5-7B-Instruct --n 50 --channels kv kv_audit_length_matched kv_audit_dropped kv_audit_zeroed kv_audit_random text --no_kv_decision_cue --length_matched_pool_size 100 --max_pool_sessions 150 --audit_donor_seed 0 --donor_pool_dir C:/Users/Student5/Projects/LAKV_runs/pools/v2_rlm_q25 --output_dir results/v2_pilot/rlm_q25
+python scripts/rlm_repl_kv_check.py --model_name Qwen/Qwen2.5-7B-Instruct --n 50 --protocol v2 --channels kv kv_audit_length_matched kv_audit_dropped kv_audit_zeroed kv_audit_random kv_audit_mismatched text --length_matched_pool_size 100 --max_pool_sessions 150 --audit_donor_seed 0 --donor_pool_dir C:/Users/Student5/Projects/LAKV_runs/pools/v2_rlm_q25 --output_dir results/v2_pilot/rlm_q25_cue_none
+python scripts/rlm_repl_kv_check.py ...the same... --protocol v2 --rlm_cue legacy --output_dir results/v2_pilot/rlm_q25_cue_legacy
+python scripts/rlm_repl_kv_check.py ...the same... --protocol v2 --rlm_cue neutral --output_dir results/v2_pilot/rlm_q25_cue_neutral
 ```
 
-- **Time (est., not measured: the RLM transcripts save no timings):** 6 channels x 50 sessions + up to 150 pool sessions =
-  450 sessions; at about 35 s per session (est.: about 8.5 turns per session, about 4 s per turn) that is 4.4 h, range 2.2 to 8.8 h.
-  With `kv_audit_mismatched` added (20 more held-out sessions and 50 more) it is 5.1 h. This is the most expensive pilot per question.
-- **Disk (est.):** 100 answer regions x 1.95 MB (measured: 41 MB / 21 entries) = about 0.2 GB. Negligible; no option needed.
-- **Pool sharing:** the RLM pool is its own kind (answer regions); it cannot be shared with the chain pools. `--delete_pool_after_cell` and
-  `--pool_hop2_only` do not apply to this script.
-- **Old reference:** `results/rlm_kv_check/run_20260918_113108` (n=50; text, kv, zeroed, random, mismatched; cue on).
-  `scripts/compare_runs.py` reads `experiment_results.json`, which the RLM script does not write (it writes `transcripts.json`), so
-  there is **no ready command**; a small adapter that pairs `records[channel][i]["em"]` by `idx` would be needed. Not written.
-- **Decision for you:** run this v1-style pilot now (cue off), or wait for D5, D7 and D10 and run it under v2. I recommend waiting for D5
-  and D10 if the RLM result is to be cited as v2.
+(Write each command out in full when running; the second and third differ from the first only in `--rlm_cue` and `--output_dir`.
+The answer-region pool depends on the cue variant, because the pool sessions run under the same cue, so the three runs must not share
+a `--donor_pool_dir`: use `v2_rlm_q25_none`, `_legacy`, `_neutral`. With `--rlm_cue neutral` do not add `--no_kv_decision_cue`; it is refused.)
+
+- **Arms.** real = `kv`, none = `kv_audit_dropped`, wrong = `kv_audit_length_matched`, zeroed, random, mismatched, and the text channel
+  (D6: differs by design). There is no filler arm in the RLM script (D2 is a chain arm).
+- **Timeout rate.** Every run saves `n_timeouts` and `timeout_rate` per channel (a session that ran out of turns without answering,
+  counted as wrong), and `compare_runs.py` prints them.
+- **Time (est.; one measured figure).** The only saved RLM run with timings (`results/rlm_kv_check`, n=50, text and kv) has a mean of
+  9.6 s per text session and 11.4 s per kv session. At about 11 s: 7 channels x 50 sessions = 350 sessions = 1.1 h, plus up to 150 pool
+  sessions = 0.5 h, plus 20 held-out sessions for `kv_audit_mismatched` = 0.06 h; **about 1.7 h per cue variant, 5.1 h for the three**
+  (est.; the audit arms that never answer run to the turn limit and may be slower).
+- **Disk (est.).** 100 answer regions x 1.95 MB (measured: 41 MB / 21 entries) = about 0.2 GB per variant. Negligible.
+  `--pool_hop2_only` and `--delete_pool_after_cell` do not apply to this script.
+- **Compare with the old runs** (`scripts/compare_runs.py` reads the RLM `transcripts.json` itself; `--layout auto` picks it). The old
+  runs have the legacy cue on and no D10, so these are "old pilot vs v2 pilot" comparisons, not single-switch ones. `<new>` is the
+  run folder the script creates under `--output_dir` (`.../run_<timestamp>`):
+
+```
+python scripts/compare_runs.py results/rlm_kv_check/run_20260918_113108 <new> --arms real zeroed random mismatched text
+python scripts/compare_runs.py results/rlm_kv_check/run_20261010_120819 <new> --arms none
+```
+
+  The first old run has kv, zeroed, random, mismatched and text (n=50, the same questions); the second has `kv_audit_dropped`. No saved
+  run has `kv_audit_length_matched`, so the wrong arm has no old reference. The cue variants compare with each other the same way:
+
+```
+python scripts/compare_runs.py <none run> <legacy run> --arms real none wrong zeroed random mismatched text
+python scripts/compare_runs.py <none run> <neutral run> --arms real none wrong zeroed random mismatched text
+```
+
+  Each line also shows `timeouts old a/n, new b/n` for every channel. `compare_runs.py` pairs by question index and uses the exact
+  McNemar test on exact match; a timeout counts as wrong.
 
 ## 5. What to look at before reading any accuracy
 

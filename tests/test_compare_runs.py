@@ -11,6 +11,13 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from harness.compare_runs import (  # noqa: E402
+    ALL_ARMS,
+    CHAIN_ARMS,
+    RLM_ARMS,
+    RLM_FILE,
+    detect_layout,
+    rlm_cells,
+    timeout_counts,
     FINAL_FILE,
     PARTIAL_FILE,
     compare_arm,
@@ -232,3 +239,115 @@ def test_script_reads_a_real_saved_run_file():
         assert entry["mcnemar_exact_p"] == 1.0, arm
         assert entry["accuracy_old"] == entry["accuracy_new"], arm
     assert report["real"]["n_paired"] > 100
+
+
+# ── RLM runs (transcripts.json of scripts/rlm_repl_kv_check.py) ─────────────
+
+def rlm_record(idx, em, hit_max_turns=False, skipped=False, f1=None):
+    record = {"idx": idx, "em": em, "f1": f1 if f1 is not None else float(bool(em)), "hit_max_turns": hit_max_turns,
+              "llm_query_calls": 1}
+    if skipped:
+        record.update({"skipped": True, "em": None, "f1": None})
+    return record
+
+
+def write_rlm_run(directory, records_by_channel):
+    directory.mkdir(parents=True, exist_ok=True)
+    summary = {channel: {"n_correct": 0, "n": len(records)} for channel, records in records_by_channel.items()}
+    (directory / RLM_FILE).write_text(json.dumps({"args": {}, "summary": summary, "records": records_by_channel}),
+                                      encoding="utf-8")
+    return directory
+
+
+def test_the_arm_tables_name_the_channels_and_configs_of_each_layout():
+    assert RLM_ARMS["real"] == "kv" and RLM_ARMS["none"] == "kv_audit_dropped" and RLM_ARMS["wrong"] == "kv_audit_length_matched"
+    assert CHAIN_ARMS["real"] == "A_nopass" and CHAIN_ARMS["filler_a"] == "A_nopass_audit_filler_a"
+    assert CHAIN_ARMS["zeroed"] == "A_nopass_audit_zeroed" and CHAIN_ARMS["random"] == "A_nopass_audit_random"
+    assert set(ALL_ARMS) == set(CHAIN_ARMS) | set(RLM_ARMS)
+
+
+def test_rlm_cells_turns_records_into_chain_shaped_cells_and_keeps_timeouts_and_skips():
+    transcripts = {"summary": {"kv": {"n": 3}},
+                   "records": {"kv": [rlm_record(0, True), rlm_record(1, False, hit_max_turns=True),
+                                      rlm_record(2, None, skipped=True)]}}
+    cell = rlm_cells(transcripts)["kv"]
+    assert cell["summary"] == {"n": 3}
+    first, second, third = cell["per_sample"]
+    assert (first["idx"], first["correct"], first["hit_max_turns"]) == (0, True, False)
+    assert (second["correct"], second["hit_max_turns"]) == (False, True)
+    assert third["skipped"] is True and third["correct"] is None
+
+
+def test_detect_layout_tells_chain_from_rlm_directories(tmp_path):
+    chain = write_run(tmp_path / "chain", {"A_nopass": cell(sample(0, True))})
+    rlm = write_rlm_run(tmp_path / "rlm", {"kv": [rlm_record(0, True)]})
+    assert detect_layout(chain) == "chain" and detect_layout(rlm) == "rlm"
+    with pytest.raises(FileNotFoundError):
+        detect_layout(tmp_path / "nothing")
+
+
+def test_load_results_reads_an_rlm_directory(tmp_path):
+    run_dir = write_rlm_run(tmp_path / "rlm", {"kv": [rlm_record(0, True)], "kv_audit_zeroed": [rlm_record(0, False)]})
+    assert set(load_results(run_dir)) == {"kv", "kv_audit_zeroed"}
+
+
+def test_timeout_counts_only_for_cells_that_have_them():
+    pairs = [({"hit_max_turns": True}, {"hit_max_turns": False}), ({"hit_max_turns": True}, {"hit_max_turns": True})]
+    assert timeout_counts(pairs) == {"timeouts_old": 2, "timeouts_new": 1, "timeout_rate_old": 1.0,
+                                     "timeout_rate_new": 0.5}
+    assert timeout_counts([({"idx": 0}, {"idx": 0})]) is None
+    assert timeout_counts([]) is None
+
+
+def test_comparing_two_rlm_runs_counts_discordant_pairs_and_timeouts(tmp_path):
+    old = write_rlm_run(tmp_path / "old", {"kv": [rlm_record(0, True), rlm_record(1, False, hit_max_turns=True),
+                                                  rlm_record(2, False, hit_max_turns=True), rlm_record(3, True)]})
+    new = write_rlm_run(tmp_path / "new", {"kv": [rlm_record(0, True), rlm_record(1, True),
+                                                  rlm_record(2, False, hit_max_turns=True), rlm_record(3, False)]})
+    report = compare_runs(load_results(old), load_results(new), ["real"], RLM_ARMS)
+    entry = report["real"]
+    assert entry["config"] == "kv" and entry["n_paired"] == 4
+    assert (entry["old_only_correct"], entry["new_only_correct"]) == (1, 1)
+    assert (entry["timeouts_old"], entry["timeouts_new"]) == (2, 1)
+    text = format_report(report, "OLD", "NEW")
+    assert "timeouts old 2/4 (50%), new 1/4 (25%)" in text
+
+
+def test_the_script_compares_rlm_runs_with_the_rlm_channels(tmp_path, capsys):
+    records = {"kv": [rlm_record(0, True)], "kv_audit_dropped": [rlm_record(0, False)],
+               "kv_audit_zeroed": [rlm_record(0, False)]}
+    old = write_rlm_run(tmp_path / "old", records)
+    new = write_rlm_run(tmp_path / "new", records)
+    load_script().main([str(old), str(new), "--arms", "real", "none", "zeroed"])
+    printed = capsys.readouterr().out
+    arm_lines = [line.split()[0] for line in printed.splitlines() if line.split()[:1] in (["real"], ["none"], ["zeroed"])]
+    assert arm_lines[:3] == ["real", "none", "zeroed"] and "missing" not in printed
+
+
+def test_the_script_refuses_an_arm_the_layout_does_not_have(tmp_path):
+    old = write_rlm_run(tmp_path / "old", {"kv": [rlm_record(0, True)]})
+    with pytest.raises(SystemExit, match="do not exist in a rlm run"):
+        load_script().main([str(old), str(old), "--arms", "filler_a"])
+
+
+def test_the_script_can_compare_the_chain_arms_of_a_v2_cell(tmp_path, capsys):
+    results = {CHAIN_ARMS["real"]: cell(sample(0, True), sample(1, False)),
+               CHAIN_ARMS["filler_a"]: cell(sample(0, False), sample(1, False)),
+               CHAIN_ARMS["zeroed"]: cell(sample(0, False), sample(1, False))}
+    old = write_run(tmp_path / "old", results)
+    new = write_run(tmp_path / "new", results)
+    load_script().main([str(old), str(new), "--arms", "real", "filler_a", "zeroed"])
+    printed = capsys.readouterr().out
+    assert "filler_a" in printed and "zeroed" in printed and "missing" not in printed
+
+
+def test_a_real_saved_rlm_run_compares_with_itself():
+    saved = ROOT / "results" / "rlm_kv_check" / "run_20260918_113108"
+    if not (saved / RLM_FILE).exists():
+        pytest.skip("results/rlm_kv_check/run_20260918_113108 is not in this checkout")
+    results = load_results(saved)
+    report = compare_runs(results, results, ["real", "zeroed", "random", "mismatched", "text"], RLM_ARMS)
+    for arm, entry in report.items():
+        assert entry["n_discordant"] == 0 and entry["mcnemar_exact_p"] == 1.0, arm
+        assert entry["timeouts_old"] == entry["timeouts_new"], arm
+    assert report["real"]["n_paired"] == 50

@@ -93,7 +93,10 @@ cache. Keep the plain `none` arm.
   wording drops the first sentence of the legacy cue and keeps its conditional: "If you now have enough information to
   answer the question, call final_answer(...) instead of checking more passages." It must be fixed before the pilot.
 - The timeout rate of every arm is recorded in every variant.
-- **Implemented as** `--rlm_cue legacy|none|neutral` on `scripts/rlm_repl_kv_check.py` and in `ProtocolSwitches.rlm_cue`
+- **Reading an RLM run.** `scripts/compare_runs.py` reads the RLM script's `transcripts.json` as well (layout auto-detected), with the channels
+  kv, kv_audit_dropped, kv_audit_length_matched, kv_audit_zeroed, kv_audit_random, kv_audit_mismatched and text standing for the arms
+  real, none, wrong, zeroed, random, mismatched and text, and prints the timeouts of both runs.
+- **Implemented as** `--rlm_cue legacy|none|neutral` on `scripts/rlm_repl_kv_check.py` (which also takes `--protocol`, so v2 means cue `none` and D10 there) and in `ProtocolSwitches.rlm_cue`
   (default `legacy`, the old behaviour; `--protocol v2` means `none`). `RLMKVSession(cue_variant=...)` appends, after a
   kv splice and the turn marker, the legacy cue, nothing, or `NEUTRAL_DECISION_CUE`, in every kv arm (also none, zeroed,
   random); the text channel never gets a cue and is flagged as D6 in the saved file. With `--rlm_cue none` or `neutral`,

@@ -14,6 +14,57 @@ from lakv.stats import _align_by_idx, mcnemar_test
 
 FINAL_FILE = "experiment_results.json"
 PARTIAL_FILE = "experiment_results.partial.json"
+RLM_FILE = "transcripts.json"
+
+# The RLM script (scripts/rlm_repl_kv_check.py) writes one record list per channel into transcripts.json. These are the
+# channels that play the part of the chain's arms; "text" and "mismatched" have no chain counterpart in the headline cells.
+RLM_ARMS = {
+    "real": "kv",
+    "none": "kv_audit_dropped",
+    "wrong": "kv_audit_length_matched",
+    "zeroed": "kv_audit_zeroed",
+    "random": "kv_audit_random",
+    "mismatched": "kv_audit_mismatched",
+    "text": "text",
+}
+# The chain's arms for the v2 pilots: the three headline arms plus the others a v2 cell runs.
+CHAIN_ARMS = {
+    **CELL_ARMS,
+    "zeroed": "A_nopass_audit_zeroed",
+    "random": "A_nopass_audit_random",
+    "filler_a": "A_nopass_audit_filler_a",
+    "filler_b": "A_nopass_audit_filler_b",
+}
+ALL_ARMS = list(dict.fromkeys(list(CHAIN_ARMS) + list(RLM_ARMS)))
+
+
+def rlm_cells(transcripts: dict) -> Dict[str, dict]:
+    """transcripts.json of the RLM script as {channel: {summary, per_sample}}, the shape the chain results have.
+
+    A record's `em` is the correctness the McNemar test pairs on; `hit_max_turns` (a session that ran out of turns
+    without answering) is kept so timeouts can be compared too. A skipped session stays skipped."""
+    cells: Dict[str, dict] = {}
+    for channel, records in transcripts["records"].items():
+        samples = []
+        for record in records:
+            sample = {"idx": record["idx"], "correct": record.get("em"), "f1": record.get("f1"),
+                      "hit_max_turns": bool(record.get("hit_max_turns", False)),
+                      "llm_query_calls": record.get("llm_query_calls")}
+            if record.get("skipped"):
+                sample["skipped"] = True
+            samples.append(sample)
+        cells[channel] = {"summary": transcripts.get("summary", {}).get(channel, {}), "per_sample": samples}
+    return cells
+
+
+def detect_layout(run_dir: Path) -> str:
+    """"chain" for a directory with experiment_results(.partial).json, "rlm" for one with only transcripts.json."""
+    run_dir = Path(run_dir)
+    if (run_dir / FINAL_FILE).exists() or (run_dir / PARTIAL_FILE).exists():
+        return "chain"
+    if (run_dir / RLM_FILE).exists():
+        return "rlm"
+    raise FileNotFoundError(f"{run_dir} has none of {FINAL_FILE}, {PARTIAL_FILE}, {RLM_FILE}")
 
 
 def load_results(run_dir: Path, allow_partial: bool = False) -> Dict[str, dict]:
@@ -32,8 +83,11 @@ def load_results(run_dir: Path, allow_partial: bool = False) -> Dict[str, dict]:
     elif partial.exists():
         raise FileNotFoundError(f"{run_dir} has no {FINAL_FILE}, only {PARTIAL_FILE}: the run has not finished "
                                 f"(pass --allow_partial to read it anyway)")
+    elif (run_dir / RLM_FILE).exists():
+        with open(run_dir / RLM_FILE, encoding="utf-8") as handle:
+            return rlm_cells(json.load(handle))
     else:
-        raise FileNotFoundError(f"{run_dir} has neither {FINAL_FILE} nor {PARTIAL_FILE}")
+        raise FileNotFoundError(f"{run_dir} has neither {FINAL_FILE} nor {PARTIAL_FILE} nor {RLM_FILE}")
     with open(path, encoding="utf-8") as handle:
         results = json.load(handle)
     return {name: value for name, value in results.items() if not name.startswith("_")}
@@ -43,6 +97,16 @@ def mean_or_none(values: Sequence[float]) -> Optional[float]:
     if len(values) == 0:
         return None
     return sum(values) / len(values)
+
+
+def timeout_counts(pairs) -> Optional[Dict[str, object]]:
+    """How many paired RLM sessions ran out of turns in the old and the new run (None for chain cells, which have none)."""
+    if not pairs or "hit_max_turns" not in pairs[0][0]:
+        return None
+    old_timeouts = sum(1 for old, _new in pairs if old.get("hit_max_turns"))
+    new_timeouts = sum(1 for _old, new in pairs if new.get("hit_max_turns"))
+    return {"timeouts_old": old_timeouts, "timeouts_new": new_timeouts,
+            "timeout_rate_old": old_timeouts / len(pairs), "timeout_rate_new": new_timeouts / len(pairs)}
 
 
 def compare_arm(old_cell: Optional[dict], new_cell: Optional[dict]) -> Dict[str, object]:
@@ -63,6 +127,7 @@ def compare_arm(old_cell: Optional[dict], new_cell: Optional[dict]) -> Dict[str,
     test = mcnemar_test(old_samples, new_samples)
     n_correct_old = test.n_both_correct + test.n_a_only
     n_correct_new = test.n_both_correct + test.n_b_only
+    timeouts = timeout_counts(pairs)
     f1_old = [old["f1"] for old, _new in pairs if old.get("f1") is not None]
     f1_new = [new["f1"] for _old, new in pairs if new.get("f1") is not None]
     entry.update({
@@ -77,14 +142,20 @@ def compare_arm(old_cell: Optional[dict], new_cell: Optional[dict]) -> Dict[str,
         "mean_f1_old": mean_or_none(f1_old),
         "mean_f1_new": mean_or_none(f1_new),
     })
+    if timeouts is not None:
+        entry.update(timeouts)
     return entry
 
 
-def compare_runs(old_results: Dict[str, dict], new_results: Dict[str, dict], arms: Sequence[str]) -> Dict[str, dict]:
-    """compare_arm for each named arm (real, none, wrong) of the headline cell, keyed by arm name."""
+def compare_runs(old_results: Dict[str, dict], new_results: Dict[str, dict], arms: Sequence[str],
+                 arm_configs: Optional[Dict[str, str]] = None) -> Dict[str, dict]:
+    """compare_arm for each named arm of the cell, keyed by arm name.
+
+    arm_configs maps an arm name to its config (chain: CELL_ARMS, the default; RLM: RLM_ARMS)."""
+    arm_configs = arm_configs if arm_configs is not None else CELL_ARMS
     report: Dict[str, dict] = {}
     for arm in arms:
-        config = CELL_ARMS[arm]
+        config = arm_configs[arm]
         entry = compare_arm(old_results.get(config), new_results.get(config))
         entry["config"] = config
         report[arm] = entry
@@ -117,4 +188,10 @@ def format_report(report: Dict[str, dict], old_label: str, new_label: str) -> st
                      f"{format_percent(entry['mean_f1_old']):>7} {format_percent(entry['mean_f1_new']):>7}")
     lines.append("")
     lines.append("old only / new only = discordant questions: correct in that run and wrong in the other.")
+    timeout_lines = [f"{arm:<6} timeouts old {entry['timeouts_old']}/{entry['n_paired']} "
+                     f"({entry['timeout_rate_old']:.0%}), new {entry['timeouts_new']}/{entry['n_paired']} "
+                     f"({entry['timeout_rate_new']:.0%})" for arm, entry in report.items() if "timeouts_old" in entry]
+    if timeout_lines:
+        lines.append("RLM sessions that ran out of turns without answering (counted as wrong above):")
+        lines.extend(timeout_lines)
     return "\n".join(lines)

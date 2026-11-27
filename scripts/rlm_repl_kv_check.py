@@ -126,7 +126,11 @@ from lakv.qa_scoring import extract_qa_answer, exact_match_score, f1_score
 from lakv.recursive_pipeline import load_hotpotqa_structured
 from lakv.causal_audit import DiskAnswerRegionPool, DonorUnavailable, KVAuditPool
 from lakv.donor_traces import AnswerRegionSource
+from lakv.protocol import add_protocol_arguments, describe_switches, switch_names, switches_from_args
 from lakv.rlm_repl_kv import RLMKVSession
+
+D6_NOTE = ("D6: the text channel differs from the kv channels by design (the child's text is appended as stdout; no "
+           "turn marker and no cue). It is flagged and reported, not made equal.")
 
 
 CHANNEL_CHOICES = [
@@ -150,6 +154,45 @@ _CHANNEL_SPEC = {
     "kv_audit_dropped": ("kv", "dropped"),
     "kv_audit_length_matched": ("kv", "length_matched"),
 }
+
+
+def cue_variant_for(args, switches):
+    """The D5 cue variant for RLMKVSession: None keeps the old behaviour (--no_kv_decision_cue decides)."""
+    if switches.rlm_cue == "legacy":
+        return None
+    if switches.rlm_cue == "neutral" and args.no_kv_decision_cue:
+        raise ValueError("--no_kv_decision_cue conflicts with --rlm_cue neutral (it would switch the neutral cue off)")
+    return switches.rlm_cue
+
+
+def session_options(args, switches) -> dict:
+    """The protocol-dependent arguments every RLMKVSession of this run is built with (pool sessions included)."""
+    return {"kv_decision_cue": not args.no_kv_decision_cue, "cue_variant": cue_variant_for(args, switches),
+            "fix_d10": switches.fix_d10}
+
+
+def protocol_given(args, switches) -> bool:
+    """True when the user asked for any protocol option (a switch on, --protocol v2, or --rlm_cue given)."""
+    return bool(switches.enabled()) or args.protocol != "v1" or args.rlm_cue is not None
+
+
+def timeout_stats(records) -> dict:
+    """Sessions that ran out of turns without answering: count and rate over the scored (not skipped) sessions."""
+    scored = [record for record in records if not record.get("skipped")]
+    timeouts = sum(1 for record in scored if record.get("hit_max_turns"))
+    return {"n_timeouts": timeouts, "timeout_rate": timeouts / len(scored) if scored else 0.0}
+
+
+def saved_args(args, switches) -> dict:
+    """The arguments written into transcripts.json. Without any protocol option this is exactly what it always was."""
+    saved = dict(vars(args))
+    for name in ["protocol"] + switch_names():
+        saved.pop(name, None)
+    if saved.get("device") == "cuda":
+        saved.pop("device")
+    if protocol_given(args, switches):
+        saved["protocol_switches"] = switches.as_dict()
+    return saved
 
 
 def main():
@@ -189,9 +232,14 @@ def main():
                               "A complete pool with at least the requested number of regions is reused.")
     parser.add_argument("--audit_donor_seed", type=int, default=0,
                          help="Seed for the length-matched donor draw (per-call crc32-seeded).")
+    parser.add_argument("--device", default="cuda")
+    add_protocol_arguments(parser)
     args = parser.parse_args()
+    switches = switches_from_args(args)
+    options = session_options(args, switches)
+    print(f"[rlm_kv_check] {describe_switches(switches)}; cue variant {options['cue_variant']}")
 
-    model, tokenizer = load_model(args.model_name, device="cuda")
+    model, tokenizer = load_model(args.model_name, device=args.device)
     needs_pool = "kv_audit_mismatched" in args.channels
     needs_lm = "kv_audit_length_matched" in args.channels
     total_n = args.n + max(args.n_held_out if needs_pool else 0, args.max_pool_sessions if needs_lm else 0)
@@ -210,10 +258,10 @@ def main():
               f"(never overlapping the scored {args.n})\n{'=' * 70}")
         audit_pool = KVAuditPool(max_size_per_agent=len(held_out_data))
         pool_session = RLMKVSession(
-            model, tokenizer, device="cuda", return_channel="kv",
+            model, tokenizer, device=args.device, return_channel="kv",
             max_turns=args.max_turns, causal_audit_mode="none",
             record_audit_pool=audit_pool,
-            kv_decision_cue=not args.no_kv_decision_cue,
+            **options,
         )
         for item in held_out_data:
             pool_session.run(item["question"], item["passages"])
@@ -233,9 +281,8 @@ def main():
             print(f"{NL}{'=' * 70}{NL}Building answer-region pool: target {args.length_matched_pool_size} regions "
                   f"from up to {args.max_pool_sessions} held-out sessions -> {lm_dir}{NL}{'=' * 70}")
             pool_session = RLMKVSession(
-                model, tokenizer, device="cuda", return_channel="kv", max_turns=args.max_turns,
-                causal_audit_mode="none", record_audit_pool=lm_pool,
-                kv_decision_cue=not args.no_kv_decision_cue)
+                model, tokenizer, device=args.device, return_channel="kv", max_turns=args.max_turns,
+                causal_audit_mode="none", record_audit_pool=lm_pool, **options)
             sess_times, regions_before = [], 0
             sess_regions = []
             for j, item in enumerate(all_data[args.n:args.n + args.max_pool_sessions]):
@@ -264,13 +311,13 @@ def main():
         print(f"\n{'=' * 70}\nCHANNEL: {channel}  (return_channel={return_channel}, "
               f"causal_audit_mode={causal_audit_mode})\n{'=' * 70}")
         session = RLMKVSession(
-            model, tokenizer, device="cuda", return_channel=return_channel,
+            model, tokenizer, device=args.device, return_channel=return_channel,
             max_turns=args.max_turns, causal_audit_mode=causal_audit_mode,
             audit_pool=audit_pool if causal_audit_mode == "mismatched" else None,
             capture_confidence=args.capture_confidence,
-            kv_decision_cue=not args.no_kv_decision_cue,
             donor_source=lm_source if causal_audit_mode == "length_matched" else None,
             audit_donor_seed=args.audit_donor_seed,
+            **options,
         )
 
         n_skipped = 0
@@ -379,15 +426,23 @@ def main():
         print(f"  {channel:16s} {n_correct}/{n} EM ({100 * n_correct / max(n,1):.1f}%)  mean F1={mean_f1:.3f}{conf_str}")
 
     out_path = out_dir / "transcripts.json"
+    saved_summary = {
+        c: {"n_correct": nc, "n": n, "mean_f1": mf1, "confidence": conf}
+        for c, (nc, n, mf1, conf) in summary.items()
+    }
+    extra = {}
+    if protocol_given(args, switches):
+        # D5: the timeout rate of every channel is recorded in every cue variant; D6: the text channel is flagged.
+        for channel, entry in saved_summary.items():
+            entry.update(timeout_stats(all_records[channel]))
+        extra = {"cue_variant": options["cue_variant"] or "legacy", "flags": {"text_channel": D6_NOTE}}
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump({
-            "args": vars(args),
-            "summary": {
-                c: {"n_correct": nc, "n": n, "mean_f1": mf1, "confidence": conf}
-                for c, (nc, n, mf1, conf) in summary.items()
-            },
+            "args": saved_args(args, switches),
+            "summary": saved_summary,
             "records": all_records,
             "length_matched_pool_timing": pool_timing,
+            **extra,
         }, f, indent=2)
     print(f"\n[rlm_kv_check] full transcripts + audit logs saved to: {out_path}")
 
