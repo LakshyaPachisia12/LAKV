@@ -491,6 +491,15 @@ def is_malformed(text: str) -> bool:
     return False
 
 
+def d3_hop_counts(per_sample: List[dict]) -> Dict[str, int]:
+    """D3 only (empty without D3 data): how many relayed turns hit the token cap (and had a stop token appended), and how
+    many turns were relayed. Part of every cell summary, the running one and the completed one."""
+    if not any("d3" in sample for sample in per_sample):
+        return {}
+    return {"d3_capped_hops": sum(1 for sample in per_sample for entry in sample.get("d3", []) if entry["capped"]),
+            "d3_relayed_hops": sum(len(sample.get("d3", [])) for sample in per_sample)}
+
+
 NEWLINE_INDENT = "\n  "
 
 
@@ -1047,10 +1056,7 @@ class Evaluator:
                 "status": "running",
                 "protocol_switches_on": self.switches.enabled(),
             }
-            if any("d3" in x for x in per_sample):
-                # D3 only: how many relayed turns hit the token cap (and had a stop token appended), and how many turns.
-                summary["d3_capped_hops"] = sum(1 for x in per_sample for e in x.get("d3", []) if e["capped"])
-                summary["d3_relayed_hops"] = sum(len(x.get("d3", [])) for x in per_sample)
+            summary.update(d3_hop_counts(per_sample))
             all_results[cfg_name] = {"summary": summary, "per_sample": per_sample}
 
         try:
@@ -1234,7 +1240,8 @@ class Evaluator:
                     "n_skipped":n_skipped,"n_scored":n_eff,
                     "n_expected":n,
                     "status":"completed",
-                    "protocol_switches_on": self.switches.enabled()}
+                    "protocol_switches_on": self.switches.enabled(),
+                    **d3_hop_counts(per_sample)}
                 all_results[cfg_name] = {"summary":summary,"per_sample":per_sample}
                 _write_partial_file()
                 self._delete_finished_pools(configs_to_run, partial_path, delete_pool_after_cell)
