@@ -137,6 +137,48 @@ PROMPT_SETS: Dict[str, List[str]] = {
 # literal, so this can never silently drift from HotpotQA's own prompts.
 PROMPT_SETS["2wikimultihopqa"] = PROMPT_SETS["hotpotqa"]
 
+# Condition-invariant ("neutral") HotpotQA prompts, 2026-11-25 reassessment
+# (docs/reassessment/PROMPT_MANIFEST.md). The original Verifier/Finalizer
+# prompts assert things that are false under some audit conditions: "You
+# have access to a prior agent's draft answer" (false when dropped),
+# "supported by the context passages given" and "copied from the context"
+# (passages are absent from the receiver's own prompt under _nopass). These
+# variants make no claim about what the context holds, so the SAME prompt is
+# literally true in real / dropped / mismatched / passage-hidden arms.
+# Reasoner is unchanged: it always sees the passages and the question.
+# Additional condition only; never substituted into historical configs.
+# Known cost: "may or may not contain" can itself make a receiver more
+# sceptical of a real cache, so compare arms WITHIN a prompt set only.
+PROMPT_SETS["hotpotqa_neutral"] = [
+    PROMPT_SETS["hotpotqa"][0],
+    (
+        "You are a verification agent working on the question below. Your "
+        "context may or may not include earlier work on this question by "
+        "another agent. If it does, check that work against whatever "
+        "evidence you have and correct it if it is not supported. Then state "
+        "your answer to the question explicitly."
+    ),
+    (
+        "You are the final answer agent for the question below. Your context "
+        "may or may not include earlier reasoning by other agents. Output "
+        "exactly one line in this format: The answer is: <answer>. The "
+        "answer should be a short word or phrase, not a full sentence. Do "
+        "not add explanation or any other text."
+    ),
+]
+# The 2Wiki set is the HotpotQA set (above), so its neutral set is HotpotQA's neutral set. Protocol v2 switch D4
+# (--fix_d4) picks "<dataset>_neutral" for every arm; copied from commit 62baedf of feat/mask-relay, not merged.
+PROMPT_SETS["2wikimultihopqa_neutral"] = PROMPT_SETS["hotpotqa_neutral"]
+
+
+def neutral_prompt_set(dataset: str) -> List[str]:
+    """The neutral system prompts of `dataset` (protocol v2, D4). Only datasets with a neutral set have one."""
+    name = f"{dataset}_neutral"
+    if name not in PROMPT_SETS:
+        raise ValueError(f"--fix_d4: no neutral prompt set for dataset {dataset!r} (have: "
+                         f"{sorted(n[:-8] for n in PROMPT_SETS if n.endswith('_neutral'))})")
+    return list(PROMPT_SETS[name])
+
 
 # ─── config / result dataclasses ──────────────────────────────────────────────
 
@@ -285,6 +327,13 @@ class PipelineConfig:
     # turn is relayed together with its stop token (one extra forward pass, also for capped hops), and a prompt that
     # follows a cache is encoded without a second BOS.
     fix_d3: bool = False
+    # Protocol v2 switch D1 (docs/PROTOCOL_V2.md). Off = the old penalty scope: a hop that has no cache to continue
+    # (hop 0 always, and any receiver of the none arm) generates through model.generate() on the whole prompt, so its
+    # repetition penalty also covers the prompt and its first token is penalised. On: that hop is primed with one
+    # forward pass over its prompt and then decodes exactly like a hop that has a cache, so the penalty covers the
+    # current turn's generated tokens only and the first token is unpenalised, in every arm.
+    fix_d1_hop0: bool = False
+    fix_d1_receivers: bool = False
     # Off by default: the exemplars measurably grow the Reasoner's prompt (and
     # therefore its KV cache — Config A's KV/hop went 37.6MB -> 56.7MB with
     # this on), inflating A-E's reported transmission cost for an accuracy
@@ -414,6 +463,19 @@ class LAKVPipeline:
             self.corrector = OffsetCorrector(anchor_table=self.anchor_table)
 
         self._eos_ids = self._get_stop_token_ids()
+        self._current_agent_idx = 0   # set by run() for the hop being generated (read by the D1 scope check)
+
+    def _prime_without_cache(self) -> bool:
+        """D1: should the current hop, which has no cache to continue, prime-then-decode like a cache hop?"""
+        if self._current_agent_idx == 0:
+            return self.config.fix_d1_hop0
+        return self.config.fix_d1_receivers
+
+    def _cache_and_length(self, injected_kv_tuple: Optional[tuple]) -> Tuple[DynamicCache, int]:
+        """The cache a hop continues from and its length. No injected cache = an empty cache of length 0 (D1)."""
+        if injected_kv_tuple is None:
+            return DynamicCache(), 0
+        return self._to_dynamic_cache(injected_kv_tuple), injected_kv_tuple[0][0].shape[2]
 
     def _without_leading_bos(self, input_ids: torch.Tensor) -> torch.Tensor:
         """input_ids without a leading BOS token (D3). Unchanged for tokenizers that have no BOS (Qwen)."""
@@ -532,6 +594,7 @@ class LAKVPipeline:
         prompts = self.config.system_prompts
 
         for agent_idx in range(n_agents):
+            self._current_agent_idx = agent_idx
             input_ids = self._agent_input_ids(question, agent_idx, receiver_question=receiver_question)
 
             is_last = (agent_idx == n_agents - 1)
@@ -1067,7 +1130,7 @@ class LAKVPipeline:
         if max_new_tokens is None:
             max_new_tokens = self.config.final_max_new_tokens
 
-        if injected_kv_tuple is None:
+        if injected_kv_tuple is None and not self._prime_without_cache():
             # ── No KV injection: standard generate ───────────────────
             # repetition_penalty comes from generation_kwargs (1.05 by
             # default) — see PipelineConfig.generation_kwargs for why this
@@ -1089,8 +1152,8 @@ class LAKVPipeline:
             return self.tokenizer.decode(new_tokens, skip_special_tokens=True), confidence
 
         # ── KV injection: forward-prime then manual greedy decode ─────
-        cache = self._to_dynamic_cache(injected_kv_tuple)
-        cache_seq_len = injected_kv_tuple[0][0].shape[2]
+        # (also the path of a hop with no cache when D1 asks for the same decoding as a cache hop)
+        cache, cache_seq_len = self._cache_and_length(injected_kv_tuple)
         # Receiver prompt must start AFTER the injected cache (not at receiver_prompt_len).
         position_start = cache_seq_len + position_offset
         prompt_len = input_ids.shape[1]
@@ -1274,7 +1337,7 @@ class LAKVPipeline:
         if max_new is None:
             max_new = self.config.intermediate_max_new_tokens
 
-        if injected_kv_tuple is None:
+        if injected_kv_tuple is None and not self._prime_without_cache():
             # Nothing to inject on this hop (always true for the Reasoner,
             # agent_idx 0) — there's no foreign-prompt cache_position mismatch
             # to work around here, so the manual per-token loop below buys
@@ -1312,9 +1375,9 @@ class LAKVPipeline:
         # next_sequence_length = input_ids.shape[1] - past_key_values.get_
         # seq_length(), which goes negative here and produces garbage). So we
         # do that one forward() call ourselves, exactly as before. What
-        # happens AFTER priming is handled below. ─────────────────────────
-        cache = self._to_dynamic_cache(injected_kv_tuple)
-        cache_seq_len = injected_kv_tuple[0][0].shape[2]
+        # happens AFTER priming is handled below. A hop with no cache also
+        # comes here when D1 asks for the same decoding as a cache hop. ────
+        cache, cache_seq_len = self._cache_and_length(injected_kv_tuple)
         position_start = cache_seq_len + position_offset
         prompt_len = input_ids.shape[1]
         position_ids = torch.arange(

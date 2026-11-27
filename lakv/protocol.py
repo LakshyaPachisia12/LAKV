@@ -12,7 +12,10 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 @dataclass(frozen=True)
 class ProtocolSwitches:
-    fix_d3: bool = False   # relay the sender's stop token; no second BOS when a cache precedes a prompt
+    fix_d3: bool = False            # relay the sender's stop token; no second BOS when a cache precedes a prompt
+    fix_d1_hop0: bool = False       # repetition penalty covers the current turn's generated tokens only, at hop 0
+    fix_d1_receivers: bool = False  # the same at hops 1 and 2 (matters for arms that relay no cache, like none)
+    fix_d4: bool = False            # one neutral system prompt per hop, shared by every arm
 
     def enabled(self) -> List[str]:
         return [f.name for f in fields(self) if getattr(self, f.name)]
@@ -21,7 +24,7 @@ class ProtocolSwitches:
         return {f.name: getattr(self, f.name) for f in fields(self)}
 
 
-V2_BUNDLE: Dict[str, bool] = {"fix_d3": True}
+V2_BUNDLE: Dict[str, bool] = {"fix_d3": True, "fix_d1_hop0": True, "fix_d1_receivers": True, "fix_d4": True}
 
 
 def switch_names() -> List[str]:
@@ -41,13 +44,29 @@ def resolve_switches(protocol: str, overrides: Dict[str, Optional[bool]]) -> Pro
     return ProtocolSwitches(**values)
 
 
+def describe_switches(switches: ProtocolSwitches) -> str:
+    """One line for the start of a run: which switches are on (or that all are off, i.e. protocol v1)."""
+    enabled = switches.enabled()
+    if not enabled:
+        return "protocol switches: none on (v1 behaviour)"
+    return "protocol switches on: " + ", ".join(enabled)
+
+
 def add_protocol_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--protocol", choices=["v1", "v2"], default="v1",
                         help="v1 (default): every protocol switch off, behaviour unchanged. v2: the bundle of "
-                             "docs/PROTOCOL_V2.md (only the switches implemented so far).")
+                             "docs/PROTOCOL_V2.md (only the switches implemented so far: D3 + D1 + D4).")
     parser.add_argument("--fix_d3", action=argparse.BooleanOptionalAction, default=None,
                         help="D3: relay the sender's turn with its stop token (also for capped hops, one extra forward "
                              "pass); no second BOS in a prompt that follows a cache.")
+    parser.add_argument("--fix_d1_hop0", action=argparse.BooleanOptionalAction, default=None,
+                        help="D1, hop 0: the repetition penalty covers the current turn's generated tokens only "
+                             "(the legacy scope also covered the prompt).")
+    parser.add_argument("--fix_d1_receivers", "--fix_d1_receiver", dest="fix_d1_receivers",
+                        action=argparse.BooleanOptionalAction, default=None,
+                        help="D1, hops 1 and 2: the same scope for a receiver that has no cache (the none arm).")
+    parser.add_argument("--fix_d4", action=argparse.BooleanOptionalAction, default=None,
+                        help="D4: the neutral system prompts (PROMPT_SETS['<dataset>_neutral']) for every arm.")
 
 
 def switches_from_args(args: argparse.Namespace) -> ProtocolSwitches:

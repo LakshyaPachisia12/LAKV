@@ -303,8 +303,11 @@ def turn_boundary_problems(special_ids: Dict[str, int], full_ids: Sequence[int])
 
 
 def build_probe_pipeline(model, tokenizer, config_name: str, audit_pool=None, record_pool=None,
-                         dataset: str = "hotpotqa", as_experiment: bool = False, fix_d3: bool = False):
+                         dataset: str = "hotpotqa", as_experiment: bool = False, fix_d3: bool = False,
+                         switches=None):
     """The evaluator's own pipeline for `config_name`.
+
+    `switches` (a lakv.protocol.ProtocolSwitches) turns protocol fixes on; without it only `fix_d3` is read.
 
     as_experiment=False (the probe): tiny token budgets so a CPU run is fast, greedy, penalty 1.05.
     as_experiment=True: the pipeline exactly as the experiments built it (budgets, penalty from the preset),
@@ -318,7 +321,8 @@ def build_probe_pipeline(model, tokenizer, config_name: str, audit_pool=None, re
     if audit_pool is None and as_experiment and mode == "mismatched":
         audit_pool = KVAuditPool()
     pools = {pool_key: audit_pool} if audit_pool is not None else None
-    switches = ProtocolSwitches(fix_d3=fix_d3)
+    if switches is None:
+        switches = ProtocolSwitches(fix_d3=fix_d3)
     pipe, _kind = Evaluator(model, tokenizer, device="cpu", switches=switches)._build_pipeline(
         config_name, None, dataset=dataset, greedy=as_experiment, audit_pools=pools, record_audit_pool=record_pool)
     if not as_experiment:
@@ -329,9 +333,10 @@ def build_probe_pipeline(model, tokenizer, config_name: str, audit_pool=None, re
 
 
 def probe_arm(model, tokenizer, special_ids: Dict[str, int], question: str, config_name: str,
-              audit_pool=None, record_pool=None, fix_d3: bool = False) -> Dict[str, object]:
+              audit_pool=None, record_pool=None, fix_d3: bool = False, switches=None) -> Dict[str, object]:
     """Run one question through one arm's pipeline and describe every receiver hop."""
-    pipe = build_probe_pipeline(model, tokenizer, config_name, audit_pool, record_pool, fix_d3=fix_d3)
+    pipe = build_probe_pipeline(model, tokenizer, config_name, audit_pool, record_pool, fix_d3=fix_d3,
+                                switches=switches)
     scope = PenaltyScopeRecorder(model, pipe)
     scope.install()
     recorder = HopIds(pipe)
@@ -433,6 +438,43 @@ class HopIds:
         return out
 
 
+class HopCaches(HopIds):
+    """HopIds that also keeps the cache each hop was handed (`injected`, by hop) and each intermediate hop returned
+    (`returned`, by hop). Used by the protocol-switch tests to compare relayed caches with a plain forward pass."""
+
+    def __init__(self, pipe):
+        super().__init__(pipe)
+        self.injected: Dict[int, object] = {}
+        self.returned: Dict[int, object] = {}
+
+    def _intermediate(self, input_ids, injected_kv_tuple=None, **kwargs):
+        hop = len(self.hops)
+        self.injected[hop] = injected_kv_tuple
+        result = super()._intermediate(input_ids, injected_kv_tuple, **kwargs)
+        self.returned[hop] = result[0]
+        return result
+
+    def _final(self, input_ids, injected_kv_tuple=None, **kwargs):
+        self.injected[len(self.hops)] = injected_kv_tuple
+        return super()._final(input_ids, injected_kv_tuple, **kwargs)
+
+
+def teacher_forced_cache(pipe, ids: Sequence[int]) -> tuple:
+    """The cache of one plain forward pass over `ids`, as the pipeline's own (key, value) tuples."""
+    with torch.no_grad():
+        out = pipe.model(input_ids=torch.tensor([list(ids)]), use_cache=True)
+    return pipe._to_tuple(out.past_key_values)
+
+
+def cache_difference(cache_a: tuple, cache_b: tuple) -> float:
+    """Largest absolute difference between two caches of the same shape."""
+    worst = 0.0
+    for (key_a, value_a), (key_b, value_b) in zip(cache_a, cache_b):
+        worst = max(worst, float((key_a.float() - key_b.float()).abs().max()),
+                    float((value_a.float() - value_b.float()).abs().max()))
+    return worst
+
+
 def comparison_across_arms(probes: Dict[str, dict], key_path: Callable[[dict], object]) -> Dict[str, object]:
     """Apply `key_path` to every arm's probe and report whether all arms agree."""
     values = {arm: key_path(probe) for arm, probe in probes.items()}
@@ -441,7 +483,7 @@ def comparison_across_arms(probes: Dict[str, dict], key_path: Callable[[dict], o
 
 
 def probe_chain_arms(model, tokenizer, special_ids: Dict[str, int], questions: Sequence[str],
-                     donor_questions: Sequence[str], fix_d3: bool = False) -> Dict[str, List[dict]]:
+                     donor_questions: Sequence[str], fix_d3: bool = False, switches=None) -> Dict[str, List[dict]]:
     """Probe real, none, zeroed, random, padded and a wrong-cache stand-in for each question.
 
     Donors are real-arm runs of `donor_questions` (held out, like the experiments' donor pools). The padded
@@ -455,13 +497,14 @@ def probe_chain_arms(model, tokenizer, special_ids: Dict[str, int], questions: S
     donor_runs = []
     for donor in donor_questions:
         donor_runs.append((donor, probe_arm(model, tokenizer, special_ids, donor, ARM_CONFIGS["real"],
-                                            record_pool=pool, fix_d3=fix_d3)))
+                                            record_pool=pool, fix_d3=fix_d3, switches=switches)))
     results: Dict[str, List[dict]] = {arm: [] for arm in ("real", "none", "wrong", "zeroed", "random", "padded")}
     for position, question in enumerate(questions):
         for arm in ("real", "none", "zeroed", "random"):
-            results[arm].append(probe_arm(model, tokenizer, special_ids, question, ARM_CONFIGS[arm], fix_d3=fix_d3))
+            results[arm].append(probe_arm(model, tokenizer, special_ids, question, ARM_CONFIGS[arm], fix_d3=fix_d3,
+                                          switches=switches))
         padded = probe_arm(model, tokenizer, special_ids, question, ARM_CONFIGS["padded"], audit_pool=pool,
-                           fix_d3=fix_d3)
+                           fix_d3=fix_d3, switches=switches)
         derive_padded_streams(padded, donor_runs, special_ids)
         results["padded"].append(padded)
         results["wrong"].append(wrong_stand_in(donor_runs[position % len(donor_runs)][1],

@@ -29,6 +29,7 @@ from harness.arm_parity import (  # noqa: E402
     probe_chain_arms,
 )
 from harness.arm_parity_rlm import call_composition, marker_and_cue_tokens  # noqa: E402
+from lakv.protocol import ProtocolSwitches  # noqa: E402
 
 CACHE_ARMS = ["real", "wrong", "zeroed", "random", "padded"]
 ALL_ARMS = ["real", "none", "wrong", "zeroed", "random", "padded"]
@@ -67,6 +68,28 @@ def mistral_chain_d3():
     probes = probe_chain_arms(model, tokenizer, special, [fake_question(0)],
                               [fake_question(2), fake_question(3)], fix_d3=True)
     return SimpleNamespace(probes=probes, special=special)
+
+
+@pytest.fixture(scope="module", params=["qwen", "mistral"])
+def chain_d1(request):
+    """The same probe with both D1 switches on (docs/PROTOCOL_V2.md decision D1)."""
+    model, tokenizer, special = build_probe_context(request.param)
+    switches = ProtocolSwitches(fix_d1_hop0=True, fix_d1_receivers=True)
+    probes = probe_chain_arms(model, tokenizer, special, [fake_question(0), fake_question(1)],
+                              [fake_question(2), fake_question(3), fake_question(4)], switches=switches)
+    return SimpleNamespace(style=request.param, probes=probes, special=special)
+
+
+@pytest.fixture(scope="module", params=["qwen", "mistral"])
+def chain_d4(request):
+    """The same probe with --fix_d4 on; the system prompts are read from that pipeline's own config."""
+    model, tokenizer, special = build_probe_context(request.param)
+    switches = ProtocolSwitches(fix_d4=True)
+    probes = probe_chain_arms(model, tokenizer, special, [fake_question(0), fake_question(1)],
+                              [fake_question(2), fake_question(3), fake_question(4)], switches=switches)
+    prompts = list(build_probe_pipeline(model, tokenizer, ARM_CONFIGS["real"], as_experiment=True,
+                                        switches=switches).config.system_prompts)
+    return SimpleNamespace(style=request.param, probes=probes, special=special, system_prompts=prompts)
 
 
 def hops(chain, arm, question=0):
@@ -112,18 +135,17 @@ def test_rlm_kv_arms_append_identical_marker_and_cue_tokens():
 
 # ── D1: repetition penalty scope ────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="D1: the none arm's repetition penalty also covers the receiver's own prompt; "
-                                       "cache arms cover generated tokens only (logs/ARM_PARITY.md)")
-def test_repetition_penalty_covers_the_same_tokens_in_every_arm(chain):
+# These two pass with D1 implemented (--fix_d1_hop0 and --fix_d1_receivers). Without the switches the none arm still
+# differs; tests/test_d1_switch.py checks that.
+
+def test_repetition_penalty_covers_the_same_tokens_in_every_arm(chain_d1):
     for position in range(2):
-        covers = {arm: hops(chain, arm)[position]["penalty_scope"]["covers_receiver_prompt"] for arm in ALL_ARMS}
+        covers = {arm: hops(chain_d1, arm)[position]["penalty_scope"]["covers_receiver_prompt"] for arm in ALL_ARMS}
         assert len(set(covers.values())) == 1, covers
 
 
-@pytest.mark.xfail(strict=True, reason="D1: the first generated token is picked without any penalty in cache arms but "
-                                       "under the penalty in the none arm (logs/ARM_PARITY.md)")
-def test_first_generated_token_is_picked_under_the_same_processors_in_every_arm(chain):
-    picks = {arm: hops(chain, arm)[0]["pipeline_first_token_calls_with_no_ids_to_penalize"] for arm in ALL_ARMS}
+def test_first_generated_token_is_picked_under_the_same_processors_in_every_arm(chain_d1):
+    picks = {arm: hops(chain_d1, arm)[0]["pipeline_first_token_calls_with_no_ids_to_penalize"] for arm in ALL_ARMS}
     assert len(set(picks.values())) == 1, picks
 
 
@@ -157,12 +179,13 @@ def test_no_bos_token_sits_in_the_middle_of_a_mistral_receiver_input(mistral_cha
 
 # ── D4: prompt sentences ────────────────────────────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="D4: the Verifier and Finalizer system prompts claim context, a draft and reasoning "
-                                       "that do not exist in the none, zeroed and random arms (logs/ARM_PARITY.md)")
-def test_every_sentence_in_the_receiver_prompt_is_true_for_every_arm(chain):
+# Passes with --fix_d4 (neutral prompts). The original prompts still make false claims; tests/test_d4_switch.py checks
+# that, so this test is the proof that D4 removes them.
+
+def test_every_sentence_in_the_receiver_prompt_is_true_for_every_arm(chain_d4):
     for arm in ALL_ARMS:
-        for entry in hops(chain, arm):
-            false_sentences = false_claims_for_hop(entry, chain.system_prompts)
+        for entry in hops(chain_d4, arm):
+            false_sentences = false_claims_for_hop(entry, chain_d4.system_prompts)
             assert false_sentences == [], (arm, entry["hop"], false_sentences)
 
 

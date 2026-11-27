@@ -19,13 +19,13 @@ from typing import Dict, List, Optional
 import torch
 from tqdm import tqdm
 
-from lakv.pipeline import LAKVPipeline, PipelineConfig, PROMPT_SETS, RunResult
+from lakv.pipeline import LAKVPipeline, PipelineConfig, PROMPT_SETS, RunResult, neutral_prompt_set
 from lakv.qa_scoring import extract_qa_answer, exact_match_score, f1_score
 from lakv.causal_audit import (KVAuditPool, DiskKVAuditPool, DonorUnavailable, DONOR_SOURCE_MODES)
 from lakv.cache_corruption import (CONFIG_SUFFIX_RE, is_corruption_mode, split_maskzero,
                                    uses_length_matched_donor)
 from lakv.necessity_curve import HideSpec, make_receiver_question, split_hide_suffix
-from lakv.protocol import ProtocolSwitches
+from lakv.protocol import ProtocolSwitches, describe_switches
 
 
 TWO_AGENT_BENCH_PROMPTS = {
@@ -483,6 +483,9 @@ def is_malformed(text: str) -> bool:
 
 
 class Evaluator:
+    # Class-level default, so an Evaluator made without __init__ (tests do this) still has every switch off.
+    switches: ProtocolSwitches = ProtocolSwitches()
+
     def __init__(self, model, tokenizer, device="cuda", switches: Optional[ProtocolSwitches] = None):
         self.model = model
         self.tokenizer = tokenizer
@@ -503,6 +506,26 @@ class Evaluator:
         preset.system_prompts = list(TWO_AGENT_BENCH_PROMPTS[preset.dataset])
         preset.intermediate_max_new_tokens = 64
         preset.final_max_new_tokens = 16
+
+    def _check_resume_switches(self, all_results: Dict[str, dict]) -> None:
+        """Refuse to resume a partial run that was started with other protocol switches (cells would not be comparable).
+
+        A cell saved before switches were recorded has no list and counts as "none on" (protocol v1)."""
+        current = self.switches.enabled()
+        for cfg_name, result in all_results.items():
+            saved = result["summary"].get("protocol_switches_on", [])
+            if saved != current:
+                raise ValueError(f"cannot resume: {cfg_name} was run with switches {saved}, this run has {current}")
+
+    def _apply_protocol_switches(self, preset: PipelineConfig, arch: str) -> None:
+        """Copy the protocol switches (docs/PROTOCOL_V2.md) onto a chain pipeline's config. All off = no change."""
+        preset.fix_d3 = self.switches.fix_d3
+        preset.fix_d1_hop0 = self.switches.fix_d1_hop0
+        preset.fix_d1_receivers = self.switches.fix_d1_receivers
+        if self.switches.fix_d4:
+            if arch != "legacy":
+                raise ValueError("fix_d4 is defined for the three-agent chain (--arch legacy) only")
+            preset.system_prompts = neutral_prompt_set(preset.dataset)
 
     def _build_pipeline(self, cfg_name: str, profile_path: Optional[str], arch: str = "legacy",
                         dataset: str = "gsm8k", greedy: bool = False,
@@ -578,7 +601,7 @@ class Evaluator:
             self._apply_arch(preset, arch)
             if greedy:
                 preset.generation_kwargs = dict(preset.generation_kwargs, do_sample=False)
-            preset.fix_d3 = self.switches.fix_d3
+            self._apply_protocol_switches(preset, arch)
             pipe = LAKVPipeline(self.model, self.tokenizer, preset, self.device,
                                 custom_layer_indices=indices)
             return pipe, "multi"
@@ -620,6 +643,8 @@ class Evaluator:
                 receiver_sees_passages=receiver_sees_passages,
                 audit_donor_seed=getattr(self, "_audit_donor_seed", 0),
             )
+            if self.switches.fix_d4:
+                tcfg.system_prompts = neutral_prompt_set(dataset)
             if base_name == "text_agent_matched":
                 # Matched-budget variant (from feat/lakv_nvidia dd612b6): same
                 # final-hop token cap as the KV-relay configs (512) instead of
@@ -650,7 +675,7 @@ class Evaluator:
             preset.profile_path = profile_path
         if greedy:
             preset.generation_kwargs = dict(preset.generation_kwargs, do_sample=False)
-        preset.fix_d3 = self.switches.fix_d3
+        self._apply_protocol_switches(preset, arch)
 
         audit_pool = None
         if audit_mode == "mismatched":
@@ -798,6 +823,7 @@ class Evaluator:
         # Seed for the mismatched-condition donor draw; 0 reproduces all
         # earlier runs. Read by _build_pipeline via self._audit_donor_seed.
         self._audit_donor_seed = audit_donor_seed
+        print(f"[Evaluator] {describe_switches(self.switches)}")
         if configs_to_run is None:
             # E (layer selection + adaptive compression + anchor-table offset
             # correction) was defined in PRESETS but missing from this default
@@ -852,6 +878,7 @@ class Evaluator:
         if resume and partial_path.exists():
             with open(partial_path) as f:
                 all_results = json.load(f)
+            self._check_resume_switches(all_results)
             completed = [c for c, d in all_results.items() if d["summary"].get("status") == "completed"]
             print(f"[Evaluator] Resuming — already completed: {completed or 'none'}")
 
@@ -877,6 +904,7 @@ class Evaluator:
                     "n_samples": 0,
                     "n_expected": len(samples),
                     "status": "running",
+                    "protocol_switches_on": self.switches.enabled(),
                 }
                 all_results[cfg_name] = {"summary": summary, "per_sample": per_sample}
                 return
@@ -915,6 +943,7 @@ class Evaluator:
                 "n_skipped": n_skipped,
                 "n_expected": len(samples),
                 "status": "running",
+                "protocol_switches_on": self.switches.enabled(),
             }
             if any("d3" in x for x in per_sample):
                 # D3 only: how many relayed turns hit the token cap (and had a stop token appended), and how many turns.
@@ -1099,7 +1128,8 @@ class Evaluator:
                     "n_correct":correct,"n_samples":n,
                     "n_skipped":n_skipped,"n_scored":n_eff,
                     "n_expected":n,
-                    "status":"completed"}
+                    "status":"completed",
+                    "protocol_switches_on": self.switches.enabled()}
                 all_results[cfg_name] = {"summary":summary,"per_sample":per_sample}
                 _write_partial_file()
         except KeyboardInterrupt:
@@ -1151,6 +1181,7 @@ class Evaluator:
                 {"question":"A train travels 60 miles in 2 hours. Speed in mph?","answer":"30"},
                 {"question":"Apples cost $2 each. How much for 5?","answer":"10"}]
         samples = dataset[:n_samples]
+        print(f"[Evaluator] {describe_switches(self.switches)}")
         for cfg_name in ("A","D"):
             preset = copy.deepcopy(PRESETS[cfg_name])
             preset.dataset = dataset_name
@@ -1160,6 +1191,7 @@ class Evaluator:
                 preset.profile_path = profile_path
             if greedy:
                 preset.generation_kwargs = dict(preset.generation_kwargs, do_sample=False)
+            self._apply_protocol_switches(preset, arch)
             pipe = LAKVPipeline(self.model, self.tokenizer, preset, self.device)
             pipe.config.print_raw_outputs = print_raw_outputs
             print(f"\n{'='*60}\nSanity Check — Config {cfg_name}\n{'='*60}")

@@ -19,19 +19,10 @@ RETARGET = "retarget"
 PERMANENT = "permanent"
 
 TEST_PLAN: Dict[str, Tuple[str, str, str]] = {
-    "test_repetition_penalty_covers_the_same_tokens_in_every_arm": (
-        "Penalty applies to the current turn's generated tokens only, in every hop of every arm", FLIPS, ""),
-    "test_first_generated_token_is_picked_under_the_same_processors_in_every_arm": (
-        "Same scope for the first token in every arm", FLIPS,
-        "The test counts the pipeline's own first-token picks, a mechanism. It flips only if the none arm takes the same "
-        "prime-then-handoff path; otherwise rewrite it to compare the ids visible to the penalty at the first token."),
     "test_receiver_tokens_start_at_the_same_position_in_every_arm": (
         "Add the none_filler arm (same-length neutral filler in place of the cache)", RETARGET,
         "It compares real with the plain none arm, which is kept and still starts at position 0. Compare real with "
         "none_filler instead."),
-    "test_every_sentence_in_the_receiver_prompt_is_true_for_every_arm": (
-        "One neutral system prompt per hop, shared by all arms", FLIPS,
-        "The fixture must read the system prompts from the v2 pipeline config."),
     "test_rlm_decision_cue_is_true_in_every_kv_arm": (
         "Run all RLM arms with --no_kv_decision_cue", RETARGET,
         "With the cue off there is no sentence left to be false. Rewrite to assert that no cue token is appended in "

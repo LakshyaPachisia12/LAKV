@@ -293,7 +293,7 @@ def mode_sanity(args):
     model, tokenizer = load_model(args.model, args.device)
     split = "test" if args.dataset == "gsm8k" else "validation"
     dataset = load_dataset_samples(args.dataset, split, n=3)
-    Evaluator(model, tokenizer, device=args.device).run_sanity_check(
+    Evaluator(model, tokenizer, device=args.device, switches=switches_from_args(args)).run_sanity_check(
         profile_path=args.profile_path, dataset=dataset, arch=args.arch,
         print_raw_outputs=args.print_raw_outputs, dataset_name=args.dataset,
         greedy=args.greedy)

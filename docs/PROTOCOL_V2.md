@@ -18,7 +18,7 @@ or the whole bundle with one fix off.
 | Switch | Decision | Off (v1) | In the v2 bundle |
 |---|---|---|---|
 | `--fix_d3` | D3 | the sender's last sampled token and its stop token are not relayed; later prompts keep their BOS | on |
-| `--fix_d1_receivers` | D1, hops 1 and 2 | legacy penalty scope | on |
+| `--fix_d1_receivers` (also `--fix_d1_receiver`) | D1, hops 1 and 2 | legacy penalty scope | on |
 | `--fix_d1_hop0` | D1, hop 0 | legacy penalty scope | on |
 | `--fix_d4` | D4 | the original system prompts | on (neutral set) |
 | `--fix_d2` | D2 | no filler arms | adds the `none_filler` arms |
@@ -30,6 +30,10 @@ or the whole bundle with one fix off.
 
 Penalty 1.0 is a separate sensitivity setting (`--repetition_penalty 1.0`), not a switch.
 
+Implemented so far, and therefore what `--protocol v2` means today: **D3, D1 (both switches) and D4**. The other rows are
+still decisions only. Every run prints the list of switches that are on, first thing (`protocol switches on: ...`), and
+saves it as `protocol_switches_on` in each cell's summary. Resuming a partial run with a different list is refused.
+
 ## 2. Decisions
 
 **D3. Relay format.** The sender's turn is relayed together with its stop token. Later prompts are encoded without a
@@ -38,6 +42,8 @@ second BOS. Mistral has a BOS only at position 0.
   extra forward pass, in every arm identically. That pass also carries the sender's last sampled token, which the old
   convention never fed back, so no generated token is lost. The stop token appended is the tokenizer's own
   `eos_token_id`. The number of capped hops is logged per cell.
+- **Decided 2026-11-27:** for a capped hop the pass feeds `[last, stop]` in one forward pass, so the cache equals the text
+  stream "... last <stop>". A natural stop feeds `[stop]`; an empty generation feeds `[stop]`.
 - The prompt keeps its BOS when no cache precedes it (the none arm). When any cache precedes it, real, wrong, zeroed,
   random or padded, the BOS is dropped.
 - The stream convention changes: a relayed turn is its prompt plus all its generated tokens, stop token included. A1
@@ -50,11 +56,24 @@ setting.
 - Hop 0 and the receiver hops (1 and 2) have separate switches (`--fix_d1_hop0`, `--fix_d1_receivers`), so the parity fix
   and the hop-0 change can be separated.
 - The RLM root's session-wide penalty is unchanged.
+- **How it is implemented.** The cache arms already decode as the doc asks: one forward pass over the receiver prompt,
+  the first token picked with no penalty, then `generate()` on the generated tokens only. The hops that did not were
+  the ones with no cache to continue: hop 0 (always) and every receiver of the none arm, which went through
+  `generate()` on the whole prompt, so the penalty also covered the prompt and the first token was penalised. With the
+  switch on, such a hop is primed with one forward pass over an empty cache and decodes exactly like a cache hop.
+  `--fix_d1_hop0` does this for hop 0, `--fix_d1_receivers` for hops 1 and 2; a cache arm is not touched by either.
+- Hop 0 changes its first token (the legacy first token was penalised by the prompt), so `--fix_d1_hop0` can change
+  every arm's numbers, not only the none arm's. That is why it has its own switch.
 
 **D4. Prompts.** One neutral system prompt per hop, shared by all arms, true for every arm.
 - The v2 primary is `PROMPT_SETS["hotpotqa_neutral"]` from branch `feat/mask-relay`, commit `62baedf`. It is copied in
   with `git show`, not merged. The original prompts are the sensitivity run. Arms are compared only within one prompt
   set.
+- **Implemented as** `PROMPT_SETS["hotpotqa_neutral"]` (copied from the commit; a test compares the copy with
+  `git show`) and `PROMPT_SETS["2wikimultihopqa_neutral"]` (the same set, as 2Wiki already shares HotpotQA's). With
+  `--fix_d4` the chain pipelines, the layer ablations and the `text_agent` relay all take the neutral set, so the text
+  and cache arms share one prompt set. `single_agent` has its own one-shot prompt and keeps it. The switch is refused
+  for a dataset with no neutral set (GSM8K) and with `--arch two_agent`.
 
 **D2. A none arm with the same positions.** Add the arm `none_filler`: same-length neutral filler tokens in place of the
 cache. Keep the plain `none` arm.
@@ -136,10 +155,7 @@ keeps the difference on purpose.
 
 | Test | Runs | Decision | Fix that should flip it | Outcome | Note |
 |---|---|---|---|---|---|
-| `test_first_generated_token_is_picked_under_the_same_processors_in_every_arm` | 2 | D1 | Same scope for the first token in every arm | flips | The test counts the pipeline's own first-token picks, a mechanism. It flips only if the none arm takes the same prime-then-handoff path; otherwise rewrite it to compare the ids visible to the penalty at the first token. |
-| `test_repetition_penalty_covers_the_same_tokens_in_every_arm` | 2 | D1 | Penalty applies to the current turn's generated tokens only, in every hop of every arm | flips |  |
 | `test_receiver_tokens_start_at_the_same_position_in_every_arm` | 2 | D2 | Add the none_filler arm (same-length neutral filler in place of the cache) | retarget | It compares real with the plain none arm, which is kept and still starts at position 0. Compare real with none_filler instead. |
-| `test_every_sentence_in_the_receiver_prompt_is_true_for_every_arm` | 2 | D4 | One neutral system prompt per hop, shared by all arms | flips | The fixture must read the system prompts from the v2 pipeline config. |
 | `test_rlm_decision_cue_is_true_in_every_kv_arm` | 1 | D5 | Run all RLM arms with --no_kv_decision_cue | retarget | With the cue off there is no sentence left to be false. Rewrite to assert that no cue token is appended in any kv arm. |
 | `test_rlm_text_and_kv_arms_append_the_same_kind_of_tokens` | 1 | D6 | None. The text arm is flagged (D6) and reported | permanent | The channels differ by design (text versus cache). |
 | `test_text_relay_final_token_budget_equals_the_kv_arms` | 1 | D7 | text_agent gets the same 512-token budget | flips |  |
@@ -150,11 +166,16 @@ keeps the difference on purpose.
 | `test_child_text_cannot_reach_the_final_answer_in_a_zeroed_kv_arm` | 1 | D10 | llm_query returns a placeholder in the kv channels | flips |  |
 | `test_random_arm_noise_is_reproducible` | 1 | D11 | Seed the random arm per question | flips | The test calls apply_causal_audit directly with no generator, so the seed must be derived inside it. |
 
-Total 18 strict xfail runs: 10 flip with the decisions as written, 3 need the test retargeted, 5 stay expected failures by design.
+Total 12 strict xfail runs: 4 flip with the decisions as written, 3 need the test retargeted, 5 stay expected failures by design.
 
 Count of xfails that no decision covers: none.
 
-Implemented so far: **D3** (`--fix_d3`). Its three strict xfail runs (`test_every_relayed_sender_turn_ends_with_a_stop_token` for Qwen and Mistral, `test_no_bos_token_sits_in_the_middle_of_a_mistral_receiver_input`) now pass with the switch on and were removed from the table above; the 21 runs before D3 are now 18.
+Implemented so far: **D3** (`--fix_d3`), **D1** (`--fix_d1_hop0`, `--fix_d1_receivers`) and **D4** (`--fix_d4`). Their
+strict xfail runs now pass with the switch on and were removed from the table above: D3 three runs (21 to 18), D1 four
+(`test_repetition_penalty_covers_the_same_tokens_in_every_arm` and `test_first_generated_token_is_picked_under_the_same_processors_in_every_arm`,
+each for Qwen and Mistral), D4 two (`test_every_sentence_in_the_receiver_prompt_is_true_for_every_arm`, Qwen and Mistral);
+18 to 12 runs. With the switches off the same checks still fail, which `tests/test_d3_switch.py`, `tests/test_d1_switch.py`
+and `tests/test_d4_switch.py` assert.
 
 ## 6. Points still open
 
@@ -166,3 +187,10 @@ Implemented so far: **D3** (`--fix_d3`). Its three strict xfail runs (`test_ever
    value below 1.0 on an fp32 model should be treated as a warning even though it is not a failure.
 4. The neutral prompts shift every arm's numbers (the Finalizer loses "copied from the context"; the Verifier's task is
    weaker). Compare only within a prompt set.
+5. D1 is not applied to the text relay (`text_agent`) or the RLM; that is D7's step.
+6. D1 moves hop 0 from `model.generate()` on the whole prompt to prime-then-decode. The two paths agree on the tiny
+   test models (same hidden states, same cache); on a real model the numerics of the prefill may differ in the last
+   digits, so a v1 hop 0 and a D1 hop 0 are not guaranteed to produce the same tokens even when the penalty does not
+   change the argmax. Not measured on real weights.
+7. `skipped_questions.json` is written next to `experiment_results.json` (new file; the existing files are unchanged
+   except for the `protocol_switches_on` key in each cell summary).
