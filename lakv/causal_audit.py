@@ -32,7 +32,7 @@ import json
 import random as _random_module
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import torch
 
@@ -307,6 +307,9 @@ class DiskKVAuditPool:
 
     INDEX_NAME = "index.json"
     HOP2_ONLY_PAIR = (1, 2)   # (the agent whose cache is a prefix, the agent whose file holds it)
+    # B1 (lakv/b1.py): add() may also be given the token ids the cache stands for (`stream_ids`) and the length of those ids after a
+    # decode and encode (`text_len`); they are kept in a small sidecar file next to the cache, and in the index entry.
+    records_stream_ids = True
 
     def __init__(self, directory, hop2_only: bool = False):
         self.dir = Path(directory)
@@ -316,7 +319,7 @@ class DiskKVAuditPool:
         self.complete = False
         self.hop2_only = hop2_only
         self.n_hop2_only_fallbacks = 0
-        self._pending_hop1: Dict[str, Tuple[KVTuple, str]] = {}
+        self._pending_hop1: Dict[str, tuple] = {}
 
     # ---- persistence -------------------------------------------------
     @classmethod
@@ -351,38 +354,52 @@ class DiskKVAuditPool:
         self._write_index()
 
     # ---- building ----------------------------------------------------
-    def add(self, agent_idx: int, question_key: str, kv: KVTuple, question_text: str = "") -> None:
+    def add(self, agent_idx: int, question_key: str, kv: KVTuple, question_text: str = "",
+            stream_ids: Optional[Sequence[int]] = None, text_len: Optional[int] = None) -> None:
         entries = self._index.setdefault(agent_idx, [])
         if any(e["key"] == question_key for e in entries):
             return
         cpu_kv = tuple((k.detach().to("cpu").contiguous(), v.detach().to("cpu").contiguous())
                        for k, v in kv)
+        ids_info = (stream_ids, text_len)
         prefix_agent, holder_agent = self.HOP2_ONLY_PAIR
         if self.hop2_only and agent_idx == prefix_agent:
-            self._pending_hop1[question_key] = (cpu_kv, question_text)
+            self._pending_hop1[question_key] = (cpu_kv, question_text, ids_info)
             return
-        rel = self._write_entry(agent_idx, question_key, cpu_kv, question_text)
+        rel = self._write_entry(agent_idx, question_key, cpu_kv, question_text, ids_info)
         if self.hop2_only and agent_idx == holder_agent and question_key in self._pending_hop1:
-            prefix_kv, prefix_text = self._pending_hop1.pop(question_key)
+            prefix_kv, prefix_text, prefix_ids_info = self._pending_hop1.pop(question_key)
             if kv_is_prefix(prefix_kv, cpu_kv):
-                self._write_slice_entry(prefix_agent, question_key, prefix_kv, prefix_text, rel)
+                self._write_slice_entry(prefix_agent, question_key, prefix_kv, prefix_text, rel, prefix_ids_info)
             else:
                 self.n_hop2_only_fallbacks += 1
-                self._write_entry(prefix_agent, question_key, prefix_kv, prefix_text)
+                self._write_entry(prefix_agent, question_key, prefix_kv, prefix_text, prefix_ids_info)
         self._write_index()
 
     def _flush_pending_hop1(self) -> None:
         """Hop-1 caches whose hop-2 cache never arrived are stored on their own."""
-        for question_key, (prefix_kv, prefix_text) in list(self._pending_hop1.items()):
-            self._write_entry(self.HOP2_ONLY_PAIR[0], question_key, prefix_kv, prefix_text)
+        for question_key, (prefix_kv, prefix_text, prefix_ids_info) in list(self._pending_hop1.items()):
+            self._write_entry(self.HOP2_ONLY_PAIR[0], question_key, prefix_kv, prefix_text, prefix_ids_info)
         self._pending_hop1.clear()
+
+    def _ids_fields(self, agent_idx: int, order: int, question_key: str, ids_info) -> dict:
+        """Write the token-id sidecar of an entry (B1) and return the index fields for it; {} when no ids were given."""
+        stream_ids, text_len = ids_info if ids_info is not None else (None, None)
+        if stream_ids is None:
+            return {}
+        rel = f"hop{agent_idx}/{order:04d}_{question_key}.ids.json"
+        path = self.dir / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"stream_ids": [int(i) for i in stream_ids]}), encoding="utf-8")
+        return {"ids_path": rel, "text_len": int(text_len)}
 
     def _next_entry_order(self, agent_idx: int) -> int:
         order = self._next_order.get(agent_idx, 0)
         self._next_order[agent_idx] = order + 1
         return order
 
-    def _write_entry(self, agent_idx: int, question_key: str, cpu_kv: KVTuple, question_text: str) -> str:
+    def _write_entry(self, agent_idx: int, question_key: str, cpu_kv: KVTuple, question_text: str,
+                     ids_info=None) -> str:
         """Write one donor file and its index entry; returns the file's path relative to the pool directory."""
         order = self._next_entry_order(agent_idx)
         rel = f"hop{agent_idx}/{order:04d}_{question_key}.pt"
@@ -391,16 +408,45 @@ class DiskKVAuditPool:
         torch.save({"kv": cpu_kv}, path)
         self._index.setdefault(agent_idx, []).append(
             {"key": question_key, "text": question_text, "len": int(cpu_kv[0][0].shape[2]),
-             "order": order, "path": rel})
+             "order": order, "path": rel, **self._ids_fields(agent_idx, order, question_key, ids_info)})
         return rel
 
     def _write_slice_entry(self, agent_idx: int, question_key: str, cpu_kv: KVTuple, question_text: str,
-                           holder_rel: str) -> None:
+                           holder_rel: str, ids_info=None) -> None:
         """An index entry whose donor is the first `slice_len` positions of another entry's file (no file written)."""
         order = self._next_entry_order(agent_idx)
         self._index.setdefault(agent_idx, []).append(
             {"key": question_key, "text": question_text, "len": int(cpu_kv[0][0].shape[2]),
-             "order": order, "path": holder_rel, "slice_len": int(cpu_kv[0][0].shape[2])})
+             "order": order, "path": holder_rel, "slice_len": int(cpu_kv[0][0].shape[2]),
+             **self._ids_fields(agent_idx, order, question_key, ids_info)})
+
+    # ---- reading single entries (B1) ----------------------------------
+    def entries(self, agent_idx: int) -> List[dict]:
+        """The index entries of one hop, in pool order."""
+        return list(self._index.get(agent_idx, []))
+
+    def _entry_by_order(self, agent_idx: int, order: int) -> dict:
+        for entry in self._index.get(agent_idx, []):
+            if entry["order"] == order:
+                return entry
+        raise KeyError(f"no entry of order {order} for hop {agent_idx}")
+
+    def _load_entry_kv(self, entry: dict, device) -> KVTuple:
+        kv = torch.load(self.dir / entry["path"], map_location=device, weights_only=True)["kv"]
+        if "slice_len" in entry:
+            kv = slice_kv(kv, entry["slice_len"])
+        return kv
+
+    def load_entry_kv(self, agent_idx: int, order: int, device) -> KVTuple:
+        """The donor cache of one entry, exactly as select_length_matched would have returned it."""
+        return self._load_entry_kv(self._entry_by_order(agent_idx, order), device)
+
+    def load_entry_ids(self, agent_idx: int, order: int) -> List[int]:
+        """The token ids the cache of one entry stands for (needs a pool built with stream ids)."""
+        entry = self._entry_by_order(agent_idx, order)
+        if "ids_path" not in entry:
+            raise KeyError(f"entry {order} of hop {agent_idx} has no stream ids (the pool was built without --b1)")
+        return json.loads((self.dir / entry["ids_path"]).read_text(encoding="utf-8"))["stream_ids"]
 
     def size(self, agent_idx: int) -> int:
         return len(self._index.get(agent_idx, []))
@@ -426,10 +472,7 @@ class DiskKVAuditPool:
                 "pool_size": len(pool), "nearest_donor_cache_len": nearest, "tolerance": tolerance})
         rng = rng or _random_module
         entry = rng.choice(elig)
-        blob = torch.load(self.dir / entry["path"], map_location=device, weights_only=True)
-        kv = blob["kv"]
-        if "slice_len" in entry:
-            kv = slice_kv(kv, entry["slice_len"])
+        kv = self._load_entry_kv(entry, device)
         donor_len = int(kv[0][0].shape[2])
         extra = {"donor_prompt_len": entry["prompt_len"]} if "prompt_len" in entry else {}
         return kv, {

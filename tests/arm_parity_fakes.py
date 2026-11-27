@@ -67,7 +67,7 @@ class TemplateTokenizer:
             return {"input_ids": torch.tensor([ids])}
         return {"input_ids": ids}
 
-    def decode(self, ids, skip_special_tokens=False):
+    def decode(self, ids, skip_special_tokens=False, **_ignored):
         if hasattr(ids, "tolist"):
             ids = ids.tolist()
         reverse = {v: k for k, v in self.specials.items()}
@@ -98,3 +98,44 @@ def build_probe_context(style: str):
 
 def fake_generation_config(style: str) -> SimpleNamespace:
     return SimpleNamespace(eos_token_id=STOP_IDS[style])
+
+
+CJK_BASE = 0x4E00
+
+
+class RoundTripTokenizer(TemplateTokenizer):
+    """A TemplateTokenizer for which decode then encode gives back the same ids, for any id sequence (used by the B1 tests).
+
+    Ids 10..137 are ASCII characters, any other non-special id is its own CJK character, specials are their names; the base
+    class's decode is lossy (many ids give a space), so a random generated id would not survive a text relay."""
+
+    def _ids(self, text: str) -> List[int]:
+        ids: List[int] = []
+        for piece in self._split.split(text):
+            if piece in self.specials:
+                ids.append(self.specials[piece])
+                continue
+            for char in piece:
+                code = ord(char)
+                if code < 128:
+                    ids.append(code + CHAR_OFFSET)
+                elif CJK_BASE <= code < CJK_BASE + VOCAB:
+                    ids.append(code - CJK_BASE)
+                else:
+                    ids.append(code % 250 + CHAR_OFFSET)
+        return ids
+
+    def decode(self, ids, skip_special_tokens=False, **_ignored):
+        if hasattr(ids, "tolist"):
+            ids = ids.tolist()
+        reverse = {v: k for k, v in self.specials.items()}
+        pieces = []
+        for token_id in ids:
+            if token_id in reverse:
+                if not skip_special_tokens:
+                    pieces.append(reverse[token_id])
+            elif CHAR_OFFSET <= token_id < CHAR_OFFSET + 128:
+                pieces.append(chr(token_id - CHAR_OFFSET))
+            else:
+                pieces.append(chr(CJK_BASE + token_id))
+        return "".join(pieces)

@@ -168,3 +168,25 @@ in a text relay (measured on n=50, `logs/a1_noise_floor_20261126_111245`).
 - **Cost of two-channel eligibility:** more skipped questions; mitigated by pool 100 (or 150 if the skip rate passes 15%, flagged).
 - **Scope:** one model and dataset first (PLAN asks for 3 models, n of 300 or more); Mistral and Qwen3 pools are 26 to 28 GB even with option 1
   (`logs/POOL_DISK_OPTIONS.md`) and need the disk decision first.
+
+## 10. Step 1 as built (switch `--b1`, not in the v2 bundle)
+
+Files: `lakv/b1.py` (new), `lakv/pipeline.py` (`PipelineConfig.b1`, `relay_channel`), `lakv/causal_audit.py` (pool id sidecar, single-entry reads),
+`lakv/evaluator.py` (arm names, shared donor record, `b1_donors.json`), `lakv/protocol.py` (`--b1`), `lakv/pool_fingerprint.py`
+(`b1_stream_ids`), `harness/b1_stream_check.py` and `scripts/check_b1_streams.py`. Switches off: nothing changes (golden test passes).
+
+- **Arms:** `A_nopass_text` (real text stream) and `A_nopass_text_audit_length_matched` (wrong text stream); the cache arms are the old
+  `A_nopass` and `A_nopass_audit_length_matched`. Text arms exist for the uncompressed chain only, and need `--b1 --fix_d3`.
+- **Text stream:** receiver input = decode(stream, special tokens kept) -> encode -> the receiver's own prompt (BOS stripped). No cache is passed.
+  The receivers use the repetition penalty over their own generated tokens only (as D1 does for the none arm).
+- **Donors:** drawn once per question and hop into `b1_donors.json`, from the real CACHE arm's (cache length, re-encoded length); a donor
+  must be within 5% in both. The wrong cache arm reads the record through `RecordedDonorSource`; the wrong text arm reads the donor's token ids
+  from the pool sidecar. A question with no donor in both channels at some hop is skipped by both wrong arms. The real cache arm must run first
+  (`check_b1_order`).
+- **Pool:** with `--b1` each entry also stores its stream's token ids (small `.ids.json` next to the cache) and the re-encoded length; the
+  fingerprint carries `b1_stream_ids`, so a pool built without ids is refused, not misread. `--pool_hop2_only` keeps working (hop 1 gets its own ids).
+- **Token check (CPU, tokenizers only):** `python scripts/check_b1_streams.py`: synthetic Reasoner and Verifier turns (canonical tokenization,
+  natural stop and capped), decode then encode: 20 of 20 streams came back identical on Qwen2.5 and Mistral (5 questions, lengths 1254-1969).
+  This does NOT show that real generated ids are canonical (a model can emit a split the tokenizer would not produce from the text);
+  the pilot's `b1_relay` fields (`cache_len` vs `text_len`) measure that on real streams.
+- **Tests:** `tests/test_b1_streams.py`, `test_b1_pipeline.py`, `test_b1_experiment.py` (tiny model, fp32 and bf16), `test_b1_real_tokenizers.py`.

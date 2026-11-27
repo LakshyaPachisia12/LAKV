@@ -161,12 +161,14 @@ ARM_CONFIGS = {
     "filler_a": "A_nopass_audit_filler_a",
     "filler_b": "A_nopass_audit_filler_b",
     "text_real": "text_agent_nopass",
+    "stream_text_real": "A_nopass_text",
+    "stream_text_wrong": "A_nopass_text_audit_length_matched",
 }
 
 
 def build_receiver_prompts(config_name, wording):
     model = make_tiny_model(VOCAB, STOP_IDS["qwen"])
-    switches = ProtocolSwitches(fix_d4=True, d4_wording=wording, fix_d2=True)
+    switches = ProtocolSwitches(fix_d4=True, d4_wording=wording, fix_d2=True, fix_d3=True, b1=True)
     evaluator = Evaluator(model, TemplateTokenizer("qwen"), device="cpu", switches=switches)
     donor_sources = {("A_nopass", "length_matched"): object()}
     pipe, _kind = evaluator._build_pipeline(config_name, None, dataset="hotpotqa", greedy=True,

@@ -24,8 +24,9 @@ from lakv.kv_compressor import KVCompressor, KVMessage
 from lakv.offset_corrector import OffsetCorrector
 from lakv.anchor_table import AnchorTable, question_key as make_key, compute_base_kv
 from lakv.cache_corruption import hidden_mask_from_log, hidden_mask_from_ranges
-from lakv.causal_audit import KVAuditPool, apply_causal_audit
+from lakv.causal_audit import DonorUnavailable, KVAuditPool, apply_causal_audit
 from lakv.confidence import ConfidenceStats, stats_from_logits
+from lakv.b1 import hop_stream_ids, restream_ids
 from lakv.filler import FILLER_MODES, filler_token_ids
 from lakv.protocol import relay_tail, strip_leading_bos
 
@@ -384,6 +385,12 @@ class PipelineConfig:
     # Protocol v2 switch D11: the random arm's noise is seeded per (audit seed, question, hop) instead of drawn from the
     # global RNG, so a rerun gives the same noise.
     fix_d11: bool = False
+    # B1 (lakv/b1.py, logs/B1_DESIGN.md). b1: every receiver hop records the length of the stream it is handed (cache positions, and
+    # tokens after a decode and encode), and a pool pre-pass stores each relayed stream's token ids with its cache. relay_channel
+    # "text_stream": instead of a cache the receiver gets that stream decoded to text and encoded again, then its own prompt.
+    # Needs fix_d3 (the stream convention). Off / "cache" = exactly the old behaviour.
+    b1: bool = False
+    relay_channel: str = "cache"
     # Off by default: the exemplars measurably grow the Reasoner's prompt (and
     # therefore its KV cache — Config A's KV/hop went 37.6MB -> 56.7MB with
     # this on), inflating A-E's reported transmission cost for an accuracy
@@ -518,6 +525,10 @@ class LAKVPipeline:
         # filler arm, the lengths to build the filler caches with (set by the evaluator before every run()).
         self.last_run_relay_lens: List[Optional[int]] = []
         self.filler_lengths: Optional[List[Optional[int]]] = None
+        # B1: the shared donor record of the current question (hop -> entry of lakv.b1.build_donor_record), set by the evaluator
+        # before run() for the wrong arms; and, per receiver hop, the stream length in cache positions and in re-encoded tokens.
+        self.b1_donor: Optional[Dict[int, dict]] = None
+        self.last_run_b1: Dict[int, dict] = {}
 
     def _filler_cache(self, agent_idx: int) -> Optional[tuple]:
         """D2: a cache of neutral filler tokens, as long as the real arm's cache for this hop (None if that is 0)."""
@@ -537,7 +548,40 @@ class LAKVPipeline:
         """D1: should the current hop, which has no cache to continue, prime-then-decode like a cache hop?"""
         if self._current_agent_idx == 0:
             return self.config.fix_d1_hop0
+        if self.config.relay_channel == "text_stream":
+            return True   # B1: a text-stream receiver always decodes with the penalty over its own generated tokens only
         return self.config.fix_d1_receivers
+
+    def _donor_stream_ids(self, agent_idx: int) -> List[int]:
+        """B1, wrong text arm: the token ids of this hop's donor stream, from the shared donor record and the pool's sidecar."""
+        entry = (self.b1_donor or {}).get(agent_idx)
+        if entry is None:
+            raise DonorUnavailable(f"no shared donor record for hop {agent_idx}")
+        if "unavailable" in entry:
+            raise DonorUnavailable(entry["unavailable"], {"mode": "length_matched", "agent_idx": agent_idx, **entry})
+        ids = self.donor_source.pool.load_entry_ids(agent_idx, entry["order"])
+        self.last_run_audit_logs.append({
+            "agent_idx": agent_idx, "mode": "length_matched", "channel": "text_stream", "skipped": False,
+            "donor_question_key": entry["key"], "donor_pool_order": entry["order"],
+            "donor_cache_len": entry["donor_cache_len"], "donor_text_len": entry["donor_text_len"],
+            "target_cache_len": entry["target_cache_len"], "target_text_len": entry["target_text_len"],
+            "n_eligible": entry["n_eligible"], "pool_size": entry["pool_size"], "handling": "shared_donor_record"})
+        return ids
+
+    def _text_stream_input(self, agent_idx: int, prompt_ids: torch.Tensor,
+                           own_stream: Optional[List[int]]) -> Tuple[torch.Tensor, torch.Tensor]:
+        """B1: the receiver's whole input in the text-stream channel, and its own prompt alone (for the trace).
+
+        stream (the question's own, or the donor's in the wrong arm) -> decode -> encode -> then the receiver's prompt, which
+        carries no BOS of its own because the stream's first token is the sequence's BOS (D3)."""
+        if self.config.causal_audit_mode == "length_matched":
+            stream = self._donor_stream_ids(agent_idx)
+        else:
+            stream = own_stream
+        prompt = strip_leading_bos(prompt_ids[0].tolist(), self.tokenizer.bos_token_id)
+        ids = restream_ids(self.tokenizer, stream) + prompt
+        return (torch.tensor([ids], device=self.device, dtype=prompt_ids.dtype),
+                torch.tensor([prompt], device=self.device, dtype=prompt_ids.dtype))
 
     def _cache_and_length(self, injected_kv_tuple: Optional[tuple]) -> Tuple[DynamicCache, int]:
         """The cache a hop continues from and its length. No injected cache = an empty cache of length 0 (D1)."""
@@ -575,6 +619,18 @@ class LAKVPipeline:
     @staticmethod
     def _check_switch_support(config: "PipelineConfig", tokenizer) -> None:
         """Refuse protocol switches that this pipeline cannot honour (nothing is checked when every switch is off)."""
+        if config.relay_channel not in ("cache", "text_stream"):
+            raise ValueError(f"relay_channel must be 'cache' or 'text_stream', got {config.relay_channel!r}")
+        if config.b1 and not config.fix_d3:
+            raise ValueError("b1 needs fix_d3: the relayed stream is the D3 stream (stop tokens, one BOS)")
+        if config.relay_channel == "text_stream":
+            if not config.b1:
+                raise ValueError("relay_channel 'text_stream' needs b1")
+            if config.causal_audit_mode not in ("none", "length_matched"):
+                raise ValueError("a text-stream arm is the real arm or the length-matched wrong arm only, "
+                                 f"not {config.causal_audit_mode!r}")
+            if config.use_offset_correction or config.use_layer_selection or config.compression_mode != "none":
+                raise ValueError("a text-stream arm is defined for the uncompressed chain A only")
         if not config.fix_d3:
             return
         if config.use_offset_correction or config.mask_modified_positions or config.mask_region is not None:
@@ -650,6 +706,7 @@ class LAKVPipeline:
         self.last_run_audit_logs: List[dict] = []
         self.last_run_d3_log = []
         self.last_run_relay_lens = [None] * self.config.n_agents
+        self.last_run_b1 = {}
         self._run_trace = {}
 
         # Compute base KV (no-prefix) once per question for anchor table updates
@@ -662,9 +719,18 @@ class LAKVPipeline:
         n_agents = self.config.n_agents
         prompts = self.config.system_prompts
 
+        text_stream = self.config.relay_channel == "text_stream"
         for agent_idx in range(n_agents):
             self._current_agent_idx = agent_idx
             input_ids = self._agent_input_ids(question, agent_idx, receiver_question=receiver_question)
+            trace_prompt_ids: Optional[torch.Tensor] = None
+            own_stream: Optional[List[int]] = None
+            if self.config.b1 and agent_idx > 0:
+                own_stream = hop_stream_ids(self._run_trace, agent_idx, self._eos_ids, self.tokenizer.eos_token_id)
+                self.last_run_b1[agent_idx] = {"cache_len": len(own_stream),
+                                               "text_len": len(restream_ids(self.tokenizer, own_stream))}
+            if text_stream and agent_idx > 0:
+                input_ids, trace_prompt_ids = self._text_stream_input(agent_idx, input_ids, own_stream)
 
             is_last = (agent_idx == n_agents - 1)
 
@@ -688,7 +754,11 @@ class LAKVPipeline:
                 # capture the REAL relayed KV, no substitution happens here
                 # (causal_audit_mode should be "none" whenever this is set).
                 if self.record_audit_pool is not None:
-                    self.record_audit_pool.add(agent_idx, q_key, decompressed, question_text=question)
+                    if own_stream is not None and getattr(self.record_audit_pool, "records_stream_ids", False):
+                        self.record_audit_pool.add(agent_idx, q_key, decompressed, question_text=question,
+                                                   stream_ids=own_stream, text_len=self.last_run_b1[agent_idx]["text_len"])
+                    else:
+                        self.record_audit_pool.add(agent_idx, q_key, decompressed, question_text=question)
 
                 if self.config.causal_audit_mode != "none":
                     decompressed, audit_log = apply_causal_audit(
@@ -772,7 +842,7 @@ class LAKVPipeline:
                     receiver_prompt_len=input_ids.shape[1],
                     hidden_positions=hidden_now,
                 )
-                if self.config.fix_d3:
+                if self.config.fix_d3 and not text_stream:
                     raw_kv_tuple, d3_entry = self._relay_stop_token(raw_kv_tuple)
                     self.last_run_d3_log.append({"agent_idx": agent_idx, **d3_entry})
                 if hidden_now is not None:
@@ -788,11 +858,13 @@ class LAKVPipeline:
                 hop_texts.append(hop_text)
                 _inj_len_for_trace = injected_kv_tuple[0][0].shape[2] if injected_kv_tuple is not None else 0
                 self._run_trace[agent_idx] = {
-                    "prompt_ids": input_ids[0].tolist(),
+                    "prompt_ids": (trace_prompt_ids if trace_prompt_ids is not None else input_ids)[0].tolist(),
                     "gen_ids": list(self._last_generated_ids),
                     "cache_gen_len": int(raw_kv_tuple[0][0].shape[2] - _inj_len_for_trace - input_ids.shape[1]),
                 }
                 pending_position_offset = 0
+                if text_stream:
+                    continue   # B1: nothing is relayed as a cache; the next hop builds its text from the trace
 
                 # Populate anchor table with this agent's observation
                 if self.anchor_table is not None and base_kv is not None:

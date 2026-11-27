@@ -52,7 +52,7 @@ def build_fingerprint(model, tokenizer, dataset_name: str, pool_key: str, pipeli
     held_out_start is the index of the first held-out question (the number of scored questions): a pool built from
     questions 100 to 199 is not valid for a run that scores questions 0 to 299."""
     generation = dict(getattr(pipeline_config, "generation_kwargs", {}) or {})
-    return {
+    fingerprint = {
         "version": FINGERPRINT_VERSION,
         "model": getattr(getattr(model, "config", None), "_name_or_path", None),
         "dtype": str(getattr(model, "dtype", None)),
@@ -68,6 +68,9 @@ def build_fingerprint(model, tokenizer, dataset_name: str, pool_key: str, pipeli
         "held_out_start": int(held_out_start),
         "held_out_questions_digest": digest_texts(list(held_out_questions)),
     }
+    if getattr(switches, "b1", False):
+        fingerprint["b1_stream_ids"] = True   # the pool also holds each donor stream's token ids (a pool without them is refused)
+    return fingerprint
 
 
 def write_fingerprint(directory: Path, fingerprint: Dict[str, object]) -> None:

@@ -19,6 +19,7 @@ class ProtocolSwitches:
     d4_wording: str = "neutral"     # which neutral wording --fix_d4 uses: neutral (approved), b1 or b1_explicit (proposed)
     fix_d2: bool = False            # the none_filler arms exist: same-length neutral filler in place of the cache
     fix_d11: bool = False           # the random arm's noise is seeded per question and hop
+    b1: bool = False                # B1 step 1: text-stream arms (A_nopass_text...), donor ids in the pool, a shared donor record
     report_d9: bool = False         # write d9_report.json: wrong-arm skips, length ratios, real vs none on both sets
     fix_d7: bool = False            # the text relay: the kv arms' penalty, budget and penalty scope; D3's stop-token rule
     fix_d10: bool = False           # RLM kv channels: llm_query returns a placeholder, not the child's text
@@ -103,6 +104,11 @@ def add_protocol_arguments(parser: argparse.ArgumentParser) -> None:
                         help="D10 (RLM scripts only): in the kv channels llm_query returns a fixed placeholder instead of "
                              "the child's decoded text, so the root's code cannot hand the child's text to final_answer "
                              "in the zeroed or random arm. The text channel is unchanged.")
+    parser.add_argument("--b1", action=argparse.BooleanOptionalAction, default=None,
+                        help="B1 (logs/B1_DESIGN.md), step 1: allow the text-stream arms (A_nopass_text, "
+                             "A_nopass_text_audit_length_matched), store each donor stream's token ids in the pool, and draw "
+                             "the wrong arms' donors once, from the real cache arm's lengths in both channels, into a shared "
+                             "donor record (b1_donors.json). Needs --fix_d3. Not in the v2 bundle.")
     parser.add_argument("--d4_wording", choices=list(D4_WORDING_CHOICES), default=None,
                         help="Which neutral wording --fix_d4 puts on the receivers: neutral (the approved set, default), "
                              "b1 (drops 'on this question', so no arm is told its earlier context is about this question) "

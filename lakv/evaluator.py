@@ -25,6 +25,9 @@ from lakv.causal_audit import (KVAuditPool, DiskKVAuditPool, DonorUnavailable, D
 from lakv.cache_corruption import (CONFIG_SUFFIX_RE, is_corruption_mode, split_maskzero,
                                    uses_length_matched_donor)
 from lakv.necessity_curve import HideSpec, make_receiver_question, split_hide_suffix
+from lakv.anchor_table import question_key as make_question_key
+from lakv.b1 import (DonorRecordStore, RecordedDonorSource, check_b1_order, first_unavailable,
+                     split_text_stream)
 from lakv.d9_report import d9_report, format_cell
 from lakv.filler import FILLER_MODES, FILLER_SUFFIXES, check_filler_order, filler_real_config, real_arm_cache_lengths
 from lakv.pool_cleanup import delete_pool_directory
@@ -528,6 +531,31 @@ class Evaluator:
         preset.intermediate_max_new_tokens = 64
         preset.final_max_new_tokens = 16
 
+    def _b1_donor_for(self, all_results: Dict[str, dict], cfg_name: str, question: str, idx: int, donor_sources: dict,
+                      store: DonorRecordStore) -> Dict[int, dict]:
+        """B1: the shared donor record of one question for a wrong arm (cache or text).
+
+        Targets are the real cache arm's stream lengths per hop, in cache positions and re-encoded tokens; the record is drawn
+        once per question, from the pool, so the wrong cache arm and the wrong text arm carry the same donor. A question with no
+        donor in both channels at some hop is skipped by both."""
+        base, _is_text = split_text_stream(cfg_name)
+        real_config = base[: -len("_audit_length_matched")]
+        real_cell = all_results.get(real_config)
+        relay = None
+        for sample in (real_cell or {}).get("per_sample", []):
+            if sample["idx"] == idx and not sample.get("skipped") and sample.get("b1_relay") is not None:
+                relay = sample["b1_relay"]
+        if relay is None:
+            raise DonorUnavailable(f"no stream lengths recorded by the real arm {real_config} for this question")
+        targets = {int(hop): (int(entry["cache_len"]), int(entry["text_len"])) for hop, entry in relay.items()}
+        pool_key = parse_audit_config_name(base)[1]
+        pool = donor_sources[(pool_key, "length_matched")].pool
+        record = store.get_or_build(pool, make_question_key(question), targets, getattr(self, "_audit_donor_seed", 0))
+        reason = first_unavailable(record)
+        if reason is not None:
+            raise DonorUnavailable(reason, {"mode": "length_matched", "channel": "b1", "record": record})
+        return record
+
     @staticmethod
     def _filler_lengths_for(all_results: Dict[str, dict], cfg_name: str, idx: int) -> List[Optional[int]]:
         """D2: the cache length per hop of the real arm on question `idx`, for the filler arm `cfg_name`.
@@ -543,7 +571,7 @@ class Evaluator:
     def _donor_pool_key(cfg_name: str):
         """(pool key, directory mode) of the donor pool a config reads, or None. All length-matched-like arms
         (length_matched and the lm_* corruption arms) share one directory, so they share one key."""
-        _base, pool_key, mode, _nopass = parse_audit_config_name(cfg_name)
+        _base, pool_key, mode, _nopass = parse_audit_config_name(split_text_stream(cfg_name)[0])
         length_matched_like = mode == "length_matched" or uses_length_matched_donor(mode)
         if length_matched_like:
             return (pool_key, "length_matched")
@@ -605,6 +633,7 @@ class Evaluator:
         preset.fix_d1_hop0 = self.switches.fix_d1_hop0
         preset.fix_d1_receivers = self.switches.fix_d1_receivers
         preset.fix_d11 = self.switches.fix_d11
+        preset.b1 = self.switches.b1
         if self.switches.fix_d4:
             if arch != "legacy":
                 raise ValueError("fix_d4 is defined for the three-agent chain (--arch legacy) only")
@@ -644,6 +673,9 @@ class Evaluator:
         cfg_name, _hide = split_hide_suffix(cfg_name, AUDIT_MODE_SUFFIXES)
         if _hide is not None:
             validate_hide_config(cfg_name, _hide, _orig_cfg_name)
+        cfg_name, text_stream = split_text_stream(cfg_name)   # B1: "A_nopass_text[_audit_length_matched]"
+        if text_stream and not self.switches.b1:
+            raise ValueError(f"{_orig_cfg_name!r} is a B1 text-stream arm: turn on --b1")
 
         if cfg_name in ("single_agent", "single_agent_matched"):
             from lakv_v2.pipeline.single_agent import SingleAgentPipeline, SingleAgentPipelineConfig
@@ -706,6 +738,8 @@ class Evaluator:
                 raise ValueError(f"{cfg_name!r} is a D2 arm: turn on --fix_d2")
             if base_name != "A":
                 raise ValueError(f"{cfg_name!r}: filler arms are defined for the uncompressed chain A (A_nopass) only")
+        if text_stream and base_name != "A":
+            raise ValueError(f"{_orig_cfg_name!r}: text-stream arms are defined for the uncompressed chain A (A_nopass) only")
         maskzero = split_maskzero(cfg_name)[1]
         if maskzero and (base_name != "A" or not (audit_mode == "mismatched" or is_corruption_mode(audit_mode))):
             raise ValueError(f"{cfg_name!r}: _maskzero is defined only for the A chain with a corruption "
@@ -766,6 +800,8 @@ class Evaluator:
         preset.causal_audit_mode = audit_mode
         preset.mask_modified_positions = maskzero
         preset.receiver_sees_passages = receiver_sees_passages
+        if text_stream:
+            preset.relay_channel = "text_stream"
         preset.audit_donor_seed = getattr(self, "_audit_donor_seed", 0)
         self._apply_arch(preset, arch)
         if preset.use_layer_selection or preset.compression_mode == "adaptive":
@@ -825,7 +861,7 @@ class Evaluator:
         root = Path(donor_pool_dir) if donor_pool_dir else Path(out) / "audit_pool"
         needs = set()
         for c in configs_to_run:
-            _b, pool_key, mode, _np = parse_audit_config_name(c)
+            _b, pool_key, mode, _np = parse_audit_config_name(split_text_stream(c)[0])
             if mode in ("length_matched", "matched_passages", "matched_wrong_answer") or uses_length_matched_donor(mode):
                 needs.add((pool_key, mode))
         for pool_key, mode in sorted(needs):
@@ -867,7 +903,8 @@ class Evaluator:
                             print(f"  [pool] {j + 1}/{pool_size}")
                     pool.mark_complete()
                     self._created_pool_dirs[(pool_key, "length_matched")] = d
-                sources[(pool_key, mode)] = LengthMatchedSource(pool)
+                # B1: the wrong cache arm and the wrong text arm read ONE donor record (lakv/b1.py) instead of drawing donors.
+                sources[(pool_key, mode)] = RecordedDonorSource(pool) if self.switches.b1 else LengthMatchedSource(pool)
             else:
                 store = TraceStore(d)
                 print(f"[Evaluator] Generating {mode} donor traces for {pool_key!r} "
@@ -993,6 +1030,9 @@ class Evaluator:
             print(f"[Evaluator] Resuming — already completed: {completed or 'none'}")
 
         check_filler_order(configs_to_run, list(all_results))
+        if self.switches.b1:
+            check_b1_order(configs_to_run, list(all_results))
+        b1_store = DonorRecordStore()
 
         def _write_partial_file():
             with open(partial_path, "w") as f:
@@ -1002,6 +1042,8 @@ class Evaluator:
         def _write_skipped_file():
             with open(out / "skipped_questions.json", "w") as f:
                 json.dump(skipped_questions_report(all_results, len(samples)), f, indent=2, default=str)
+            if self.switches.b1 and b1_store.records:
+                b1_store.save(out / "b1_donors.json")
             if self.switches.report_d9:
                 with open(out / "d9_report.json", "w") as f:
                     json.dump(d9_report(all_results, len(samples)), f, indent=2, default=str)
@@ -1164,6 +1206,9 @@ class Evaluator:
                             hide_info = None
                             if getattr(pipe.config, "causal_audit_mode", "none") in FILLER_MODES:
                                 pipe.filler_lengths = self._filler_lengths_for(all_results, cfg_name, i)
+                            if self.switches.b1 and getattr(pipe.config, "causal_audit_mode", "none") == "length_matched":
+                                pipe.b1_donor = self._b1_donor_for(all_results, cfg_name, s["question"], i,
+                                                                   donor_sources, b1_store)
                             if hide_spec is not None:
                                 rq, hide_info = make_receiver_question(
                                     s["question"], s.get("gold_titles"), hide_spec, hide_seed)
@@ -1193,6 +1238,7 @@ class Evaluator:
                                 "audit_logs":list(getattr(pipe, "last_run_audit_logs", [])),
                                 **({"d3": list(pipe.last_run_d3_log)} if getattr(pipe, "last_run_d3_log", None) else {}),
                                 **({"relay_cache_lens": list(pipe.last_run_relay_lens)} if self.switches.fix_d2 else {}),
+                                **({"b1_relay": dict(pipe.last_run_b1)} if self.switches.b1 else {}),
                                 **({"hide": hide_info} if hide_info else {})})
                             tot_comp += r.total_compressed_mb/nh
                             tot_orig += r.total_original_mb/nh
