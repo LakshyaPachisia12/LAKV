@@ -269,21 +269,28 @@ def headline_wrong_arm_samples():
     return json.loads(path.read_text(encoding="utf-8"))[spec["config"]]["per_sample"]
 
 
-@pytest.mark.xfail(strict=True, reason="D9: the length-matched donor's length is within 5% of the real length, not equal "
-                                       "(logs/ARM_PARITY.md)")
-def test_wrong_arm_cache_length_equals_the_real_cache_length():
-    for sample in headline_wrong_arm_samples():
-        for log in sample.get("audit_logs") or []:
-            if log.get("len_ratio") is not None:
-                assert log["len_ratio"] == 1.0
+# D9 keeps the +/-5% tolerance and the skips; these two tests are now label checks: the saved wrong arm stays within the
+# tolerance, and the D9 report (lakv/d9_report.py, --report_d9) lists every question the arm skipped.
+
+def test_wrong_arm_cache_length_is_within_the_tolerance_and_labelled_as_such():
+    from lakv.d9_report import length_ratio_check
+
+    check = length_ratio_check(headline_wrong_arm_samples())
+    assert check["tolerance"] == 0.05
+    assert check["n_hops"] > 0
+    assert check["n_outside_tolerance"] == 0
 
 
-@pytest.mark.xfail(strict=True, reason="D9: questions with no donor within 5% are skipped, so the wrong arm covers fewer "
-                                       "questions than the other arms (logs/ARM_PARITY.md)")
-def test_wrong_arm_covers_every_question():
+def test_the_d9_report_lists_every_question_the_wrong_arm_skipped():
+    from lakv.d9_report import cell_report
+
     samples = headline_wrong_arm_samples()
-    skipped = [s["idx"] for s in samples if any(l.get("skipped") for l in (s.get("audit_logs") or []))]
-    assert skipped == []
+    skipped = sorted(s["idx"] for s in samples if any(l.get("skipped") for l in (s.get("audit_logs") or [])))
+    config = "A_nopass_audit_length_matched"
+    report = cell_report({config: {"per_sample": samples}}, config, n_expected=len(samples))
+    assert sorted(entry["idx"] for entry in report["skipped"]) == skipped
+    assert report["n_matched"] + report["n_skipped"] == len(samples)
+    assert all(entry["reason"] for entry in report["skipped"])
 
 
 # ── D10: the sandbox's text path ────────────────────────────────────────────

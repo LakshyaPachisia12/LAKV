@@ -30,7 +30,7 @@ or the whole bundle with one fix off.
 
 Penalty 1.0 is a separate sensitivity setting (`--repetition_penalty 1.0`), not a switch.
 
-Implemented so far, and therefore what `--protocol v2` means today: **D3, D1 (both switches), D4, D2 and D11**. The other rows are
+Implemented so far, and therefore what `--protocol v2` means today: **D3, D1 (both switches), D4, D2, D11 and the D9 report**. The other rows are
 still decisions only. Every run prints the list of switches that are on, first thing (`protocol switches on: ...`), and
 saves it as `protocol_switches_on` in each cell's summary. Resuming a partial run with a different list is refused.
 
@@ -100,6 +100,11 @@ cache. Keep the plain `none` arm.
 
 **D9. Length-matched arm.** The tolerance stays at +/-5%. The skipped questions are reported per cell. The analysis
 uses the matched subset, and real vs none is reported on the full set as well.
+- **Implemented as** `--report_d9`, output only: `d9_report.json` in the run directory (and a printout at the end of the
+  run) with, per `<base>_audit_length_matched` cell, the skipped questions and reasons, the matched question indices,
+  how many donor/real length ratios fall outside the tolerance, and real vs none (`<base>` against
+  `<base>_audit_dropped`) on the full set and on the matched subset: accuracy, discordant counts, exact McNemar p.
+  Nothing it reads or writes changes a result.
 
 **D10. Sandbox.** `llm_query` returns a placeholder in the kv channels.
 
@@ -170,11 +175,9 @@ keeps the difference on purpose.
 | `test_text_relay_final_token_budget_equals_the_kv_arms` | 1 | D7 | text_agent gets the same 512-token budget | flips |  |
 | `test_text_relay_sets_the_same_repetition_penalty_as_the_kv_arms` | 1 | D7 | text_agent gets the same penalty scope as the kv arms | flips | The test reads a repetition_penalty field on TextAgentPipelineConfig; give it that field. |
 | `test_padded_arm_donor_needs_no_cutting_or_padding` | 2 | D8 | None. The padded arm is kept only as a labelled legacy ablation | permanent | Convert to a check that the arm is labelled legacy. |
-| `test_wrong_arm_cache_length_equals_the_real_cache_length` | 1 | D9 | None. The tolerance stays at +/-5% | permanent | Convert to a check that the ratio stays within 5%. |
-| `test_wrong_arm_covers_every_question` | 1 | D9 | None. Skipped questions are reported per cell; analysis uses the matched subset | permanent | Convert to a check that the report lists the skipped questions. |
 | `test_child_text_cannot_reach_the_final_answer_in_a_zeroed_kv_arm` | 1 | D10 | llm_query returns a placeholder in the kv channels | flips |  |
 
-Total 9 strict xfail runs: 3 flip with the decisions as written, 1 need the test retargeted, 5 stay expected failures by design.
+Total 7 strict xfail runs: 3 flip with the decisions as written, 1 need the test retargeted, 3 stay expected failures by design.
 
 Count of xfails that no decision covers: none.
 
@@ -182,10 +185,10 @@ Implemented so far: **D3** (`--fix_d3`), **D1** (`--fix_d1_hop0`, `--fix_d1_rece
 (`--fix_d2`). Their strict xfail runs now pass and were removed from the table above: D3 three runs (21 to 18), D1 four
 (`test_repetition_penalty_covers_the_same_tokens_in_every_arm` and `test_first_generated_token_is_picked_under_the_same_processors_in_every_arm`,
 each for Qwen and Mistral), D4 two (`test_every_sentence_in_the_receiver_prompt_is_true_for_every_arm`, Qwen and Mistral),
-D11 one (`test_random_arm_noise_is_reproducible`), D2 two (`test_receiver_tokens_start_at_the_same_position_in_every_arm`, retargeted to real vs `none_filler` as the table
-had said, now `test_receiver_tokens_start_at_the_same_position_in_real_and_filler_arms`); 18 to 9 runs after D1, D4, D2 and
-D11. With the switches off the same checks still fail, which `tests/test_d3_switch.py`, `tests/test_d1_switch.py`,
-`tests/test_d4_switch.py`, `tests/test_d2_switch.py` and `tests/test_d11_switch.py` assert.
+D11 one (`test_random_arm_noise_is_reproducible`), D9 two (turned from expected failures into label checks: the saved wrong arm stays within the tolerance, and the report lists every skipped question), D2 two (`test_receiver_tokens_start_at_the_same_position_in_every_arm`, retargeted to real vs `none_filler` as the table
+had said, now `test_receiver_tokens_start_at_the_same_position_in_real_and_filler_arms`); 18 to 7 runs after D1, D4, D2, D11 and
+D9. With the switches off the same checks still fail, which `tests/test_d3_switch.py`, `tests/test_d1_switch.py`,
+`tests/test_d4_switch.py`, `tests/test_d2_switch.py` and `tests/test_d11_switch.py` assert (D9 has `tests/test_d9_report.py`).
 
 ## 6. Points still open
 
