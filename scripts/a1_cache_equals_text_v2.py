@@ -350,10 +350,26 @@ def penalty_scope_warning(repetition_penalty: float, switches: ProtocolSwitches)
     return None
 
 
-def read_noise_floor(noise_floor_dir: Optional[str]) -> Optional[dict]:
+def check_noise_floor_summary(summary: dict, model_name: str, source: str) -> None:
+    """Refuse a noise floor measured on another stream or for another model (SystemExit with the reason).
+
+    scripts/a1_noise_floor.py writes "stream": "d3" only when run with --fix_d3; a summary without it was measured on
+    the old stream, where Mistral prompts carry a BOS in every turn and relayed turns have no stop token."""
+    if summary.get("stream") != "d3":
+        raise SystemExit(f"{source} was made on the old stream (no stream d3 in its summary); this script gates the "
+                         f"D3 stream. Rerun scripts/a1_noise_floor.py with --fix_d3.")
+    measured_for = (summary.get("meta") or {}).get("args", {}).get("model")
+    if measured_for is not None and measured_for != model_name:
+        raise SystemExit(f"{source} was measured for {measured_for}, this run is {model_name}.")
+
+
+def read_noise_floor(noise_floor_dir: Optional[str], model_name: str) -> Optional[dict]:
     if noise_floor_dir is None:
         return None
-    return json.loads((Path(noise_floor_dir) / "summary.json").read_text(encoding="utf-8"))
+    summary_path = Path(noise_floor_dir) / "summary.json"
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    check_noise_floor_summary(summary, model_name, str(summary_path))
+    return summary
 
 
 def main():
@@ -362,6 +378,7 @@ def main():
     if not switches.fix_d3:
         raise SystemExit("this variant tests the D3 stream: leave --fix_d3 on (the default)")
     print(describe_switches(switches))
+    noise_floor = read_noise_floor(args.noise_floor_dir, args.model)
     warning = penalty_scope_warning(args.repetition_penalty, switches)
     if warning is not None:
         print(f"WARNING: {warning}")
@@ -427,7 +444,7 @@ def main():
 
     spy.uninstall()
     model_is_fp32 = next(model.parameters()).dtype == torch.float32
-    summary = summarize_v2(rows, model_is_fp32, read_noise_floor(args.noise_floor_dir))
+    summary = summarize_v2(rows, model_is_fp32, noise_floor)
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2))
     print(json.dumps(summary, indent=2))
     print(f"[a1v2] GATE {'PASSED' if summary['verdict']['passed'] else 'FAILED'} -> {out_dir}")

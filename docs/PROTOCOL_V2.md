@@ -160,6 +160,11 @@ a donor pool when the wrong arm is included.
   `docs/A1_FOLLOWUP_RULES.md` rule 3). The reason is the 7B bf16 Qwen2.5 run, which failed the frozen answer-agreement
   threshold at 0.92 with zero continuity or length problems and decisive top-1 agreement of 0.9996
   (`logs/A1_FOLLOWUP.md`).
+- **The noise floor for the A1 v2 variant** is measured with `scripts/a1_noise_floor.py --fix_d3`, which uses the same D3
+  stream and the same text chain as `scripts/a1_cache_equals_text_v2.py`; its summary then carries `"stream": "d3"`, and the
+  v2 script refuses a noise-floor directory without it (or one made for another model). Rule 3 of the old noise floor is
+  only evaluated against a gate of the same model, and never with `--fix_d3` (the saved gate is on the old stream);
+  otherwise it is skipped and the output says so.
 
 ## 5. The strict xfails and the decisions that cover them
 
