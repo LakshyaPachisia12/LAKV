@@ -35,6 +35,23 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 from lakv.protocol import add_protocol_arguments, switches_from_args
 
 
+def add_penalty_argument(parser) -> None:
+    parser.add_argument("--repetition_penalty", type=float, default=None,
+                        help="Set the repetition penalty of the chain preset ('A': every A_nopass... arm) for this run. "
+                             "Default: not set, the preset's own 1.05. Refused if a config is not built from 'A'.")
+
+
+def apply_penalty_from_args(args) -> None:
+    """--repetition_penalty: check the configs, then set the penalty on the chain preset (before metadata is written)."""
+    from lakv.evaluator import PRESETS
+    from lakv.penalty_override import apply_repetition_penalty, check_penalty_configs
+
+    value = getattr(args, "repetition_penalty", None)
+    check_penalty_configs(getattr(args, "configs", []), value)
+    if apply_repetition_penalty(PRESETS, value):
+        print(f"[run] repetition_penalty set to {value} on the chain preset 'A'")
+
+
 def _timestamp() -> str:
     return datetime.now().strftime("%Y%m%d_%H%M%S")
 
@@ -301,6 +318,7 @@ def mode_sanity(args):
 
 def mode_experiment(args):
     from lakv.evaluator import Evaluator
+    apply_penalty_from_args(args)
     if not args.profile_path:
         raise ValueError("--profile_path is required for --mode experiment.")
 
@@ -429,6 +447,7 @@ def main():
                         help="Seed for the mismatched-condition donor draw (default 0 reproduces all "
                              "earlier runs). Use 1, 2, ... with separate --output_dir for a "
                              "donor-robustness check.")
+    add_penalty_argument(parser)
     add_protocol_arguments(parser)
     args = parser.parse_args()
 
