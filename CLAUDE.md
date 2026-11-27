@@ -55,6 +55,11 @@ without an attention mask over the damaged positions.
    as a result.
 10. The user runs all GPU and long-running commands. Hand back the exact
     command. CPU-only checks (tests, reading result JSON) are fine to run.
+11. Tests never use the GPU. Every pytest run sets `CUDA_VISIBLE_DEVICES` empty and deselects
+    `tests/test_cache_relay_parity.py::test_native_vs_lakv_cache_relay_parity`, the one test that loads a real
+    model on CUDA (about 14 GB). Only the user runs that test, by hand. No new test may load real weights or
+    touch CUDA; tiny random-weight models on CPU only (tokenizers may be loaded if cached, never weights).
+    A full run: `CUDA_VISIBLE_DEVICES= python -m pytest tests -q -p no:cacheprovider --deselect tests/test_cache_relay_parity.py::test_native_vs_lakv_cache_relay_parity`.
 
 ## Verified results so far (old pipeline, hidden-passage chain)
 
