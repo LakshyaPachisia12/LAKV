@@ -265,6 +265,28 @@ class NoMatchedDonor(DonorUnavailable):
     """length_matched: no pooled donor within the length tolerance."""
 
 
+def kv_is_prefix(prefix_kv: KVTuple, full_kv: KVTuple) -> bool:
+    """True when `prefix_kv` equals the first positions of `full_kv`, bit for bit, in every layer's K and V."""
+    if len(prefix_kv) != len(full_kv):
+        return False
+    prefix_len = int(prefix_kv[0][0].shape[2])
+    if prefix_len > int(full_kv[0][0].shape[2]):
+        return False
+    for (prefix_k, prefix_v), (full_k, full_v) in zip(prefix_kv, full_kv):
+        if prefix_k.dtype != full_k.dtype or prefix_v.dtype != full_v.dtype:
+            return False
+        if not torch.equal(prefix_k, full_k[:, :, :prefix_len, :]):
+            return False
+        if not torch.equal(prefix_v, full_v[:, :, :prefix_len, :]):
+            return False
+    return True
+
+
+def slice_kv(kv: KVTuple, length: int) -> KVTuple:
+    """The first `length` positions of every layer's K and V, as their own contiguous tensors."""
+    return tuple((k[:, :, :length, :].contiguous(), v[:, :, :length, :].contiguous()) for k, v in kv)
+
+
 class DiskKVAuditPool:
     """Disk-backed pool of held-out questions' real relayed caches.
 
@@ -275,16 +297,26 @@ class DiskKVAuditPool:
 
     Disk (not RAM) cost per held-out question is about 260 MB for
     Qwen2.5-7B (see docs/matched_donor_design.md); RAM is one donor at a time.
+
+    hop2_only (--pool_hop2_only, chain pools only): the cache handed to hop 2 starts with exactly the cache handed to
+    hop 1 (the Verifier continues the cache it was given), so only the hop-2 cache is written and the hop-1 donor is
+    its first `slice_len` positions. The index entries (key, length, order, their order in the list) are the same as
+    without the option, so donor choice is unchanged, and the sliced tensors are bit-for-bit the stored ones: add()
+    checks the prefix property for every chain and stores hop 1 separately (a "fallback") if it ever fails.
     """
 
     INDEX_NAME = "index.json"
+    HOP2_ONLY_PAIR = (1, 2)   # (the agent whose cache is a prefix, the agent whose file holds it)
 
-    def __init__(self, directory):
+    def __init__(self, directory, hop2_only: bool = False):
         self.dir = Path(directory)
         self.dir.mkdir(parents=True, exist_ok=True)
         self._index: Dict[int, List[dict]] = {}
         self._next_order: Dict[int, int] = {}
         self.complete = False
+        self.hop2_only = hop2_only
+        self.n_hop2_only_fallbacks = 0
+        self._pending_hop1: Dict[str, Tuple[KVTuple, str]] = {}
 
     # ---- persistence -------------------------------------------------
     @classmethod
@@ -298,13 +330,23 @@ class DiskKVAuditPool:
             pool._next_order = {a: max((e["order"] for e in v), default=-1) + 1
                                 for a, v in pool._index.items()}
             pool.complete = bool(data.get("complete", False))
+            pool.hop2_only = bool(data.get("hop2_only", False))
+            pool.n_hop2_only_fallbacks = int(data.get("n_hop2_only_fallbacks", 0))
         return pool
 
     def _write_index(self) -> None:
         (self.dir / self.INDEX_NAME).write_text(
-            json.dumps({"complete": self.complete, "index": self._index}), encoding="utf-8")
+            json.dumps({"complete": self.complete, "index": self._index, **self._hop2_only_fields()}),
+            encoding="utf-8")
+
+    def _hop2_only_fields(self) -> dict:
+        """Extra index keys, written only for a hop2_only pool so every other pool's index is unchanged."""
+        if not self.hop2_only:
+            return {}
+        return {"hop2_only": True, "n_hop2_only_fallbacks": self.n_hop2_only_fallbacks}
 
     def mark_complete(self) -> None:
+        self._flush_pending_hop1()
         self.complete = True
         self._write_index()
 
@@ -313,17 +355,52 @@ class DiskKVAuditPool:
         entries = self._index.setdefault(agent_idx, [])
         if any(e["key"] == question_key for e in entries):
             return
+        cpu_kv = tuple((k.detach().to("cpu").contiguous(), v.detach().to("cpu").contiguous())
+                       for k, v in kv)
+        prefix_agent, holder_agent = self.HOP2_ONLY_PAIR
+        if self.hop2_only and agent_idx == prefix_agent:
+            self._pending_hop1[question_key] = (cpu_kv, question_text)
+            return
+        rel = self._write_entry(agent_idx, question_key, cpu_kv, question_text)
+        if self.hop2_only and agent_idx == holder_agent and question_key in self._pending_hop1:
+            prefix_kv, prefix_text = self._pending_hop1.pop(question_key)
+            if kv_is_prefix(prefix_kv, cpu_kv):
+                self._write_slice_entry(prefix_agent, question_key, prefix_kv, prefix_text, rel)
+            else:
+                self.n_hop2_only_fallbacks += 1
+                self._write_entry(prefix_agent, question_key, prefix_kv, prefix_text)
+        self._write_index()
+
+    def _flush_pending_hop1(self) -> None:
+        """Hop-1 caches whose hop-2 cache never arrived are stored on their own."""
+        for question_key, (prefix_kv, prefix_text) in list(self._pending_hop1.items()):
+            self._write_entry(self.HOP2_ONLY_PAIR[0], question_key, prefix_kv, prefix_text)
+        self._pending_hop1.clear()
+
+    def _next_entry_order(self, agent_idx: int) -> int:
         order = self._next_order.get(agent_idx, 0)
         self._next_order[agent_idx] = order + 1
+        return order
+
+    def _write_entry(self, agent_idx: int, question_key: str, cpu_kv: KVTuple, question_text: str) -> str:
+        """Write one donor file and its index entry; returns the file's path relative to the pool directory."""
+        order = self._next_entry_order(agent_idx)
         rel = f"hop{agent_idx}/{order:04d}_{question_key}.pt"
         path = self.dir / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        cpu_kv = tuple((k.detach().to("cpu").contiguous(), v.detach().to("cpu").contiguous())
-                       for k, v in kv)
         torch.save({"kv": cpu_kv}, path)
-        entries.append({"key": question_key, "text": question_text, "len": int(kv[0][0].shape[2]),
-                        "order": order, "path": rel})
-        self._write_index()
+        self._index.setdefault(agent_idx, []).append(
+            {"key": question_key, "text": question_text, "len": int(cpu_kv[0][0].shape[2]),
+             "order": order, "path": rel})
+        return rel
+
+    def _write_slice_entry(self, agent_idx: int, question_key: str, cpu_kv: KVTuple, question_text: str,
+                           holder_rel: str) -> None:
+        """An index entry whose donor is the first `slice_len` positions of another entry's file (no file written)."""
+        order = self._next_entry_order(agent_idx)
+        self._index.setdefault(agent_idx, []).append(
+            {"key": question_key, "text": question_text, "len": int(cpu_kv[0][0].shape[2]),
+             "order": order, "path": holder_rel, "slice_len": int(cpu_kv[0][0].shape[2])})
 
     def size(self, agent_idx: int) -> int:
         return len(self._index.get(agent_idx, []))
@@ -351,6 +428,8 @@ class DiskKVAuditPool:
         entry = rng.choice(elig)
         blob = torch.load(self.dir / entry["path"], map_location=device, weights_only=True)
         kv = blob["kv"]
+        if "slice_len" in entry:
+            kv = slice_kv(kv, entry["slice_len"])
         donor_len = int(kv[0][0].shape[2])
         extra = {"donor_prompt_len": entry["prompt_len"]} if "prompt_len" in entry else {}
         return kv, {

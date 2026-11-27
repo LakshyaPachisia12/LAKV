@@ -80,3 +80,11 @@ folders (26 MB per n=300 run). Rebuilding a pool costs 100 chains x 10.03 s = 17
 
 Not verified: the real-model prefix property (only tiny models), the per-substitution prefill time, 2Wiki and RLM entry
 counts, and the free-space figure (27 GB was the figure on 2026-11-26 and the drive is shared).
+
+## 5. Status (2026-11-27)
+
+Option 1 is implemented as `--pool_hop2_only` (run.py): `DiskKVAuditPool(hop2_only=True)`; the pool index gains
+`"hop2_only": true` (a default pool's index is unchanged). Every chain's prefix property is checked bit for bit when it is
+added, and hop 1 is stored on its own if it ever fails (counted in `n_hop2_only_fallbacks`). Tiny-model tests: sliced
+donors bit-equal in fp32 and bf16, same index, same donor drawn for every draw. For real weights run
+`scripts/check_pool_prefix.py` (5 chains, then deletes only its own two directories). Not run yet.

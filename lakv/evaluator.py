@@ -733,7 +733,8 @@ class Evaluator:
         return pipe, "multi"
 
     def _build_donor_sources(self, configs_to_run, samples, dataset, n_samples, profile_path, arch,
-                             dataset_name, greedy, base_seed, out, donor_pool_dir, pool_size):
+                             dataset_name, greedy, base_seed, out, donor_pool_dir, pool_size,
+                             pool_hop2_only=False):
         """Pre-pass for the matched-donor modes (UNTESTED ON GPU).
 
         length_matched -> disk-backed pool of `pool_size` held-out questions'
@@ -773,7 +774,7 @@ class Evaluator:
                             f"length_matched needs {pool_size} held-out examples beyond n_samples={n_samples}, "
                             f"only {len(held)} available (load n_samples + {pool_size}).")
                     shutil.rmtree(d, ignore_errors=True)
-                    pool = DiskKVAuditPool(d)
+                    pool = DiskKVAuditPool(d, hop2_only=pool_hop2_only)
                     print(f"[Evaluator] Building disk-backed length_matched pool for {pool_key!r}: "
                           f"{pool_size} held-out chains -> {d}")
                     pipe, _ = self._build_pipeline(pool_key, profile_path, arch=arch, dataset=dataset_name,
@@ -841,7 +842,8 @@ class Evaluator:
                        length_matched_pool_size: int = AUDIT_LENGTH_MATCHED_POOL_SIZE,
                        donor_pool_dir: Optional[str] = None,
                        hide_seed: int = 0,
-                       dataset_provenance: Optional[dict] = None):
+                       dataset_provenance: Optional[dict] = None,
+                       pool_hop2_only: bool = False):
         # Seed for the mismatched-condition donor draw; 0 reproduces all
         # earlier runs. Read by _build_pipeline via self._audit_donor_seed.
         self._audit_donor_seed = audit_donor_seed
@@ -891,7 +893,7 @@ class Evaluator:
 
         donor_sources = self._build_donor_sources(
             configs_to_run, samples, dataset, n_samples, profile_path, arch, dataset_name, greedy,
-            audit_donor_seed, out, donor_pool_dir, length_matched_pool_size)
+            audit_donor_seed, out, donor_pool_dir, length_matched_pool_size, pool_hop2_only=pool_hop2_only)
 
         partial_path = out / "experiment_results.partial.json"
         all_results = {}

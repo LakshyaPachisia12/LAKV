@@ -368,6 +368,7 @@ def mode_experiment(args):
         donor_pool_dir=args.donor_pool_dir,
         hide_seed=args.hide_seed,
         dataset_provenance=provenance or None,
+        pool_hop2_only=getattr(args, "pool_hop2_only", False),
     )
 
 
@@ -407,6 +408,10 @@ def main():
                         help="Where the length_matched cache pool and the matched_passages / "
                              "matched_wrong_answer token-id traces are stored (default: <run dir>/audit_pool). "
                              "Point a rerun at an existing dir to reuse donors.")
+    parser.add_argument("--pool_hop2_only", action="store_true",
+                        help="Store only the hop-2 cache of each length_matched donor chain and slice the hop-1 donor "
+                             "out of it (the hop-2 cache starts with the hop-1 cache). About 48%% less pool disk, "
+                             "same donor choices, same tensors. See logs/POOL_DISK_OPTIONS.md, option 1.")
     parser.add_argument("--hide_seed", type=int, default=0,
                         help="Seed (zlib.crc32) for which passages the *_hide<PCT> / *_hidegold<G> configs hide. "
                              "Identical for the real and dropped arms. Default 0; use 1 for the seed-sensitivity pair.")
