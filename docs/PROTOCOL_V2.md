@@ -194,3 +194,9 @@ and `tests/test_d4_switch.py` assert.
    change the argmax. Not measured on real weights.
 7. `skipped_questions.json` is written next to `experiment_results.json` (new file; the existing files are unchanged
    except for the `protocol_switches_on` key in each cell summary).
+8. The A1 v2 text arm (`model.generate()` on the whole text) still penalises the whole text, while the cache arm
+   penalises generated tokens only. It matters only when D1 is on with a penalty other than 1.0, and it is left open.
+   If v2 uses penalty 1.0 in every arm, D1 and the text-arm scope issue become moot; decide after the penalty-1.0
+   rerun reports its capped-hop count.
+9. `single_agent` keeps its own prompt under `--fix_d4`, so a `single_agent` number must not be compared with a v2 cell
+   without saying so.
