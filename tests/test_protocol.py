@@ -121,22 +121,46 @@ def test_strip_leading_bos_without_a_bos_id_changes_nothing():
 
 # ── D1 and D4 switches, and the v2 bundle ───────────────────────────────────
 
-def test_the_v2_bundle_is_d3_d1_d4_and_d2():
+def test_the_v2_bundle_is_every_implemented_decision():
     assert V2_BUNDLE == {"fix_d3": True, "fix_d1_hop0": True, "fix_d1_receivers": True, "fix_d4": True,
-                         "fix_d2": True, "fix_d11": True, "report_d9": True}
-    assert resolve_switches("v2", {}).enabled() == ["fix_d3", "fix_d1_hop0", "fix_d1_receivers", "fix_d4", "fix_d2", "fix_d11",
-                                                           "report_d9"]
+                         "fix_d2": True, "fix_d11": True, "report_d9": True, "rlm_cue": "none"}
+    assert resolve_switches("v2", {}).enabled() == list(V2_BUNDLE)
+
+
+def test_rlm_cue_is_a_switch_only_when_it_is_not_legacy():
+    assert ProtocolSwitches().enabled() == []
+    assert ProtocolSwitches(rlm_cue="none").enabled() == ["rlm_cue"]
+    assert ProtocolSwitches(rlm_cue="neutral").enabled() == ["rlm_cue"]
+    assert ProtocolSwitches(rlm_cue="legacy").enabled() == []
+
+
+def test_rlm_cue_values_are_checked_and_chosen_on_the_command_line():
+    with pytest.raises(ValueError, match="rlm_cue"):
+        resolve_switches("v1", {"rlm_cue": "loud"})
+    assert switches_from_args(parse(["--rlm_cue", "neutral"])).rlm_cue == "neutral"
+    assert switches_from_args(parse(["--protocol", "v2"])).rlm_cue == "none"
+    assert switches_from_args(parse(["--protocol", "v2", "--rlm_cue", "legacy"])).rlm_cue == "legacy"
+    assert switches_from_args(parse([])).rlm_cue == "legacy"
+
+
+def test_describe_switches_shows_the_value_of_rlm_cue():
+    from lakv.protocol import describe_switches
+
+    assert describe_switches(ProtocolSwitches(fix_d3=True, rlm_cue="neutral")) == (
+        "protocol switches on: fix_d3, rlm_cue=neutral")
 
 
 def test_each_new_switch_can_be_turned_on_alone_under_v1():
     for name in ("fix_d1_hop0", "fix_d1_receivers", "fix_d4", "fix_d2", "fix_d11", "report_d9"):
         assert resolve_switches("v1", {name: True}).enabled() == [name]
+    assert resolve_switches("v1", {"rlm_cue": "none"}).enabled() == ["rlm_cue"]
 
 
 def test_each_new_switch_can_be_turned_off_under_v2():
-    for name in ("fix_d1_hop0", "fix_d1_receivers", "fix_d4", "fix_d2", "fix_d11", "report_d9"):
-        enabled = resolve_switches("v2", {name: False}).enabled()
-        assert name not in enabled and len(enabled) == 6
+    for name in V2_BUNDLE:
+        off = "legacy" if name == "rlm_cue" else False
+        enabled = resolve_switches("v2", {name: off}).enabled()
+        assert name not in enabled and len(enabled) == len(V2_BUNDLE) - 1
 
 
 def test_command_line_flags_for_d1_and_d4():
@@ -151,4 +175,5 @@ def test_the_singular_spelling_of_the_receivers_flag_is_accepted():
 
 def test_command_line_v2_with_one_switch_off():
     args = parse(["--protocol", "v2", "--no-fix_d1_hop0", "--no-fix_d4"])
-    assert switches_from_args(args).enabled() == ["fix_d3", "fix_d1_receivers", "fix_d2", "fix_d11", "report_d9"]
+    expected = [name for name in V2_BUNDLE if name not in ("fix_d1_hop0", "fix_d4")]
+    assert switches_from_args(args).enabled() == expected

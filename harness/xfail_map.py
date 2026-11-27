@@ -19,10 +19,6 @@ RETARGET = "retarget"
 PERMANENT = "permanent"
 
 TEST_PLAN: Dict[str, Tuple[str, str, str]] = {
-    "test_rlm_decision_cue_is_true_in_every_kv_arm": (
-        "Run all RLM arms with --no_kv_decision_cue", RETARGET,
-        "With the cue off there is no sentence left to be false. Rewrite to assert that no cue token is appended in "
-        "any kv arm."),
     "test_rlm_text_and_kv_arms_append_the_same_kind_of_tokens": (
         "None. The text arm is flagged (D6) and reported", PERMANENT,
         "The channels differ by design (text versus cache)."),

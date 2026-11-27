@@ -22,7 +22,7 @@ or the whole bundle with one fix off.
 | `--fix_d1_hop0` | D1, hop 0 | legacy penalty scope | on |
 | `--fix_d4` | D4 | the original system prompts | on (neutral set) |
 | `--fix_d2` | D2 | no filler arms | on: the `none_filler` configs are allowed |
-| `--rlm_cue` | D5 | `legacy` | `none`; the pilot also runs `legacy` and `neutral` |
+| `--rlm_cue` | D5 | `legacy` | `none`; the pilot also runs `legacy` and `neutral` (RLM scripts only) |
 | `--fix_d7` | D7 | `text_agent` as it was | on |
 | `--fix_d10` | D10 | `llm_query` returns the child's text | on |
 | `--fix_d11` | D11 | unseeded random arm | on |
@@ -30,7 +30,7 @@ or the whole bundle with one fix off.
 
 Penalty 1.0 is a separate sensitivity setting (`--repetition_penalty 1.0`), not a switch.
 
-Implemented so far, and therefore what `--protocol v2` means today: **D3, D1 (both switches), D4, D2, D11 and the D9 report**. The other rows are
+Implemented so far, and therefore what `--protocol v2` means today: **D3, D1 (both switches), D4, D2, D11, the D9 report and D5**. The other rows are
 still decisions only. Every run prints the list of switches that are on, first thing (`protocol switches on: ...`), and
 saves it as `protocol_switches_on` in each cell's summary. Resuming a partial run with a different list is refused.
 
@@ -93,6 +93,12 @@ cache. Keep the plain `none` arm.
   wording drops the first sentence of the legacy cue and keeps its conditional: "If you now have enough information to
   answer the question, call final_answer(...) instead of checking more passages." It must be fixed before the pilot.
 - The timeout rate of every arm is recorded in every variant.
+- **Implemented as** `--rlm_cue legacy|none|neutral` on `scripts/rlm_repl_kv_check.py` and in `ProtocolSwitches.rlm_cue`
+  (default `legacy`, the old behaviour; `--protocol v2` means `none`). `RLMKVSession(cue_variant=...)` appends, after a
+  kv splice and the turn marker, the legacy cue, nothing, or `NEUTRAL_DECISION_CUE`, in every kv arm (also none, zeroed,
+  random); the text channel never gets a cue and is flagged as D6 in the saved file. With `--rlm_cue none` or `neutral`,
+  `--no_kv_decision_cue` is redundant (and refused with `neutral`). A run that names any protocol option saves
+  `timeout_rate` and `n_timeouts` for every channel and the cue variant in `transcripts.json`.
 
 **D7. Text relay.** `text_agent` gets the same penalty scope and the same token budget (512) as the kv arms.
 
@@ -175,14 +181,13 @@ keeps the difference on purpose.
 
 | Test | Runs | Decision | Fix that should flip it | Outcome | Note |
 |---|---|---|---|---|---|
-| `test_rlm_decision_cue_is_true_in_every_kv_arm` | 1 | D5 | Run all RLM arms with --no_kv_decision_cue | retarget | With the cue off there is no sentence left to be false. Rewrite to assert that no cue token is appended in any kv arm. |
 | `test_rlm_text_and_kv_arms_append_the_same_kind_of_tokens` | 1 | D6 | None. The text arm is flagged (D6) and reported | permanent | The channels differ by design (text versus cache). |
 | `test_text_relay_final_token_budget_equals_the_kv_arms` | 1 | D7 | text_agent gets the same 512-token budget | flips |  |
 | `test_text_relay_sets_the_same_repetition_penalty_as_the_kv_arms` | 1 | D7 | text_agent gets the same penalty scope as the kv arms | flips | The test reads a repetition_penalty field on TextAgentPipelineConfig; give it that field. |
 | `test_padded_arm_donor_needs_no_cutting_or_padding` | 2 | D8 | None. The padded arm is kept only as a labelled legacy ablation | permanent | Convert to a check that the arm is labelled legacy. |
 | `test_child_text_cannot_reach_the_final_answer_in_a_zeroed_kv_arm` | 1 | D10 | llm_query returns a placeholder in the kv channels | flips |  |
 
-Total 7 strict xfail runs: 3 flip with the decisions as written, 1 need the test retargeted, 3 stay expected failures by design.
+Total 6 strict xfail runs: 3 flip with the decisions as written, 0 need the test retargeted, 3 stay expected failures by design.
 
 Count of xfails that no decision covers: none.
 
@@ -190,9 +195,9 @@ Implemented so far: **D3** (`--fix_d3`), **D1** (`--fix_d1_hop0`, `--fix_d1_rece
 (`--fix_d2`). Their strict xfail runs now pass and were removed from the table above: D3 three runs (21 to 18), D1 four
 (`test_repetition_penalty_covers_the_same_tokens_in_every_arm` and `test_first_generated_token_is_picked_under_the_same_processors_in_every_arm`,
 each for Qwen and Mistral), D4 two (`test_every_sentence_in_the_receiver_prompt_is_true_for_every_arm`, Qwen and Mistral),
-D11 one (`test_random_arm_noise_is_reproducible`), D9 two (turned from expected failures into label checks: the saved wrong arm stays within the tolerance, and the report lists every skipped question), D2 two (`test_receiver_tokens_start_at_the_same_position_in_every_arm`, retargeted to real vs `none_filler` as the table
-had said, now `test_receiver_tokens_start_at_the_same_position_in_real_and_filler_arms`); 18 to 7 runs after D1, D4, D2, D11 and
-D9. With the switches off the same checks still fail, which `tests/test_d3_switch.py`, `tests/test_d1_switch.py`,
+D11 one (`test_random_arm_noise_is_reproducible`), D9 two (turned from expected failures into label checks: the saved wrong arm stays within the tolerance, and the report lists every skipped question), D5 one (`test_rlm_decision_cue_is_true_in_every_kv_arm`, retargeted as the table said to `test_no_cue_token_is_appended_in_any_kv_arm_when_the_cue_is_off`), D2 two (`test_receiver_tokens_start_at_the_same_position_in_every_arm`, retargeted to real vs `none_filler` as the table
+had said, now `test_receiver_tokens_start_at_the_same_position_in_real_and_filler_arms`); 18 to 6 runs after D1, D4, D2, D11, D9 and
+D5. With the switches off the same checks still fail, which `tests/test_d3_switch.py`, `tests/test_d1_switch.py`,
 `tests/test_d4_switch.py`, `tests/test_d2_switch.py` and `tests/test_d11_switch.py` assert (D9 has `tests/test_d9_report.py`).
 
 ## 6. Points still open

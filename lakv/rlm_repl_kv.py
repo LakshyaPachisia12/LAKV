@@ -71,6 +71,14 @@ CHILD_SYSTEM_PROMPT = (
 )
 
 
+# D5 (docs/PROTOCOL_V2.md): the cue variants. "legacy" is the sentence written out in RLMKVSession.run (kept there so the
+# arm-parity source check still finds it); "none" appends nothing; "neutral" drops the legacy cue's first sentence, which
+# claims something was added to the context (false in the none, zeroed and random arms), and keeps its conditional.
+CUE_VARIANTS = (None, "legacy", "none", "neutral")
+NEUTRAL_DECISION_CUE = ("If you now have enough information to answer the question, call final_answer(...) "
+                        "instead of checking more passages.")
+
+
 @dataclass
 class RLMKVRunResult:
     answer: Optional[str]
@@ -98,8 +106,13 @@ class RLMKVSession:
                  record_audit_pool: Optional["KVAuditPool"] = None,
                  donor_source=None,
                  audit_donor_seed: int = 0,
-                 capture_confidence: bool = False):
-        """causal_audit_mode: "none" (real child KV spliced, default) /
+                 capture_confidence: bool = False,
+                 cue_variant: Optional[str] = None):
+        """cue_variant (D5): None = the old behaviour, set by kv_decision_cue (True: the legacy cue, False: no cue).
+        "legacy" forces the legacy cue, "none" forces no cue, "neutral" appends NEUTRAL_DECISION_CUE after every kv
+        splice, in every arm. Only the kv channel ever gets a cue.
+
+        causal_audit_mode: "none" (real child KV spliced, default) /
         "zeroed" / "random" / "mismatched" / "dropped" -- substitutes the
         child's KV BEFORE it is spliced onto the root's cache, mirroring
         lakv/causal_audit.py's three-tier test applied to this session's
@@ -177,6 +190,11 @@ class RLMKVSession:
         self.audit_pool = audit_pool
         self.audit_generator = audit_generator
         self.kv_decision_cue = kv_decision_cue
+        if cue_variant not in CUE_VARIANTS:
+            raise ValueError(f"cue_variant must be one of {CUE_VARIANTS}, got {cue_variant!r}")
+        self.cue_variant = cue_variant
+        if cue_variant == "legacy":
+            self.kv_decision_cue = True
         self.record_audit_pool = record_audit_pool
         # length_matched: AnswerRegionSource over a DiskAnswerRegionPool (UNTESTED ON GPU)
         if causal_audit_mode == "length_matched" and donor_source is None:
@@ -616,7 +634,9 @@ class RLMKVSession:
                     # exactly as if this call had no KV to relay at all.
                     audit_logs.append({"agent_idx": 0, "mode": "dropped"})
                 kv, next_logits = self._extend(kv, self._turn_marker_ids())
-                if self.kv_decision_cue:
+                if self.cue_variant == "neutral":
+                    kv, next_logits = self._extend_text(kv, NEUTRAL_DECISION_CUE)
+                elif self.kv_decision_cue and self.cue_variant != "none":
                     # Real-model testing (2026-09-16) found the "kv" channel
                     # specifically prone to never stopping even after a
                     # sub-call plainly found the answer (one example made 8

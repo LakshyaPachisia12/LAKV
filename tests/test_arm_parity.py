@@ -209,15 +209,30 @@ def test_every_sentence_in_the_receiver_prompt_is_true_for_every_arm(chain_d4):
 
 # ── D5, D6: RLM context after a delegated call ──────────────────────────────
 
-@pytest.mark.xfail(strict=True, reason="D5: the decision cue 'A sub-call's answer was just added to your context above' is "
-                                       "appended in every kv arm, also none, zeroed and random (logs/ARM_PARITY.md)")
-def test_rlm_decision_cue_is_true_in_every_kv_arm():
+# D5 retargeted this test: the legacy cue claims a sub-call's answer was added to the context, which is false in the none,
+# zeroed and random arms (tests/test_d5_switch.py checks that the legacy variant is still there as the default); with the
+# cue off no cue token is appended in any kv arm, and with the neutral cue the same true sentence is appended in every arm.
+
+def test_no_cue_token_is_appended_in_any_kv_arm_when_the_cue_is_off():
+    tokenizer = TemplateTokenizer("qwen")
+    marker_cue = marker_and_cue_tokens(tokenizer, cue="none")
+    for arm in ["real", "none", "wrong", "zeroed", "random", "padded"]:
+        assert call_composition(arm, tokenizer, "Paris", None, marker_cue)["cue_tokens"] == 0, arm
+
+
+def test_the_neutral_cue_has_the_same_length_in_every_kv_arm():
+    tokenizer = TemplateTokenizer("qwen")
+    marker_cue = marker_and_cue_tokens(tokenizer, cue="neutral")
+    lengths = {arm: call_composition(arm, tokenizer, "Paris", None, marker_cue)["cue_tokens"]
+               for arm in ["real", "none", "wrong", "zeroed", "random", "padded"]}
+    assert len(set(lengths.values())) == 1 and lengths["real"] > 0
+
+
+def test_the_legacy_cue_is_appended_in_every_kv_arm_including_those_it_is_false_for():
     tokenizer = TemplateTokenizer("qwen")
     marker_cue = marker_and_cue_tokens(tokenizer)
-    for arm in ["real", "none", "wrong", "zeroed", "random", "padded"]:
-        entry = call_composition(arm, tokenizer, "Paris", None, marker_cue)
-        readable = entry["spliced_positions"] > 0 and entry["spliced_content"] not in ("zeros", "random noise")
-        assert readable, arm
+    for arm in ["none", "zeroed", "random"]:
+        assert call_composition(arm, tokenizer, "Paris", None, marker_cue)["cue_tokens"] > 0, arm
 
 
 @pytest.mark.xfail(strict=True, reason="D6: the text arm appends the child's answer as text and no turn marker or cue; "

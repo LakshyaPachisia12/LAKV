@@ -10,11 +10,14 @@ import textwrap
 from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional, Sequence
 
+from lakv.rlm_repl_kv import NEUTRAL_DECISION_CUE
+
 # The sentence lakv/rlm_repl_kv.py appends after every kv-channel splice (see tests for the source check).
 RLM_KV_DECISION_CUE = (
     "A sub-call's answer was just added to your context above. If you now have enough information "
     "to answer the question, call final_answer(...) instead of checking more passages."
 )
+CUE_TEXTS = {"legacy": RLM_KV_DECISION_CUE, "none": "", "neutral": NEUTRAL_DECISION_CUE}
 CODE_BLOCK = re.compile(r"```(?:python)?\s*\n(.*?)```", re.S)
 LLM_QUERY_ASSIGNMENT = re.compile(r"(\w+)\s*=\s*llm_query\s*\(")
 
@@ -48,10 +51,11 @@ def token_ids_of(tokenizer, text: str) -> List[int]:
     return tokenizer(text, add_special_tokens=False)["input_ids"]
 
 
-def marker_and_cue_tokens(tokenizer) -> Dict[str, object]:
+def marker_and_cue_tokens(tokenizer, cue: str = "legacy") -> Dict[str, object]:
+    """Token counts of the turn marker and of the cue variant `cue` (legacy, none or neutral; D5)."""
     marker = turn_marker_text(tokenizer)
     return {"marker_text": marker, "marker_tokens": len(token_ids_of(tokenizer, marker)),
-            "cue_tokens": len(token_ids_of(tokenizer, RLM_KV_DECISION_CUE))}
+            "cue_tokens": len(token_ids_of(tokenizer, CUE_TEXTS[cue]))}
 
 
 def delegating_sessions(records: Sequence[dict], n: int) -> List[dict]:

@@ -19,9 +19,11 @@ class ProtocolSwitches:
     fix_d2: bool = False            # the none_filler arms exist: same-length neutral filler in place of the cache
     fix_d11: bool = False           # the random arm's noise is seeded per question and hop
     report_d9: bool = False         # write d9_report.json: wrong-arm skips, length ratios, real vs none on both sets
+    rlm_cue: str = "legacy"         # D5, RLM only: the sentence after a kv splice: legacy, none or neutral
 
     def enabled(self) -> List[str]:
-        return [f.name for f in fields(self) if getattr(self, f.name)]
+        """The switches that differ from their default (off for a boolean, "legacy" for rlm_cue)."""
+        return [f.name for f in fields(self) if getattr(self, f.name) != f.default]
 
     def as_dict(self) -> Dict[str, bool]:
         return {f.name: getattr(self, f.name) for f in fields(self)}
@@ -29,7 +31,10 @@ class ProtocolSwitches:
 
 V2_BUNDLE: Dict[str, bool] = {"fix_d3": True, "fix_d1_hop0": True, "fix_d1_receivers": True, "fix_d4": True,
                              "fix_d2": True, "fix_d11": True,
-                             "report_d9": True}
+                             "report_d9": True, "rlm_cue": "none"}
+
+
+RLM_CUE_CHOICES = ("legacy", "none", "neutral")
 
 
 def switch_names() -> List[str]:
@@ -46,6 +51,8 @@ def resolve_switches(protocol: str, overrides: Dict[str, Optional[bool]]) -> Pro
             raise ValueError(f"unknown switch {name!r}")
         if value is not None:
             values[name] = value
+    if values.get("rlm_cue", "legacy") not in RLM_CUE_CHOICES:
+        raise ValueError(f"rlm_cue must be one of {RLM_CUE_CHOICES}, got {values['rlm_cue']!r}")
     return ProtocolSwitches(**values)
 
 
@@ -54,7 +61,9 @@ def describe_switches(switches: ProtocolSwitches) -> str:
     enabled = switches.enabled()
     if not enabled:
         return "protocol switches: none on (v1 behaviour)"
-    return "protocol switches on: " + ", ".join(enabled)
+    shown = [name if isinstance(getattr(switches, name), bool) else f"{name}={getattr(switches, name)}"
+             for name in enabled]
+    return "protocol switches on: " + ", ".join(shown)
 
 
 def add_protocol_arguments(parser: argparse.ArgumentParser) -> None:
@@ -79,6 +88,12 @@ def add_protocol_arguments(parser: argparse.ArgumentParser) -> None:
                         help="D9 (output only): write d9_report.json - for each length-matched arm the skipped "
                              "questions, the donor/real length ratios, and real vs none on the full set and on the "
                              "matched subset.")
+    parser.add_argument("--rlm_cue", choices=list(RLM_CUE_CHOICES), default=None,
+                        help="D5 (RLM scripts only): the sentence appended after a kv splice. legacy (default): 'A "
+                             "sub-call's answer was just added to your context above. If you now have enough "
+                             "information ...'; none: nothing; neutral: 'If you now have enough information to "
+                             "answer the question, call final_answer(...) instead of checking more passages.' (true "
+                             "in every arm). --protocol v2 means none. The text channel never gets a cue.")
     parser.add_argument("--fix_d2", action=argparse.BooleanOptionalAction, default=None,
                         help="D2: allow the none_filler arms (configs <real arm>_audit_filler_a / _filler_b): a cache "
                              "of neutral filler tokens as long as the real arm's cache for that question and hop. "
