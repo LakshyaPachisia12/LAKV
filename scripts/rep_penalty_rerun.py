@@ -59,6 +59,12 @@ def parse_args(argv=None):
     parser.add_argument("--resume_dir", default=None)
     parser.add_argument("--length_matched_pool_size", type=int, default=100)
     parser.add_argument("--donor_pool_dir", default=None)
+    parser.add_argument("--pool_hop2_only", action="store_true",
+                        help="Store only the hop-2 cache of each donor chain; hop 1 is sliced from it (about 48%% less "
+                             "pool disk, same donors). Passed through to run.py. Default off.")
+    parser.add_argument("--delete_pool_after_cell", action="store_true",
+                        help="Delete the donor pool this run built once the wrong arm is saved as completed. A pool "
+                             "reused from an earlier run is never deleted. Passed through to run.py. Default off.")
     parser.add_argument("--audit_donor_seed", type=int, default=0)
     parser.add_argument("--profile_path", default=DEFAULT_PROFILE)
     parser.add_argument("--device", default="cuda")
@@ -80,6 +86,7 @@ def make_run_args(args) -> argparse.Namespace:
         device=args.device, arch="legacy", print_raw_outputs=False, greedy=False,
         length_matched_pool_size=args.length_matched_pool_size, donor_pool_dir=args.donor_pool_dir,
         hide_seed=0, audit_donor_seed=args.audit_donor_seed, n_calibration=50,
+        pool_hop2_only=args.pool_hop2_only, delete_pool_after_cell=args.delete_pool_after_cell,
     )
 
 
