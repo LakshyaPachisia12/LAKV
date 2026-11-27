@@ -256,3 +256,14 @@ def test_synthetic_stream_has_one_stop_token_per_turn_and_one_bos(style, capped)
     if tokenizer.bos_token_id is not None:
         assert stream.count(tokenizer.bos_token_id) == 1 and stream[0] == tokenizer.bos_token_id
     assert check_stream(tokenizer, stream)["identical"]
+
+
+def test_run_metadata_describes_a_text_stream_arm_like_its_chain_and_names_the_channel():
+    from lakv.run_metadata import decoding_for_config
+
+    cache = decoding_for_config("A_nopass_audit_length_matched")
+    text = decoding_for_config("A_nopass_text_audit_length_matched")
+    assert "error" not in text and text["relay_channel"] == "text_stream"
+    assert text["audit_mode"] == "length_matched" and text["receiver_sees_passages"] is False
+    assert text["repetition_penalty"] == cache["repetition_penalty"]
+    assert "relay_channel" not in cache and "relay_channel" not in decoding_for_config("A_nopass")

@@ -107,6 +107,8 @@ def decoding_for_config(cfg_name: str) -> Dict[str, Any]:
         from lakv.evaluator import ABLATION_CONFIGS, LAYER_BAND_CONFIGS
         from lakv.evaluator import REGION_CONFIGS
         from lakv.necessity_curve import split_hide_suffix
+        from lakv.b1 import split_text_stream
+        cfg_name, text_stream = split_text_stream(cfg_name)   # B1: A_nopass_text... is the A_nopass chain with a text relay
         full_name = cfg_name
         cfg_name, hide = split_hide_suffix(cfg_name, AUDIT_MODE_SUFFIXES)   # _hide100 -> _nopass
         region_spec = REGION_CONFIGS.get(cfg_name)
@@ -147,6 +149,8 @@ def decoding_for_config(cfg_name: str) -> Dict[str, Any]:
                      repetition_penalty=p.generation_kwargs.get("repetition_penalty"))
         if region_spec:
             d["region_spec"] = region_spec
+        if text_stream:
+            d["relay_channel"] = "text_stream"
         return d
     except Exception as e:
         return {"error": f"{type(e).__name__}: {e}"}
