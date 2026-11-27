@@ -27,6 +27,7 @@ from lakv.cache_corruption import (CONFIG_SUFFIX_RE, is_corruption_mode, split_m
 from lakv.necessity_curve import HideSpec, make_receiver_question, split_hide_suffix
 from lakv.d9_report import d9_report, format_cell
 from lakv.filler import FILLER_MODES, FILLER_SUFFIXES, check_filler_order, filler_real_config, real_arm_cache_lengths
+from lakv.pool_cleanup import delete_pool_directory
 from lakv.pool_fingerprint import (PoolFingerprintError, build_fingerprint, check_pool_fingerprint,
                                    differs_only_in_donor_count, fingerprint_differences, read_fingerprint,
                                    write_fingerprint)
@@ -529,6 +530,38 @@ class Evaluator:
             raise DonorUnavailable(f"no cache length recorded by the real arm {real_config} for this question")
         return lengths
 
+    @staticmethod
+    def _donor_pool_key(cfg_name: str):
+        """(pool key, directory mode) of the donor pool a config reads, or None. All length-matched-like arms
+        (length_matched and the lm_* corruption arms) share one directory, so they share one key."""
+        _base, pool_key, mode, _nopass = parse_audit_config_name(cfg_name)
+        length_matched_like = mode == "length_matched" or uses_length_matched_donor(mode)
+        if length_matched_like:
+            return (pool_key, "length_matched")
+        if mode in ("matched_passages", "matched_wrong_answer"):
+            return (pool_key, mode)
+        return None
+
+    def _delete_finished_pools(self, configs_to_run, partial_path: Path, delete_pool_after_cell: bool) -> None:
+        """--delete_pool_after_cell: delete a pool this run built once every config that reads it is saved as completed.
+
+        "Saved" is checked on disk: the checkpoint file is read back and each of those configs must say completed. A pool
+        that was reused from an earlier run is never in `_created_pool_dirs`, so it is never deleted."""
+        created = getattr(self, "_created_pool_dirs", {})
+        if not delete_pool_after_cell or not created:
+            return
+        saved = json.loads(Path(partial_path).read_text(encoding="utf-8"))
+        for key, directory in list(created.items()):
+            users = [cfg for cfg in configs_to_run if self._donor_pool_key(cfg) == key]
+            if not users:
+                continue
+            if not all(saved.get(cfg, {}).get("summary", {}).get("status") == "completed" for cfg in users):
+                continue
+            freed = delete_pool_directory(directory)
+            del created[key]
+            print(f"[Evaluator] Deleted the pool {directory} ({freed / 1e9:.3f} GB) after {', '.join(users)} "
+                  f"completed (--delete_pool_after_cell)")
+
     def _pool_fingerprint(self, pool_key, held, pool_size, profile_path, arch, dataset_name, greedy, n_samples=0) -> dict:
         """The fingerprint of the length-matched pool this run needs (lakv/pool_fingerprint.py)."""
         pipe, _kind = self._build_pipeline(pool_key, profile_path, arch=arch, dataset=dataset_name, greedy=greedy)
@@ -770,6 +803,7 @@ class Evaluator:
         from lakv.donor_traces import (LengthMatchedSource, TraceReplaySource, TraceStore,
                                        donor_dir_name, generate_donor_traces)
         sources = {}
+        self._created_pool_dirs = {}   # pools THIS call built (never one it reused): --delete_pool_after_cell
         root = Path(donor_pool_dir) if donor_pool_dir else Path(out) / "audit_pool"
         needs = set()
         for c in configs_to_run:
@@ -814,6 +848,7 @@ class Evaluator:
                         if (j + 1) % 10 == 0:
                             print(f"  [pool] {j + 1}/{pool_size}")
                     pool.mark_complete()
+                    self._created_pool_dirs[(pool_key, "length_matched")] = d
                 sources[(pool_key, mode)] = LengthMatchedSource(pool)
             else:
                 store = TraceStore(d)
@@ -874,7 +909,8 @@ class Evaluator:
                        hide_seed: int = 0,
                        dataset_provenance: Optional[dict] = None,
                        pool_hop2_only: bool = False,
-                       accept_unfingerprinted_pool: bool = False):
+                       accept_unfingerprinted_pool: bool = False,
+                       delete_pool_after_cell: bool = False):
         # Seed for the mismatched-condition donor draw; 0 reproduces all
         # earlier runs. Read by _build_pipeline via self._audit_donor_seed.
         self._audit_donor_seed = audit_donor_seed
@@ -1201,6 +1237,7 @@ class Evaluator:
                     "protocol_switches_on": self.switches.enabled()}
                 all_results[cfg_name] = {"summary":summary,"per_sample":per_sample}
                 _write_partial_file()
+                self._delete_finished_pools(configs_to_run, partial_path, delete_pool_after_cell)
         except KeyboardInterrupt:
             print("\n[Evaluator] Interrupted. Saving partial progress...")
             _write_partial_file()

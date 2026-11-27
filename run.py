@@ -370,6 +370,7 @@ def mode_experiment(args):
         dataset_provenance=provenance or None,
         pool_hop2_only=getattr(args, "pool_hop2_only", False),
         accept_unfingerprinted_pool=getattr(args, "accept_unfingerprinted_pool", False),
+        delete_pool_after_cell=getattr(args, "delete_pool_after_cell", False),
     )
 
 
@@ -417,6 +418,10 @@ def main():
                         help="Reuse a complete length_matched pool that has no fingerprint.json (built before "
                              "fingerprints existed). Without this such a pool is refused; a pool whose fingerprint "
                              "differs from this run's is always refused.")
+    parser.add_argument("--delete_pool_after_cell", action="store_true",
+                        help="Delete a length_matched pool THIS run built once every config that reads it is saved as "
+                             "completed (checked by reading the checkpoint back). A pool reused from an earlier run is "
+                             "never deleted. Off by default.")
     parser.add_argument("--hide_seed", type=int, default=0,
                         help="Seed (zlib.crc32) for which passages the *_hide<PCT> / *_hidegold<G> configs hide. "
                              "Identical for the real and dropped arms. Default 0; use 1 for the seed-sensitivity pair.")
