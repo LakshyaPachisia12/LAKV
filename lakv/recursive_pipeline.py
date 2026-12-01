@@ -68,7 +68,7 @@ from typing import Dict, List, Optional, Tuple, Union
 import torch
 from transformers import DynamicCache
 
-from lakv.anchor_table import AnchorTable, question_key
+from lakv.anchor_table import AnchorTable, question_key, require_unscaled_rope
 from lakv.cache_corruption import is_corruption_mode, stable_seed
 from lakv.causal_audit import apply_causal_audit, KVAuditPool
 from lakv.confidence import ConfidenceStats, stats_from_logits
@@ -463,6 +463,8 @@ class RecursiveKVPipeline:
         return tuple(merged_layers)
 
     def _get_rope_theta(self) -> float:
+        """The theta used to shift cached keys, which needs unscaled RoPE."""
+        require_unscaled_rope(self.model.config)
         if hasattr(self.model.config, 'rope_theta'):
             return self.model.config.rope_theta
         if hasattr(self.model.config, 'rope_parameters'):

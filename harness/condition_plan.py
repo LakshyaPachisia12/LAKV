@@ -5,6 +5,7 @@ Pure Python: no torch, no model, no data. The dry run uses it to show what can r
 make_plan(params) returns a ConditionPlan, or raises
 - NotImplementedError when the harness cannot do what the params ask for (it never runs something else instead);
 - ValueError when the params are malformed.
+The runner also checks the model's RoPE type, from its config, before it loads any weights.
 
 Every plan uses protocol v2 (docs/PROTOCOL_V2.md).
 """
@@ -42,14 +43,6 @@ KNOWN_KEYS = {"model", "dataset", "layout", "relay", "arm", "prompt_template", "
               "thinking", "content_matched", "frac_zeroed", "mask_damaged", "hidden_gold"}
 REQUIRED_KEYS = ("model", "dataset", "layout", "relay", "arm", "prompt_template", "max_new_tokens")
 
-# Models with a known problem, so the dry run can show it without the network.
-# The runner also checks the RoPE type of the model's own config before it loads any weights.
-KNOWN_MODEL_PROBLEMS = {
-    "meta-llama/Llama-3.1-8B-Instruct": (
-        "model: 'llama3' RoPE uses the manual decode loop (lakv/pipeline.py), which D3 does not support: "
-        "the sender's last token is relayed twice"),
-}
-
 
 @dataclass(frozen=True)
 class ConditionPlan:
@@ -69,7 +62,6 @@ def make_plan(params: Dict[str, object]) -> ConditionPlan:
     """The harness config for one condition. Raises instead of guessing."""
     check_keys(params)
     check_layout(params)
-    check_model(params["model"])
     check_dataset(params["dataset"])
     check_generation_settings(params)
     return ConditionPlan(
@@ -109,11 +101,6 @@ def check_layout(params: Dict[str, object]) -> None:
             "prompt_template, its root and sub-call budgets are not tied to max_new_tokens, and it does not "
             "record each agent's exact prompt")
     raise NotImplementedError(f"layout {layout!r} does not exist in the harness")
-
-
-def check_model(model: str) -> None:
-    if model in KNOWN_MODEL_PROBLEMS:
-        raise NotImplementedError(KNOWN_MODEL_PROBLEMS[model])
 
 
 def check_dataset(dataset: str) -> None:

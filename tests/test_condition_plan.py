@@ -24,6 +24,7 @@ def params(**changes):
 
 @pytest.mark.parametrize("changes, config_name", [
     ({}, "A_nopass"),
+    ({"model": "meta-llama/Llama-3.1-8B-Instruct"}, "A_nopass"),
     ({"arm": "none"}, "A_nopass_audit_dropped"),
     ({"arm": "wrong"}, "A_nopass_audit_length_matched"),
     ({"arm": "zeroed"}, "A_nopass_audit_zeroed"),
@@ -64,7 +65,6 @@ def test_dataset_template_and_budget_are_passed_on():
     ({"layout": "delegation"}, "delegation"),
     ({"layout": "ring"}, "ring"),
     ({"arm": "length_matched"}, "length_matched"),
-    ({"model": "meta-llama/Llama-3.1-8B-Instruct"}, "llama3"),
     ({"dataset": "gsm8k"}, "gsm8k"),
     ({"dataset": "longctx"}, "longctx"),
     ({"dataset": "squad"}, "squad"),

@@ -70,4 +70,6 @@ harness/condition_runner.py  runs a config on the real pipelines and logs every 
 
 - Checked: POOL_SIZE for hotpotqa, 2wiki and gsm8k, and that the test split matches the old runs.
 - Not implemented: see the NOT IMPLEMENTED lines of the dry run for each machine.
+- Llama-3.1 runs in the chain only. It is a gated model: accept its licence and log in to Hugging Face first, then
+  run A1 on it. The dry run cannot see either. Fan-in and delegation stop on scaled RoPE.
 - The long-context dataset still has to be chosen. Its POOL_SIZE is a placeholder.

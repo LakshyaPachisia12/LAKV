@@ -275,10 +275,11 @@ def test_a_repeat_run_gives_the_same_outputs(context):
     assert [agent["output"] for agent in first["agents"]] == [agent["output"] for agent in second["agents"]]
 
 
-def test_rope_types_other_than_default_are_refused():
+def test_rope_types_that_depend_on_the_position_are_refused():
     runner.check_rope_type(SimpleNamespace(rope_parameters={"rope_type": "default"}))
+    runner.check_rope_type(SimpleNamespace(rope_parameters={"rope_type": "llama3"}))
     runner.check_rope_type(SimpleNamespace(rope_scaling=None))
-    for config in (SimpleNamespace(rope_parameters={"rope_type": "llama3"}),
+    for config in (SimpleNamespace(rope_parameters={"rope_type": "dynamic"}),
                    SimpleNamespace(rope_scaling={"type": "longrope"})):
         with pytest.raises(NotImplementedError, match="manual decode loop"):
             runner.check_rope_type(config)

@@ -400,7 +400,10 @@ class AnchorTable:
 
     @staticmethod
     def _rope_shift_k(k: torch.Tensor, shift: int, theta: float = 1_000_000.0) -> torch.Tensor:
-        """Apply a constant RoPE shift to key tensor along the rotary dimension."""
+        """Apply a constant RoPE shift to key tensor along the rotary dimension.
+
+        Only correct for unscaled RoPE: the frequencies come from theta alone. Every caller gets theta from a
+        _get_rope_theta method, which calls require_unscaled_rope first."""
         if shift == 0:
             return k
         d = k.shape[-1]
@@ -476,6 +479,17 @@ class AnchorTable:
 
 
 # ─── utilities ────────────────────────────────────────────────────────────────
+
+def require_unscaled_rope(config) -> None:
+    """Raise if the model scales its RoPE frequencies (llama3, longrope, linear, ...).
+
+    AnchorTable._rope_shift_k works the frequencies out from theta alone, so on such a model it would turn cached keys
+    by the wrong angle without any error."""
+    rope = getattr(config, "rope_parameters", None) or getattr(config, "rope_scaling", None) or {}
+    rope_type = rope.get("rope_type", rope.get("type", "default"))
+    if rope_type != "default":
+        raise NotImplementedError(f"shifting cached keys does not support scaled RoPE (type {rope_type!r})")
+
 
 def question_key(question: str) -> str:
     """Stable hash key for a question string."""

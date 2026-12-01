@@ -22,7 +22,8 @@ from lakv.calibration_profiler import LayerProfile
 from lakv.layer_selector import LayerSelector, SelectionMask
 from lakv.kv_compressor import KVCompressor, KVMessage
 from lakv.offset_corrector import OffsetCorrector
-from lakv.anchor_table import AnchorTable, question_key as make_key, compute_base_kv
+from lakv.anchor_table import (AnchorTable, compute_base_kv, question_key as make_key,
+                               require_unscaled_rope)
 from lakv.cache_corruption import hidden_mask_from_log, hidden_mask_from_ranges
 from lakv.causal_audit import DonorUnavailable, KVAuditPool, apply_causal_audit
 from lakv.confidence import ConfidenceStats, stats_from_logits
@@ -213,6 +214,9 @@ PROMPT_SETS["2wikimultihopqa_neutral_b1"] = PROMPT_SETS["hotpotqa_neutral_b1"]
 PROMPT_SETS["2wikimultihopqa_neutral_b1_explicit"] = PROMPT_SETS["hotpotqa_neutral_b1_explicit"]
 
 D4_WORDINGS = ("neutral", "b1", "b1_explicit")
+
+# RoPE types whose frequencies never depend on the position or the sequence length.
+POSITION_INDEPENDENT_ROPE_TYPES = ("default", "llama3")
 
 
 def neutral_prompt_set(dataset: str, wording: str = "neutral") -> List[str]:
@@ -1062,7 +1066,9 @@ class LAKVPipeline:
 
     def _get_rope_theta(self) -> float:
         """Read rope_theta from model.config, handling the newer configs that
-        nest it under a rope_parameters dict instead of exposing it directly."""
+        nest it under a rope_parameters dict instead of exposing it directly.
+        Only used to shift cached keys, which needs unscaled RoPE."""
+        require_unscaled_rope(self.model.config)
         if hasattr(self.model.config, 'rope_theta'):
             return self.model.config.rope_theta
         if hasattr(self.model.config, 'rope_parameters'):
@@ -1092,12 +1098,19 @@ class LAKVPipeline:
         not KV relay in general. Any model with non-default rope scaling
         should skip the fast path and use the same manual loop the
         position_offset != 0 branch already falls back to.
+
+        The exception is 'llama3' (Llama-3.1): its frequencies are rescaled once, when the model is built, and never
+        depend on the position or the length, so generate() is safe. The manual loop is not safe with D3: it has
+        already cached the last token, so D3 relayed that token twice (tests/test_llama3_rope.py).
         """
         rp = getattr(self.model.config, 'rope_parameters', None)
         if rp is not None:
-            return rp.get('rope_type', 'default') != 'default'
+            return rp.get('rope_type', 'default') not in POSITION_INDEPENDENT_ROPE_TYPES
         rope_scaling = getattr(self.model.config, 'rope_scaling', None)
-        return rope_scaling is not None
+        if rope_scaling is None:
+            return False
+        rope_type = rope_scaling.get('rope_type', rope_scaling.get('type'))
+        return rope_type not in POSITION_INDEPENDENT_ROPE_TYPES
 
     # ── cache conversion helpers ──────────────────────────────────────────
 

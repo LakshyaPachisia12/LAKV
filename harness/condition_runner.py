@@ -36,6 +36,7 @@ from lakv.causal_audit import DonorUnavailable
 from lakv.evaluator import AUDIT_MODE_SUFFIXES, Evaluator, score_sample
 from lakv.necessity_curve import make_receiver_question, split_hide_suffix
 from lakv.on_demand_pool import OnDemandDonorPool
+from lakv.pipeline import POSITION_INDEPENDENT_ROPE_TYPES
 from lakv.pool_cleanup import delete_pool_directory
 from lakv.protocol import ProtocolSwitches, resolve_switches
 from lakv.run_metadata import git_info, library_versions, model_info
@@ -118,10 +119,12 @@ def run_on_real_harness(params: Dict[str, object], question_ids: Sequence[int], 
 
 
 def check_rope_type(config) -> None:
-    """Refuse a model whose RoPE uses the manual decode loop: D3 would relay a wrong token stream."""
+    """Refuse a model whose RoPE uses the manual decode loop: D3 would relay a wrong token stream.
+
+    llama3 is fine: it uses generate() like the default type (LAKVPipeline._uses_nondefault_rope_scaling)."""
     rope = getattr(config, "rope_parameters", None) or getattr(config, "rope_scaling", None) or {}
     rope_type = rope.get("rope_type", rope.get("type", "default"))
-    if rope_type != "default":
+    if rope_type not in POSITION_INDEPENDENT_ROPE_TYPES:
         raise NotImplementedError(f"RoPE type {rope_type!r} uses the manual decode loop, which D3 does not support")
 
 
