@@ -181,24 +181,26 @@ def test_an_assertion_in_a_receiver_prompt_is_flagged(monkeypatch):
     assert ep.has_flags(flags)
 
 
-def test_the_delegation_root_prompt_is_flagged_for_the_kv_arms():
+def test_no_delegation_prompt_has_a_flagged_sentence():
+    arms = ["real", "real@text", "none", "wrong", "zeroed", "random"]
+    for wording in TEMPLATE_WORDINGS.values():
+        flags = ep.check_group("delegation", "hotpotqa", wording, arms)
+        assert flags["known_false"] == [] and flags["false"] == [] and not ep.has_flags(flags)
+
+
+def test_the_old_v1_root_prompt_is_still_flagged_for_the_kv_arms(monkeypatch):
+    from lakv.rlm_repl import RLM_SYSTEM_PROMPT
+    monkeypatch.setattr(ep, "system_prompts", lambda layout, dataset, wording: [("Root", RLM_SYSTEM_PROMPT)])
     arms = ["real", "real@text", "none", "wrong", "zeroed", "random"]
     flags = ep.check_group("delegation", "hotpotqa", "b1", arms)
     phrases = {row["phrase"] for row in flags["known_false"]}
-    assert phrases == {"will be shown back to you", "reason about what comes back"}
+    assert phrases == {"will be shown back to you", "reason about what comes back", "reports back what happened",
+                       "then reports back to you"}
     shown = [row for row in flags["known_false"] if row["phrase"] == "will be shown back to you"][0]
     assert "real@text" not in shown["arms"] and "real" in shown["arms"]
     comes_back = [row for row in flags["known_false"] if row["phrase"] == "reason about what comes back"][0]
     assert comes_back["arms"] == ["none", "zeroed", "random"]
-    assert flags["missing_phrases"] == []
     assert ep.has_flags(flags)
-
-
-def test_a_known_false_phrase_that_left_the_prompt_is_reported(monkeypatch):
-    monkeypatch.setattr(ep, "system_prompts", lambda layout, dataset, wording: [("Root", "A new root prompt.")])
-    flags = ep.check_group("delegation", "hotpotqa", "b1", ["real"])
-    assert flags["known_false"] == []
-    assert len(flags["missing_phrases"]) == 2
 
 
 def test_arm_in_known_and_sentence_containing():
@@ -213,11 +215,10 @@ def test_arm_in_known_and_sentence_containing():
 
 def test_flag_lines_say_what_is_wrong_and_where():
     flags = {"false": [{"agent": "Verifier", "sentence": "S.", "arms": ["none"]}], "misleading": [], "unknown": [
-        {"agent": "Finalizer", "sentence": "U."}], "known_false": [], "missing_phrases": ["gone"]}
+        {"agent": "Finalizer", "sentence": "U."}], "known_false": []}
     lines = ep.flag_lines(flags, "delegation")
     assert any(ep.FLAG_MARK in line and "none" in line for line in lines)
     assert any("UNCLASSIFIED" in line for line in lines)
-    assert any("gone" in line for line in lines)
 
 
 # ── chat templates and generation settings ──────────────────────────────────────────────────────────────────────
@@ -285,16 +286,15 @@ def test_frozen_text_reads_frozen_files(tmp_path):
 
 # ── the documents ───────────────────────────────────────────────────────────────────────────────────────────────
 
-def test_markdown_has_every_section_and_lists_the_flags():
+def test_markdown_has_every_section_and_no_flags():
     md = ep.build_markdown(real_matrix(), "no/such/dir", loader=None)
     for heading in ("## 1. Generation settings", "## 2. Chat templates", "## 3. Sentences that are not true in some arm",
                     "## 4. Prompts", "### chain / hotpotqa", "### fanin / hotpotqa", "### delegation / hotpotqa",
                     "### chain / longctx", "### chain / hotpotqa (content-matched B1 cells)"):
         assert heading in md
-    summary = md.split("## 3.")[1].split("## 4.")[0]
-    assert "delegation / hotpotqa" in summary
-    assert "chain" not in summary
-    assert ep.FLAG_MARK in md
+    summary = md.split("## 3. Sentences that are not true in some arm")[1].split("## 4.")[0]
+    assert summary.strip() == "- none"
+    assert ep.FLAG_MARK not in md
     assert "[THE 10 PASSAGES]" in md
 
 
@@ -319,7 +319,7 @@ def test_latex_has_verbatim_prompts_and_the_flags():
     tex = ep.build_latex(real_matrix(), "no/such/dir", loader=None)
     assert tex.count("\\begin{Verbatim}") == tex.count("\\end{Verbatim}") > 10
     assert "\\subsubsection{delegation / hotpotqa}" in tex
-    assert "NOT TRUE IN SOME ARM" in tex
+    assert "NOT TRUE IN SOME ARM" not in tex
     assert "fancyvrb" in tex
 
 

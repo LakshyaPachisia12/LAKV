@@ -333,3 +333,21 @@ D10: only the three that stay expected failures by design (D6, D8). With the swi
    small. Every longctx cell is therefore also reported with a cluster bootstrap 95% CI (articles are resampled, not
    questions), next to the plain CI: `cluster_bootstrap_accuracy_ci` and `cluster_bootstrap_diff_ci` in `harness/stats.py`,
    shown by `search/plot_results.py matrix` and `scripts/make_tables.py`. No cluster-adjusted p-value is computed.
+
+### 8.1 Decision (2026-12-01): the delegation root prompt is true in every arm
+
+The v1 root prompt (`lakv/rlm_repl.py`, `RLM_SYSTEM_PROMPT`) says that output always comes back. In the kv channels a turn that
+calls `llm_query` gets only a turn marker back, and in the none, zeroed and random arms nothing useful comes back, so three sentences
+were false in some arm (found by `scripts/export_prompts.py`). For `v2_neutral_b` and `v2_neutral_c` they are now replaced, and the
+wording's own neutral sentence is still appended. The v1 prompt (wording None) is unchanged byte for byte.
+Code: `NEUTRAL_REWRITES` and `neutral_root_prompt()` in `lakv/rlm_repl_kv.py`.
+
+| | Old (v1, and v2 until now) | New |
+|---|---|---|
+| 1 | Anything you print() -- or the value of the last line, even without print() -- will be shown back to you (truncated if long). You may take multiple turns: inspect passages, call llm_query with the actual text of the ones that look relevant, reason about what comes back, and call final_answer(...) once you know the answer. | Anything you print() -- or the value of the last line, even without print() -- may or may not be shown back to you. You may take multiple turns: inspect passages, call llm_query with the actual text of the ones that look relevant, use whatever of their answers reaches you, and call final_answer(...) once you know the answer. |
+| 2 | The system runs your code and reports back what happened AS A SEPARATE MESSAGE, AFTER you write it -- never write your own guess at what that report will say. Only write the code; wait for the real result: | The system runs your code. A report of what happened may or may not follow as a separate message, after you write it -- never write your own guess at what a report will say. Only write the code: |
+| 3 | The system then reports back to you (you do not write this part yourself): | In this example the system reported back (you do not write this part yourself): |
+
+Consequence: delegation cells run under v2 use the new prompt, so their root prompt digest changes (`root_prompt_digest` in the pool
+fingerprint). No delegation result under the old prompt may be mixed with them. Tests: `tests/test_delegation_v2.py`
+(`test_no_delegation_prompt_asserts_that_output_is_returned`) and `tests/test_export_prompts.py`.

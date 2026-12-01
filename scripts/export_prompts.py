@@ -63,7 +63,8 @@ CACHE_RELAY = {
 }
 
 # Sentences that the generic check cannot see, found by reading the code. Each entry: the phrase, the arms where it is
-# not true, why, and where that was read. If the phrase is no longer in the prompt the exporter says so.
+# not true, why, and where that was read. The v2 prompts no longer contain them (docs/PROTOCOL_V2.md section 8); the entries
+# stay so that the check flags them if they ever come back.
 KNOWN_FALSE = {
     "delegation": [
         {"phrase": "will be shown back to you",
@@ -76,6 +77,15 @@ KNOWN_FALSE = {
          "arms": ["none", "zeroed", "random"],
          "reason": "in these arms nothing useful comes back from a sub-call",
          "source": "comment above RLM_NEUTRAL_NOTES in lakv/rlm_repl_kv.py. Read, not run."},
+        {"phrase": "reports back what happened",
+         "arms": ["real", "none", "wrong", "zeroed", "random"],
+         "reason": "the v1 worked example says the system always reports the code's result as a separate message; a kv-channel "
+                   "turn that calls llm_query gets none",
+         "source": "same branch of lakv/rlm_repl_kv.py as above. Read, not run."},
+        {"phrase": "then reports back to you",
+         "arms": ["real", "none", "wrong", "zeroed", "random"],
+         "reason": "same as above, in the worked example",
+         "source": "same as above. Read, not run."},
     ],
 }
 
@@ -245,7 +255,7 @@ def check_group(layout, dataset, wording, arms):
     arm."""
     prompts = system_prompts(layout, dataset, wording)
     keys = facts_arms(arms)
-    flags = {"false": [], "misleading": [], "unknown": [], "known_false": [], "missing_phrases": []}
+    flags = {"false": [], "misleading": [], "unknown": [], "known_false": []}
     receivers = prompts[1:] if layout == "chain" else ([prompts[2]] if layout == "fanin" else [])
     for agent, prompt in receivers:
         result = check_prompt(prompt, keys)
@@ -262,9 +272,6 @@ def check_group(layout, dataset, wording, arms):
             sentence = sentence_containing(prompt, entry["phrase"])
             arms_here = [arm for arm in arms if arm_in_known(arm, entry)]
             flags["known_false"].append(dict(entry, agent=agent, sentence=sentence, arms=arms_here))
-    if layout in KNOWN_FALSE:
-        text = " ".join(prompt for _agent, prompt in prompts)
-        flags["missing_phrases"] = [e["phrase"] for e in KNOWN_FALSE[layout] if e["phrase"] not in text]
     return flags
 
 
@@ -403,8 +410,6 @@ def flag_lines(flags, layout):
         lines.append(f"- true but misleading [{row['agent']}] \"{row['sentence']}\" in: {', '.join(row['arms'])}")
     for row in flags["unknown"]:
         lines.append(f"- UNCLASSIFIED [{row['agent']}] \"{row['sentence']}\": the truth check has no rule for it")
-    for phrase in flags["missing_phrases"]:
-        lines.append(f"- the known-false phrase \"{phrase}\" is no longer in the {layout} prompts: update KNOWN_FALSE")
     return lines
 
 

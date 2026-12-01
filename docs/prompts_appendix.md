@@ -74,8 +74,7 @@ Question: [QUESTION]<|im_end|>
 
 ## 3. Sentences that are not true in some arm
 
-- delegation / hotpotqa, `v2_neutral_b`: 2 flagged sentence(s), see section 4
-- delegation / hotpotqa, `v2_neutral_c`: 2 flagged sentence(s), see section 4
+- none
 
 ## 4. Prompts
 
@@ -545,15 +544,15 @@ EVERY action -- including a single final_answer(...) call -- MUST be written ins
 ```python
 # your code here
 ```
-Do not write final_answer(...) or llm_query(...) as bare text outside a code block; it will not run. Only the FIRST such block in your response is executed. Anything you print() -- or the value of the last line, even without print() -- will be shown back to you (truncated if long). You may take multiple turns: inspect passages, call llm_query with the actual text of the ones that look relevant, reason about what comes back, and call final_answer(...) once you know the answer. Keep your final answer short -- a word or phrase, not a full sentence. If the question is phrased as yes/no (starts with "Are", "Were", "Is", "Was", "Did", etc.), your final answer must be exactly "yes" or "no", not a restated fact. IMPORTANT: as soon as a passage you've read directly answers the question, call final_answer(...) immediately -- do not keep checking further passages out of habit once you already have the answer.
+Do not write final_answer(...) or llm_query(...) as bare text outside a code block; it will not run. Only the FIRST such block in your response is executed. Anything you print() -- or the value of the last line, even without print() -- may or may not be shown back to you. You may take multiple turns: inspect passages, call llm_query with the actual text of the ones that look relevant, use whatever of their answers reaches you, and call final_answer(...) once you know the answer. Keep your final answer short -- a word or phrase, not a full sentence. If the question is phrased as yes/no (starts with "Are", "Were", "Is", "Was", "Did", etc.), your final answer must be exactly "yes" or "no", not a restated fact. IMPORTANT: as soon as a passage you've read directly answers the question, call final_answer(...) immediately -- do not keep checking further passages out of habit once you already have the answer.
 
-Here is a complete worked example of the expected format, using an unrelated question (do not reuse its content). The system runs your code and reports back what happened AS A SEPARATE MESSAGE, AFTER you write it -- never write your own guess at what that report will say. Only write the code; wait for the real result:
+Here is a complete worked example of the expected format, using an unrelated question (do not reuse its content). The system runs your code. A report of what happened may or may not follow as a separate message, after you write it -- never write your own guess at what a report will say. Only write the code:
 
 You write, in turn 1:
 ```python
 passages[2]
 ```
-The system then reports back to you (you do not write this part yourself): [stdout]\n"[Example Bridge] The Example Bridge was completed in 1932 and is located in Example City."
+In this example the system reported back (you do not write this part yourself): [stdout]\n"[Example Bridge] The Example Bridge was completed in 1932 and is located in Example City."
 
 You write, in turn 2:
 ```python
@@ -573,8 +572,7 @@ Read the given text and respond to the request in it concisely. You have no memo
 
 Truth check of the receiver prompts:
 
-- NOT TRUE IN SOME ARM [Root] "Anything you print() -- or the value of the last line, even without print() -- will be shown back to you (truncated if long)." false in: real, none, wrong, zeroed, random. Why: in the kv channel a turn that calls llm_query gets only a turn marker back, not the output of its print(); the output is shown on turns without a sub-call (and in the text channel). Source: lakv/rlm_repl_kv.py: the kv branch after a splice extends the cache with the turn marker only; the '[stdout]' text is added in the other branch. Read, not run.
-- NOT TRUE IN SOME ARM [Root] "You may take multiple turns: inspect passages, call llm_query with the actual text of the ones that look relevant, reason about what comes back, and call final_answer(...) once you know the answer." false in: none, zeroed, random. Why: in these arms nothing useful comes back from a sub-call. Source: comment above RLM_NEUTRAL_NOTES in lakv/rlm_repl_kv.py. Read, not run.
+- no sentence is false in any arm of this group
 
 #### System prompts, template `v2_neutral_c` (the same in every arm)
 
@@ -595,15 +593,15 @@ EVERY action -- including a single final_answer(...) call -- MUST be written ins
 ```python
 # your code here
 ```
-Do not write final_answer(...) or llm_query(...) as bare text outside a code block; it will not run. Only the FIRST such block in your response is executed. Anything you print() -- or the value of the last line, even without print() -- will be shown back to you (truncated if long). You may take multiple turns: inspect passages, call llm_query with the actual text of the ones that look relevant, reason about what comes back, and call final_answer(...) once you know the answer. Keep your final answer short -- a word or phrase, not a full sentence. If the question is phrased as yes/no (starts with "Are", "Were", "Is", "Was", "Did", etc.), your final answer must be exactly "yes" or "no", not a restated fact. IMPORTANT: as soon as a passage you've read directly answers the question, call final_answer(...) immediately -- do not keep checking further passages out of habit once you already have the answer.
+Do not write final_answer(...) or llm_query(...) as bare text outside a code block; it will not run. Only the FIRST such block in your response is executed. Anything you print() -- or the value of the last line, even without print() -- may or may not be shown back to you. You may take multiple turns: inspect passages, call llm_query with the actual text of the ones that look relevant, use whatever of their answers reaches you, and call final_answer(...) once you know the answer. Keep your final answer short -- a word or phrase, not a full sentence. If the question is phrased as yes/no (starts with "Are", "Were", "Is", "Was", "Did", etc.), your final answer must be exactly "yes" or "no", not a restated fact. IMPORTANT: as soon as a passage you've read directly answers the question, call final_answer(...) immediately -- do not keep checking further passages out of habit once you already have the answer.
 
-Here is a complete worked example of the expected format, using an unrelated question (do not reuse its content). The system runs your code and reports back what happened AS A SEPARATE MESSAGE, AFTER you write it -- never write your own guess at what that report will say. Only write the code; wait for the real result:
+Here is a complete worked example of the expected format, using an unrelated question (do not reuse its content). The system runs your code. A report of what happened may or may not follow as a separate message, after you write it -- never write your own guess at what a report will say. Only write the code:
 
 You write, in turn 1:
 ```python
 passages[2]
 ```
-The system then reports back to you (you do not write this part yourself): [stdout]\n"[Example Bridge] The Example Bridge was completed in 1932 and is located in Example City."
+In this example the system reported back (you do not write this part yourself): [stdout]\n"[Example Bridge] The Example Bridge was completed in 1932 and is located in Example City."
 
 You write, in turn 2:
 ```python
@@ -623,8 +621,7 @@ Read the given text and respond to the request in it concisely. You have no memo
 
 Truth check of the receiver prompts:
 
-- NOT TRUE IN SOME ARM [Root] "Anything you print() -- or the value of the last line, even without print() -- will be shown back to you (truncated if long)." false in: real, none, wrong, zeroed, random. Why: in the kv channel a turn that calls llm_query gets only a turn marker back, not the output of its print(); the output is shown on turns without a sub-call (and in the text channel). Source: lakv/rlm_repl_kv.py: the kv branch after a splice extends the cache with the turn marker only; the '[stdout]' text is added in the other branch. Read, not run.
-- NOT TRUE IN SOME ARM [Root] "You may take multiple turns: inspect passages, call llm_query with the actual text of the ones that look relevant, reason about what comes back, and call final_answer(...) once you know the answer." false in: none, zeroed, random. Why: in these arms nothing useful comes back from a sub-call. Source: comment above RLM_NEUTRAL_NOTES in lakv/rlm_repl_kv.py. Read, not run.
+- no sentence is false in any arm of this group
 
 #### User messages
 
