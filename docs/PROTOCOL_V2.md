@@ -137,6 +137,17 @@ uses the matched subset, and real vs none is reported on the full set as well.
   `--fix_d11` is on and no generator is passed: the same question gets the same noise on every run, a different question,
   hop or `--audit_donor_seed` a different one. Each tensor still gets noise with its own mean and standard deviation.
 
+**D12. Mistral fan-in keeps each child's BOS in the merged cache (decided 2026-12-01; not fixed, reported).** Each child of
+the fan-in is a complete sequence of its own, so each cache starts with the child's BOS. The merged cache therefore holds one
+BOS per child (two for two children), at positions 0 and at the start of child 1, while D3's rule for the chain is a BOS at
+position 0 only. D3 does apply at the aggregator: its prompt has no BOS of its own after a cache.
+- Applies to the **cache arms** of the fan-in on models with a BOS (Mistral). Qwen has no BOS, so nothing differs there.
+- The **text arm** differs: no cache is merged, the children's texts are written into the aggregator's prompt, and that prompt
+  keeps its single BOS. So on Mistral the cache arms and the text arm differ in BOS count, on top of D6-style differences.
+- Not removed because stripping a later child's BOS would change what that child computed (its first token would no longer
+  attend to a BOS), and nobody has measured the effect. Every Mistral fan-in result must be reported with this note.
+- Not verified on a real Mistral model.
+
 ## 3. Implementation order, and the gates of every step
 
 Order: D3, D1, D4, then D2 + D11 + D9 reporting, then D5, D7 and D10 (D7 is the chain's text baseline, not RLM; it comes
@@ -200,9 +211,18 @@ the start of each child). Arms and their settings: `harness/fanin_arms.py`.
 
 ## 4c. Delegation, added 2026-12-01
 
-The RLM+KV session runs with D5 (`none`), D10 and D11 on, and with `prompt_wording` set from the template: the v1 root prompt
-plus one sentence saying that a sub-call's answer may or may not reach the root. That sentence is a design choice made here,
-not an earlier decision; compare arms only within one wording. Budgets: `max_new_tokens` for every root turn and sub-call.
+**Decision (2026-12-01): the delegation root prompt gets one neutral sentence, true in every arm.** The RLM+KV session runs
+with D5 (`none`), D10 and D11 on. The v1 root prompt tells the root that anything it prints is shown back to it and to "reason
+about what comes back". That is not true in the kv channels (the turn's stdout is dropped and, in the none, zeroed and random
+arms, nothing useful comes back). `prompt_wording` (from the cell's template) appends, after the whole v1 prompt:
+
+- wording `neutral` and `b1` (template `v2_neutral_b`): "After a sub-call, its answer may or may not reach you: it may be
+  printed back to you, it may be added to your context, or it may not appear at all."
+- wording `b1_explicit` (template `v2_neutral_c`): the same sentence, then "Whatever reaches you from a sub-call may or may not be
+  about the question above."
+
+Both are modal sentences, checked by `harness/prompt_truth.py` (no false or misleading sentence in any arm). Compare arms only
+within one wording; the text arm gets the same sentence (it is true there too). Budgets: `max_new_tokens` for every root turn and sub-call.
 The trace and the `hit_limit` flags are described in `RUNBOOK.md`.
 
 ## 7. Qwen3 thinking mode, added 2026-12-01
