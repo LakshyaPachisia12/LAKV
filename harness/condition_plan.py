@@ -11,7 +11,9 @@ Every plan uses protocol v2 (docs/PROTOCOL_V2.md).
 """
 
 from dataclasses import dataclass
-from typing import Dict
+from typing import Dict, Optional
+
+from harness.fanin_arms import FaninArm, fanin_arm
 
 # Kit dataset name -> name in run.py's loaders.
 DATASET_NAMES = {"hotpotqa": "hotpotqa", "2wiki": "2wikimultihopqa"}
@@ -29,18 +31,8 @@ CACHE_ARM_SUFFIX = {
     "random": "_audit_random",
 }
 
-# The fan-in (B5) arms, and the v1 code each one would use once fan-in has protocol v2.
-FANIN_V1_CODE = {
-    "one_child_wrong": "causal_audit_mode='length_matched' with one causal_audit_child_idx",
-    "one_child_none": "causal_audit_mode='dropped' with one causal_audit_child_idx",
-    "length_matched": "causal_audit_mode='length_matched' with causal_audit_child_idx='all'",
-    "shift_control": "causal_audit_mode='shift_control'",
-    "reverse_merge": "reverse_child_merge_order=True",
-    "aggregator_only": "causal_audit_mode='dropped' with causal_audit_child_idx='all'",
-}
-
 KNOWN_KEYS = {"model", "dataset", "layout", "relay", "arm", "prompt_template", "max_new_tokens", "few_shot",
-              "thinking", "content_matched", "frac_zeroed", "mask_damaged", "hidden_gold"}
+              "thinking", "content_matched", "frac_zeroed", "mask_damaged", "hidden_gold", "replaced_child"}
 REQUIRED_KEYS = ("model", "dataset", "layout", "relay", "arm", "prompt_template", "max_new_tokens")
 
 
@@ -52,9 +44,13 @@ class ConditionPlan:
     d4_wording: str
     max_new_tokens: int    # the token budget of every agent
     b1: bool               # content-matched control (logs/B1_DESIGN.md)
+    layout: str = "chain"
+    fanin: Optional[FaninArm] = None   # set for layout fanin (harness/fanin_arms.py)
 
     @property
     def needs_donor_pool(self) -> bool:
+        if self.fanin is not None:
+            return self.fanin.needs_donor_pool
         return self.config_name.endswith("_audit_length_matched")
 
 
@@ -64,6 +60,8 @@ def make_plan(params: Dict[str, object]) -> ConditionPlan:
     check_layout(params)
     check_dataset(params["dataset"])
     check_generation_settings(params)
+    if params["layout"] == "fanin":
+        return make_fanin_plan(params)
     return ConditionPlan(
         model=params["model"],
         dataset=DATASET_NAMES[params["dataset"]],
@@ -72,6 +70,35 @@ def make_plan(params: Dict[str, object]) -> ConditionPlan:
         max_new_tokens=params["max_new_tokens"],
         b1=bool(params.get("content_matched", False)),
     )
+
+
+def make_fanin_plan(params: Dict[str, object]) -> ConditionPlan:
+    """The plan of a fan-in condition (B5). The config name is the arm, with the replaced child for one-child arms."""
+    check_fanin_params(params)
+    arm = fanin_arm(params["arm"], params["relay"], params.get("replaced_child", -1))
+    name = f"fanin_{params['relay']}_{params['arm']}"
+    if params["arm"] in ("one_child_wrong", "one_child_none"):
+        name += f"_child{params.get('replaced_child', -1)}"
+    return ConditionPlan(
+        model=params["model"], dataset=DATASET_NAMES[params["dataset"]], config_name=name,
+        d4_wording=TEMPLATE_WORDINGS[params["prompt_template"]], max_new_tokens=params["max_new_tokens"],
+        b1=False, layout="fanin", fanin=arm)
+
+
+def check_fanin_params(params: Dict[str, object]) -> None:
+    """Settings that the fan-in does not have. The loader reads HotpotQA only, and the aggregator sees no passages."""
+    if params["dataset"] != "hotpotqa":
+        raise NotImplementedError(f"layout fanin with dataset {params['dataset']!r}: the fan-in loader reads HotpotQA only")
+    if params.get("content_matched", False):
+        raise NotImplementedError("layout fanin with content_matched: not defined for the fan-in")
+    if params.get("hidden_gold") is not None:
+        raise NotImplementedError("layout fanin with hidden_gold: the aggregator sees no passages, the children see "
+                                  "half each")
+    if has_damage(params):
+        raise NotImplementedError("layout fanin with frac_zeroed: not defined for the fan-in")
+    replaced = params.get("replaced_child", -1)
+    if isinstance(replaced, bool) or not isinstance(replaced, int):
+        raise ValueError(f"replaced_child must be an integer child index, got {replaced!r}")
 
 
 def check_keys(params: Dict[str, object]) -> None:
@@ -90,11 +117,7 @@ def check_layout(params: Dict[str, object]) -> None:
     if layout == "chain":
         return
     if layout == "fanin":
-        message = ("layout fanin: lakv/recursive_pipeline.py has no protocol v2 switches, and its aggregator prompt "
-                   "('You have findings from multiple sub-agents') is false in the none arm")
-        if params["arm"] in FANIN_V1_CODE:
-            message += f"; arm {params['arm']} exists in v1 only ({FANIN_V1_CODE[params['arm']]})"
-        raise NotImplementedError(message)
+        return
     if layout == "delegation":
         raise NotImplementedError(
             "layout delegation: lakv/rlm_repl_kv.py has D5 and D10, but its fixed prompts cannot take "

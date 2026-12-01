@@ -113,6 +113,10 @@ def run_on_real_harness(params: Dict[str, object], question_ids: Sequence[int], 
     """One result per question: its score and hit_limit_agent0/1/2 (see result_summary)."""
     plan = make_plan(params)   # raises before anything is loaded
     model, tokenizer = load_model_once(plan.model)
+    if plan.layout == "fanin":
+        from harness.fanin_runner import load_fanin_data, run_fanin_plan
+        context = RunContext(model=model, tokenizer=tokenizer, data=load_fanin_data(), pool_kind=donor_pool_kind())
+        return run_fanin_plan(plan, params, question_ids, seed, context)
     context = RunContext(model=model, tokenizer=tokenizer, data=load_data(plan.dataset),
                          pool_kind=donor_pool_kind())
     return run_plan(plan, params, question_ids, seed, context)

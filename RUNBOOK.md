@@ -66,6 +66,21 @@ harness/condition_runner.py  runs a config on the real pipelines and logs every 
   run before its wrong arms (this is checked).
 - Grids use seed 0 only, because decoding is greedy.
 
+## Fan-in under protocol v2 (B5)
+
+- Code: `lakv/recursive_pipeline.py` (switches in `RecursivePipelineConfig.switches`), `harness/fanin_arms.py` (arm table),
+  `harness/fanin_runner.py` (run, log, donor pool). The three agents are child 0, child 1 and the aggregator, so
+  `hit_limit_agent0/1/2` are in that order. The aggregator sees no passages.
+- All v2 switches are on: D3 (each child's cache ends with its stop token; the aggregator prompt has no second BOS after a
+  cache), D1 (every decode is primed, penalty over the current turn only), D4 (one aggregator prompt that is true in every
+  arm, `NEUTRAL_AGGREGATOR_PROMPTS`), D7 (the text arm gets the same decode and the stop token as text), D11 (seeded noise).
+- `max_new_tokens` is the budget of both children and the aggregator. Donors are the questions 300 to 399, rebuilt on demand.
+- Arms: `none` and `aggregator_only` are the same arm (every child dropped); `wrong` and `length_matched` are the same arm
+  (every child replaced by a donor within 5%). `one_child_wrong` and `one_child_none` change the **last** child unless the
+  params give `replaced_child` (0 or 1); matrix.yaml has one entry for each, so child 0 needs a second entry.
+- Not done: the filler child cache of B5_DESIGN.md (an "empty" child that keeps the length), merge orders other than
+  reversing, `n_children=4`, and the aggregator that sees all ten passages.
+
 ## To settle before tuning
 
 - Checked: POOL_SIZE for hotpotqa, 2wiki and gsm8k, and that the test split matches the old runs.

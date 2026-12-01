@@ -72,6 +72,7 @@ from lakv.anchor_table import AnchorTable, question_key, require_unscaled_rope
 from lakv.cache_corruption import is_corruption_mode, stable_seed
 from lakv.causal_audit import apply_causal_audit, KVAuditPool
 from lakv.confidence import ConfidenceStats, stats_from_logits
+from lakv.protocol import ProtocolSwitches, relay_tail, strip_leading_bos
 
 
 CHILD_SYSTEM_PROMPT = (
@@ -106,6 +107,34 @@ AGGREGATOR_SYSTEM_PROMPT = (
     "The answer is: <answer>. The answer should be a short word or phrase, "
     "not a full sentence. Do not add explanation or any other text."
 )
+
+
+# Protocol v2, D4: one aggregator prompt for every arm. Each sentence is true whether the context holds the children's
+# findings, wrong findings, or nothing at all (the "none" arm). The v1 prompt says "You have findings from multiple
+# sub-agents", which is false when every child is dropped. "b1" is the wording of the chain's v2_neutral_b template.
+AGGREGATOR_FORMAT_SENTENCES = (
+    "Output exactly one line in this format: The answer is: <answer>. The answer should be a short word or phrase, "
+    "not a full sentence. Do not add explanation or any other text."
+)
+NEUTRAL_AGGREGATOR_PROMPTS = {
+    "neutral": (
+        "You are the final answer agent for the question below. Your context may or may not include findings from "
+        "other agents who each read part of the passages. " + AGGREGATOR_FORMAT_SENTENCES
+    ),
+    "b1_explicit": (
+        "You are the final answer agent for the question below. Your context may or may not include findings from "
+        "other agents who each read part of the passages, and any such findings may or may not be about the question "
+        "below. " + AGGREGATOR_FORMAT_SENTENCES
+    ),
+}
+NEUTRAL_AGGREGATOR_PROMPTS["b1"] = NEUTRAL_AGGREGATOR_PROMPTS["neutral"]
+
+
+def neutral_aggregator_prompt(wording: str) -> str:
+    """The D4 aggregator system prompt for a d4_wording ("neutral", "b1" or "b1_explicit")."""
+    if wording not in NEUTRAL_AGGREGATOR_PROMPTS:
+        raise ValueError(f"d4_wording must be one of {sorted(NEUTRAL_AGGREGATOR_PROMPTS)}, got {wording!r}")
+    return NEUTRAL_AGGREGATOR_PROMPTS[wording]
 
 
 def format_passage(title: str, sentences: List[str]) -> str:
@@ -252,8 +281,13 @@ class RecursivePipelineConfig:
     # UNTESTED ON GPU). A LengthMatchedSource over a DiskKVAuditPool keyed by CHILD index.
     # Used by causal_audit_mode "length_matched", "shift_control" and "lm_*" corruption modes.
     donor_source: Optional[object] = None
+    # Protocol v2 switches (docs/PROTOCOL_V2.md, lakv/protocol.py). With every switch off the pipeline behaves exactly
+    # as before. See RecursiveKVPipeline._run_child_v2 and _aggregate_v2 for what each switch does here.
+    switches: ProtocolSwitches = field(default_factory=ProtocolSwitches)
 
     def __post_init__(self):
+        if self.switches.enabled() and self.return_channel == "kv_synthesis":
+            raise ValueError("protocol switches are not implemented for return_channel 'kv_synthesis'")
         if self.record_audit_pool is not None and self.causal_audit_mode != "none":
             raise ValueError(
                 "record_audit_pool is for a held-out pre-pass that BUILDS a pool -- "
@@ -277,6 +311,27 @@ class RecursiveRunResult:
     aggregator_reasoning_text: str = ""
     audit_logs: List[dict] = field(default_factory=list)  # one entry per substituted child, empty if causal_audit_mode == "none"
     confidence: Optional[ConfidenceStats] = None  # only set when RecursivePipelineConfig.capture_confidence
+    # Protocol v2 only: one entry per agent in run order (children, then the aggregator): the exact prompt, the generated
+    # ids and the output. See RecursiveKVPipeline._agent_record. Empty with every switch off.
+    agents: List[dict] = field(default_factory=list)
+
+
+@dataclass
+class Decoded:
+    """One decode: the cache afterwards, every generated id (the stop token included), and the logits if asked for."""
+    cache: object
+    gen_ids: List[int]
+    scores: list
+
+
+@dataclass
+class ChildTurn:
+    """One child's turn under protocol v2."""
+    kv: tuple
+    text: str
+    prompt_ids: List[int]
+    gen_ids: List[int]
+    d3: Optional[dict] = None   # what D3 appended to the cache (None when D3 is off)
 
 
 class RecursiveKVPipeline:
@@ -645,6 +700,187 @@ class RecursiveKVPipeline:
         confidence = stats_from_logits(list(gen_out.scores)) if capture_confidence else None
         return self.tokenizer.decode(new_tokens, skip_special_tokens=True), confidence
 
+    # ── protocol v2 (docs/PROTOCOL_V2.md) ─────────────────────────────────────
+
+    def _uses_protocol_v2(self) -> bool:
+        return bool(self.config.switches.enabled())
+
+    def _decode_primed(self, input_ids: torch.Tensor, kv_tuple: Optional[tuple], max_new_tokens: int,
+                       capture_confidence: bool) -> Decoded:
+        """D1: one forward pass over the prompt (after `kv_tuple`, or an empty cache), the first token picked with no
+        penalty, then generate() on the generated tokens only. The same decode for every arm."""
+        if kv_tuple is None:
+            cache, cache_len = DynamicCache(), 0
+        else:
+            cache, cache_len = self._to_dynamic_cache(kv_tuple), int(kv_tuple[0][0].shape[2])
+        prompt_len = input_ids.shape[1]
+        position_ids = torch.arange(cache_len, cache_len + prompt_len, device=self.device).unsqueeze(0)
+        attention_mask = torch.ones((1, cache_len + prompt_len), dtype=torch.long, device=self.device)
+        with torch.no_grad():
+            out = self.model(input_ids=input_ids, past_key_values=cache, position_ids=position_ids,
+                             attention_mask=attention_mask, use_cache=True)
+        first_logits = out.logits[:, -1, :]
+        scores = [first_logits] if capture_confidence else []
+        first_token = self._sample_next_token(first_logits)
+        first_id = int(first_token.item())
+        if first_id in self._eos_ids:
+            return Decoded(out.past_key_values, [], scores)
+        if max_new_tokens <= 1:
+            return Decoded(out.past_key_values, [first_id], scores)
+        handoff_mask = torch.ones((1, cache_len + prompt_len + 1), dtype=torch.long, device=self.device)
+        with torch.no_grad():
+            gen_out = self.model.generate(
+                input_ids=first_token, past_key_values=out.past_key_values, attention_mask=handoff_mask,
+                max_new_tokens=max_new_tokens - 1, use_cache=True, return_dict_in_generate=True,
+                output_scores=capture_confidence, **self.config.generation_kwargs)
+        if capture_confidence:
+            scores.extend(gen_out.scores)
+        return Decoded(gen_out.past_key_values, gen_out.sequences[0].tolist(), scores)
+
+    def _decode_whole_prompt(self, input_ids: torch.Tensor, max_new_tokens: int, capture_confidence: bool) -> Decoded:
+        """The legacy decode: generate() over the whole prompt, so the penalty also covers the prompt."""
+        with torch.no_grad():
+            gen_out = self.model.generate(
+                input_ids=input_ids, max_new_tokens=max_new_tokens, use_cache=True, return_dict_in_generate=True,
+                output_scores=capture_confidence, **self.config.generation_kwargs)
+        scores = list(gen_out.scores) if capture_confidence else []
+        return Decoded(gen_out.past_key_values, gen_out.sequences[0, input_ids.shape[1]:].tolist(), scores)
+
+    def _with_stop_tail(self, kv_tuple: tuple, gen_ids: List[int]) -> Tuple[tuple, dict]:
+        """D3: feed the turn's last sampled token and its stop token, so the relayed cache ends with a stop token."""
+        tail, capped = relay_tail(gen_ids, self._eos_ids, self.tokenizer.eos_token_id)
+        cache_len = int(kv_tuple[0][0].shape[2])
+        position_ids = torch.arange(cache_len, cache_len + len(tail), device=self.device).unsqueeze(0)
+        attention_mask = torch.ones((1, cache_len + len(tail)), dtype=torch.long, device=self.device)
+        with torch.no_grad():
+            out = self.model(input_ids=torch.tensor([tail], device=self.device),
+                             past_key_values=self._to_dynamic_cache(kv_tuple), position_ids=position_ids,
+                             attention_mask=attention_mask, use_cache=True)
+        entry = {"capped": capped, "appended_token_ids": list(tail), "cache_len_before": cache_len}
+        return self._to_tuple(out.past_key_values), entry
+
+    def _run_child_v2(self, question: str, passage_group: List[str]) -> ChildTurn:
+        """A child's turn with the protocol switches: D1 (hop 0 scope) picks the decode, D3 adds the stop token."""
+        switches = self.config.switches
+        user_content = "Passages:\n" + "\n\n".join(passage_group) + f"\n\nQuestion: {question}"
+        input_ids = self._build_prompt_ids(self.config.child_system_prompt, user_content)
+        max_new = self.config.child_max_new_tokens
+        if switches.fix_d1_hop0:
+            decoded = self._decode_primed(input_ids, None, max_new, False)
+        else:
+            decoded = self._decode_whole_prompt(input_ids, max_new, False)
+        kv = self._to_tuple(decoded.cache)
+        d3_entry = None
+        if switches.fix_d3:
+            kv, d3_entry = self._with_stop_tail(kv, decoded.gen_ids)
+        text = self.tokenizer.decode(decoded.gen_ids, skip_special_tokens=True)
+        return ChildTurn(kv=kv, text=text, prompt_ids=input_ids[0].tolist(), gen_ids=decoded.gen_ids, d3=d3_entry)
+
+    def child_forward_calls(self, turn: ChildTurn) -> List[List[int]]:
+        """The forward calls that built a child's cache (prompt, each generated token but the last, the D3 tail), as
+        the on-demand donor pool stores them (lakv/on_demand_pool.py). Needs D3 and the D1 hop 0 decode."""
+        switches = self.config.switches
+        if not (switches.fix_d3 and switches.fix_d1_hop0):
+            raise ValueError("an on-demand donor pool needs fix_d3 and fix_d1_hop0")
+        tail, _capped = relay_tail(turn.gen_ids, self._eos_ids, self.tokenizer.eos_token_id)
+        calls = [list(turn.prompt_ids)]
+        calls.extend([token] for token in turn.gen_ids[:-1])
+        calls.append(tail)
+        return calls
+
+    def _aggregator_system_prompt(self) -> str:
+        """D4: the neutral prompt, true in every arm; otherwise the original one."""
+        switches = self.config.switches
+        if switches.fix_d4:
+            return neutral_aggregator_prompt(switches.d4_wording)
+        return self.config.aggregator_system_prompt
+
+    def _relayed_text(self, text: str) -> str:
+        """D7 with D3: a child's text goes into the aggregator's message followed by its stop token, as the cache does."""
+        switches = self.config.switches
+        if switches.fix_d7 and switches.fix_d3:
+            return text + self.tokenizer.decode([self.tokenizer.eos_token_id])
+        return text
+
+    def _without_leading_bos(self, input_ids: torch.Tensor) -> torch.Tensor:
+        """D3: a prompt that follows a cache has no BOS of its own (Qwen has no BOS, so nothing changes for it)."""
+        kept = strip_leading_bos(input_ids[0].tolist(), self.tokenizer.bos_token_id)
+        if len(kept) == input_ids.shape[1]:
+            return input_ids
+        return torch.tensor([kept], device=input_ids.device, dtype=input_ids.dtype)
+
+    def _aggregate_v2(self, question: str, merged_kv: Optional[tuple], child_texts: List[str]
+                      ) -> Tuple[Decoded, torch.Tensor]:
+        """The aggregator's turn with the protocol switches. merged_kv is None when no cache is relayed (the none arm,
+        or the text channel). Returns the decode and the exact prompt ids."""
+        switches = self.config.switches
+        text_channel = self.config.return_channel == "text"
+        if text_channel:
+            findings = "\n\n".join(f"Sub-agent {i}: {self._relayed_text(t)}" for i, t in enumerate(child_texts))
+            user_content = f"{findings}\n\nQuestion: {question}"
+        else:
+            user_content = f"{self._agg_prefix}Question: {question}"
+        input_ids = self._build_prompt_ids(self._aggregator_system_prompt(), user_content)
+        if merged_kv is not None and switches.fix_d3:
+            input_ids = self._without_leading_bos(input_ids)
+        if merged_kv is not None:
+            primed = True
+        elif text_channel:
+            primed = switches.fix_d7
+        else:
+            primed = switches.fix_d1_receivers
+        max_new = self.config.aggregator_max_new_tokens
+        capture = self.config.capture_confidence
+        if primed:
+            return self._decode_primed(input_ids, merged_kv, max_new, capture), input_ids
+        return self._decode_whole_prompt(input_ids, max_new, capture), input_ids
+
+    def _agent_record(self, index: int, role: str, prompt_ids: List[int], gen_ids: List[int], output: str,
+                      relayed_cache_len: int, max_new_tokens: int) -> dict:
+        """What the log needs of one agent: its exact prompt (ids and text), generated ids, output and token budget."""
+        prompt = self.tokenizer.decode(prompt_ids, skip_special_tokens=False, clean_up_tokenization_spaces=False)
+        return {"agent": index, "role": role, "prompt": prompt, "prompt_ids": list(prompt_ids),
+                "gen_ids": list(gen_ids), "output": output, "relayed_cache_len": relayed_cache_len,
+                "max_new_tokens": max_new_tokens}
+
+    def _merged_kv(self, merge_order_kvs: List[tuple], n_children: int, gap_deltas: Dict[int, int]) -> tuple:
+        """The merged cache the aggregator continues from. shift_control only moves the keys."""
+        extra_shifts = None
+        if gap_deltas:
+            # shift_control: real children, but with the RELATIVE geometry a length-matched donor
+            # of length L_d would have produced. The aggregator sits at the real merged length;
+            # a donor run would put it at sum(L_j + d_j), so each child's keys are moved by
+            # (sum of earlier deltas) - (sum of all deltas): same query-key distances, real content.
+            order = list(reversed(range(n_children))) if self.config.reverse_child_merge_order else list(range(n_children))
+            ds = [gap_deltas.get(i, 0) for i in order]
+            total = sum(ds)
+            extra_shifts = [sum(ds[:c]) - total for c in range(n_children)]
+        return self.merge_child_kv(merge_order_kvs, rope_theta=self._get_rope_theta(), extra_shifts=extra_shifts)
+
+    def _finish_v2(self, question: str, child_turns: List[ChildTurn], merge_order_kvs: List[tuple],
+                   gap_deltas: Dict[int, int], hop_stats: List[RecursiveHopStat],
+                   audit_logs: List[dict]) -> RecursiveRunResult:
+        """The aggregator's turn and the result, under protocol v2. Every agent is logged with its exact prompt."""
+        channel = self.config.return_channel
+        if channel not in ("kv", "text"):
+            raise ValueError(f"Unknown return_channel: {channel!r}")
+        merged_kv = None
+        if channel == "kv" and self._should_use_injected_kv(merge_order_kvs):
+            merged_kv = self._merged_kv(merge_order_kvs, len(merge_order_kvs), gap_deltas)
+        child_texts = [turn.text for turn in child_turns]
+        decoded, prompt_ids = self._aggregate_v2(question, merged_kv, child_texts)
+        answer = self.tokenizer.decode(decoded.gen_ids, skip_special_tokens=True)
+        confidence = stats_from_logits(decoded.scores) if self.config.capture_confidence else None
+
+        agents = [self._agent_record(i, "child", turn.prompt_ids, turn.gen_ids, turn.text, 0,
+                                     self.config.child_max_new_tokens)
+                  for i, turn in enumerate(child_turns)]
+        merged_len = int(merged_kv[0][0].shape[2]) if merged_kv is not None else 0
+        agents.append(self._agent_record(len(child_turns), "aggregator", prompt_ids[0].tolist(), decoded.gen_ids,
+                                         answer, merged_len, self.config.aggregator_max_new_tokens))
+        return RecursiveRunResult(answer=answer, child_texts=child_texts, hop_stats=hop_stats,
+                                  audit_logs=audit_logs, confidence=confidence, agents=agents)
+
     def run(self, question: str, passages: List[str]) -> RecursiveRunResult:
         self._agg_prefix = (
             "Passages:\n" + "\n\n".join(passages) + "\n\n"
@@ -654,11 +890,18 @@ class RecursiveKVPipeline:
         child_kvs: List[tuple] = []
         child_texts: List[str] = []
         hop_stats: List[RecursiveHopStat] = []
+        v2 = self._uses_protocol_v2()
+        child_turns: List[ChildTurn] = []
 
         for i, group in enumerate(groups):
             if not group:
                 continue
-            kv, text, seq_len = self._run_child(question, group)
+            if v2:
+                turn = self._run_child_v2(question, group)
+                child_turns.append(turn)
+                kv, text, seq_len = turn.kv, turn.text, int(turn.kv[0][0].shape[2])
+            else:
+                kv, text, seq_len = self._run_child(question, group)
             child_kvs.append(kv)
             child_texts.append(text)
             hop_stats.append(RecursiveHopStat(child_idx=i, seq_len=seq_len))
@@ -671,8 +914,12 @@ class RecursiveKVPipeline:
                 # 'mismatched' run substituting child index k draws only
                 # from held-out sessions' child-k KVs, not a different
                 # child's.
-                self.config.record_audit_pool.add(
-                    i, question_key(question), kv, question_text=question)
+                pool = self.config.record_audit_pool
+                if getattr(pool, "records_forward_calls", False):
+                    pool.add(i, question_key(question), kv, question_text=question,
+                             forward_calls=self.child_forward_calls(child_turns[-1]))
+                else:
+                    pool.add(i, question_key(question), kv, question_text=question)
 
         audit_logs: List[dict] = []
         gap_deltas: Dict[int, int] = {}
@@ -713,29 +960,21 @@ class RecursiveKVPipeline:
                         pool=self.config.audit_pool, rng=rng,
                         donor_source=self.config.donor_source,
                         audit_seed=self.config.audit_donor_seed,
+                        seed_random=self.config.switches.fix_d11,
                     )
                     child_kvs[target_idx] = substituted_kv
                     audit_logs.append({"agent_idx": target_idx, **audit_log} if new_mode else audit_log)
 
         merge_order_kvs = list(reversed(child_kvs)) if self.config.reverse_child_merge_order else child_kvs
 
+        if v2:
+            return self._finish_v2(question, child_turns, merge_order_kvs, gap_deltas, hop_stats, audit_logs)
+
         cc = self.config.capture_confidence
         reasoning_text = ""
         if self.config.return_channel == "kv":
             if self._should_use_injected_kv(merge_order_kvs):
-                extra_shifts = None
-                if gap_deltas:
-                    # shift_control: real children, but with the RELATIVE geometry a length-matched donor
-                    # of length L_d would have produced. The aggregator sits at the real merged length;
-                    # a donor run would put it at sum(L_j + d_j), so each child's keys are moved by
-                    # (sum of earlier deltas) - (sum of all deltas): same query-key distances, real content.
-                    n_c = len(child_kvs)
-                    order = list(reversed(range(n_c))) if self.config.reverse_child_merge_order else list(range(n_c))
-                    ds = [gap_deltas.get(i, 0) for i in order]
-                    total = sum(ds)
-                    extra_shifts = [sum(ds[:c]) - total for c in range(n_c)]
-                merged_kv = self.merge_child_kv(merge_order_kvs, rope_theta=self._get_rope_theta(),
-                                                extra_shifts=extra_shifts)
+                merged_kv = self._merged_kv(merge_order_kvs, len(child_kvs), gap_deltas)
                 answer, confidence = self._generate_with_injected_kv(question, merged_kv, capture_confidence=cc)
             else:
                 answer, confidence = self._generate_with_no_kv(question, capture_confidence=cc)
