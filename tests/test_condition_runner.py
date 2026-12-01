@@ -44,9 +44,13 @@ def params(**changes):
     return base
 
 
-def run(context, question_ids, seed=0, **changes):
+def run_results(context, question_ids, seed=0, **changes):
     condition = params(**changes)
     return runner.run_plan(make_plan(condition), condition, question_ids, seed, context)
+
+
+def run(context, question_ids, seed=0, **changes):
+    return [result["score"] for result in run_results(context, question_ids, seed, **changes)]
 
 
 def rows(context, seed=0, **changes):
@@ -192,6 +196,43 @@ def test_out_of_memory_scores_none_but_other_errors_stop_the_run(context, monkey
     error = RuntimeError("a real bug")
     with pytest.raises(RuntimeError, match="a real bug"):
         run(context, [0])
+
+
+LIMIT_CONDITIONS = [{}, {"arm": "none"}, {"arm": "wrong"}, {"relay": "text"},
+                    {"content_matched": True, "relay": "text"}]
+
+
+@pytest.mark.parametrize("changes", LIMIT_CONDITIONS, ids=str)
+@pytest.mark.parametrize("budget, expected", [(BUDGET, False), (4, True)], ids=["stops_itself", "hits_limit"])
+def test_limit_hits_are_logged_and_returned_for_every_agent(context, changes, budget, expected):
+    # The tiny model stops by itself at step 6, so a budget of 4 cuts every agent off.
+    changes = dict(changes, max_new_tokens=budget)
+    result = run_results(context, [0], **changes)[0]
+    row = rows(context, **changes)[0]
+    for key in runner.LIMIT_KEYS:
+        assert result[key] is expected and row[key] is expected
+
+
+def test_only_the_final_agent_can_be_flagged(context, monkeypatch):
+    original = runner.HopRecorder._final
+
+    def cut_off(self, *args, **kwargs):
+        result = original(self, *args, **kwargs)
+        self.hops[-1]["gen_ids"] = [50] * BUDGET
+        return result
+
+    monkeypatch.setattr(runner.HopRecorder, "_final", cut_off)
+    result = run_results(context, [0])[0]
+    assert [result[key] for key in runner.LIMIT_KEYS] == [False, False, True]
+
+
+def test_hit_token_limit_and_limit_flags():
+    assert runner.hit_token_limit([5, 6, 7], 3, {9})
+    assert not runner.hit_token_limit([5, 6, 9], 3, {9})   # the last allowed token was the stop token
+    assert not runner.hit_token_limit([5, 6], 3, {9})
+    assert not runner.hit_token_limit([], 3, {9})
+    assert runner.limit_flags([{"gen_ids": [5, 6, 7]}], 3, {9}) == {
+        "hit_limit_agent0": True, "hit_limit_agent1": None, "hit_limit_agent2": None}
 
 
 def test_a_repeat_run_gives_the_same_outputs(context):

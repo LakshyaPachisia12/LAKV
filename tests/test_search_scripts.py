@@ -32,6 +32,19 @@ def work_in_a_temp_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(condition_runner, "POOL_ROOT", tmp_path / "pools")
 
 
+def result(score, hits=(False, False, False)):
+    """One entry of run_condition_results()."""
+    flags = {f"hit_limit_agent{agent}": hit for agent, hit in enumerate(hits)}
+    return dict(flags, score=score)
+
+
+def saved_row(qid, score, hits=(False, False, False)):
+    """One line of a matrix results file."""
+    row = result(score, hits)
+    row["correct"] = row.pop("score")
+    return dict(row, qid=qid)
+
+
 def make_pool(params):
     """A finished (but empty) on-demand pool for these params."""
     plan = make_plan(params)
@@ -55,8 +68,16 @@ def write_frozen(text, cache):
 
 
 def test_run_condition_calls_the_real_harness(monkeypatch):
-    monkeypatch.setattr(condition_runner, "run_on_real_harness", lambda *args: args)
-    assert hp_common.run_condition({"arm": "real"}, [1], 2) == ({"arm": "real"}, [1], 2)
+    calls = []
+
+    def fake_harness(*args):
+        calls.append(args)
+        return [result(1), result(None)]
+
+    monkeypatch.setattr(condition_runner, "run_on_real_harness", fake_harness)
+    assert hp_common.run_condition({"arm": "real"}, [1, 2], 3) == [1, None]
+    assert hp_common.run_condition_results({"arm": "real"}, [1, 2], 3) == [result(1), result(None)]
+    assert calls == [({"arm": "real"}, [1, 2], 3)] * 2
 
 
 def test_run_cell_reports_blocked_arms_and_saves_none_once(monkeypatch):
@@ -64,12 +85,13 @@ def test_run_cell_reports_blocked_arms_and_saves_none_once(monkeypatch):
 
     def fake_run(_params, question_ids, seed):
         calls.append(question_ids)
-        return [1, None]
+        return [result(1, hits=(False, False, True)), result(None)]
 
-    monkeypatch.setattr(run_matrix, "run_condition", fake_run)
+    monkeypatch.setattr(run_matrix, "run_condition_results", fake_run)
     assert run_matrix.run_cell(make_cell(), MODEL, smoke=True, dry_run=False) == ["cell / wrong@text"]
     rows = hp_common.load_rows("results/matrix_smoke/cell/real.jsonl")
     assert [(row["qid"], row["correct"]) for row in rows] == [(0, 1), (1, None)]
+    assert [row["hit_limit_agent2"] for row in rows] == [True, False]
 
     run_matrix.run_cell(make_cell(), MODEL, smoke=True, dry_run=False)
     assert calls == [[0, 1]]   # nothing is run again, not even the question that could not be scored
@@ -82,7 +104,7 @@ def wrong_arm_params():
 
 def test_a_finished_cell_deletes_its_pool(monkeypatch):
     pool = make_pool(wrong_arm_params())
-    monkeypatch.setattr(run_matrix, "run_condition", lambda _params, ids, seed: [1] * len(ids))
+    monkeypatch.setattr(run_matrix, "run_condition_results", lambda _params, ids, seed: [result(1) for _ in ids])
     run_matrix.run_cell(make_cell(arms=["real", "wrong"]), MODEL, smoke=True, dry_run=False)
     assert not pool.exists()
 
@@ -93,7 +115,7 @@ def test_a_crashed_cell_keeps_its_pool_for_the_rerun(monkeypatch):
     def crash(_params, _ids, seed):
         raise RuntimeError("crash")
 
-    monkeypatch.setattr(run_matrix, "run_condition", crash)
+    monkeypatch.setattr(run_matrix, "run_condition_results", crash)
     with pytest.raises(RuntimeError, match="crash"):
         run_matrix.run_cell(make_cell(arms=["wrong"]), MODEL, smoke=True, dry_run=False)
     assert pool.exists()
@@ -106,7 +128,7 @@ def test_a_dry_run_keeps_pools():
 
 
 def test_dry_run_runs_nothing(monkeypatch):
-    monkeypatch.setattr(run_matrix, "run_condition", lambda *_args: pytest.fail("ran a condition"))
+    monkeypatch.setattr(run_matrix, "run_condition_results", lambda *_args: pytest.fail("ran a condition"))
     assert run_matrix.run_cell(make_cell(), MODEL, smoke=False, dry_run=True) == ["cell / wrong@text"]
 
 
@@ -164,15 +186,50 @@ def test_tuning_stops_when_a_question_could_not_be_scored(monkeypatch):
 def test_the_matrix_summary_leaves_out_questions_that_were_not_scored(capsys):
     folder = "results/matrix/cell/"
     for qid, (real, wrong) in enumerate([(1, 0), (1, None), (0, 0)]):
-        hp_common.append_row(folder + "real.jsonl", {"qid": qid, "correct": real})
-        hp_common.append_row(folder + "wrong.jsonl", {"qid": qid, "correct": wrong})
-        hp_common.append_row(folder + "zeroed.jsonl", {"qid": qid, "correct": None})
+        hp_common.append_row(folder + "real.jsonl", saved_row(qid, real))
+        hp_common.append_row(folder + "wrong.jsonl", saved_row(qid, wrong))
+        hp_common.append_row(folder + "zeroed.jsonl", saved_row(qid, None))
     plot_results.summarize_matrix("cell", smoke=False)
     lines = capsys.readouterr().out.splitlines()
-    wrong_line = [line for line in lines if line.startswith("wrong")][0].split()
+    wrong_line = [line for line in lines if line.startswith("wrong ")][0].split()
     assert wrong_line[1] == "2"                  # scored questions
     assert wrong_line[-3:-1] == ["1", "0"]       # discordant counts b and c
     assert any(line.startswith("zeroed") and "no scored questions" in line for line in lines)
+
+
+def test_limit_hits_count_as_wrong_or_are_excluded():
+    rows = [saved_row(0, 1), saved_row(1, 1, hits=(False, True, False)), saved_row(2, 0), saved_row(3, None)]
+    assert plot_results.scores_by_question(rows, "wrong") == {0: 1, 1: 0, 2: 0}
+    assert plot_results.scores_by_question(rows, "excluded") == {0: 1, 2: 0}
+    with pytest.raises(ValueError, match="limit_hits"):
+        plot_results.scores_by_question(rows, "ignored")
+
+
+def test_a_hit_by_any_agent_counts_and_missing_flags_are_an_error():
+    assert [plot_results.hit_any_limit(saved_row(0, 1, hits)) for hits in
+            [(False, False, False), (True, False, False), (False, False, True)]] == [False, True, True]
+    with pytest.raises(KeyError):
+        plot_results.hit_any_limit({"qid": 0, "correct": 1})
+
+
+def test_the_matrix_summary_reports_both_ways_with_discordant_counts(capsys):
+    folder = "results/matrix/cell/"
+    cut_off = (False, False, True)
+    for row in [saved_row(0, 1), saved_row(1, 1, cut_off), saved_row(2, 1)]:
+        hp_common.append_row(folder + "real.jsonl", row)
+    for row in [saved_row(0, 0), saved_row(1, 1), saved_row(2, 1, cut_off)]:
+        hp_common.append_row(folder + "none.jsonl", row)
+    plot_results.summarize_matrix("cell", smoke=False)
+    hits, rest = capsys.readouterr().out.split("limit hits counted as wrong:")
+    as_wrong, excluded = rest.split("limit hits excluded:")
+    assert hits.split()[-4:] == ["none", "1", "real", "1"]
+
+    def none_line(text):
+        return [line.split() for line in text.splitlines() if line.startswith("none")][0]
+
+    # As wrong: real 1,0,1 and none 0,1,0. Excluded: only question 0 is in both arms.
+    assert none_line(as_wrong)[1:3] == ["3", "33.3"] and none_line(as_wrong)[-3:-1] == ["2", "1"]
+    assert none_line(excluded)[1:3] == ["2", "50.0"] and none_line(excluded)[-3:-1] == ["1", "0"]
 
 
 def test_the_grid_plot_accepts_rows_with_none(tmp_path):

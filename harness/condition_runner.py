@@ -44,6 +44,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LOG_ROOT = ROOT / "logs" / "run_condition"
 # Stored pools are large (logs/POOL_DISK_OPTIONS.md). Set LAKV_POOL_DIR to keep pools on another drive.
 POOL_ROOT = Path(os.environ.get("LAKV_POOL_DIR", str(ROOT / "results" / "matrix_pools")))
+LIMIT_KEYS = ("hit_limit_agent0", "hit_limit_agent1", "hit_limit_agent2")
 DONOR_POOL_KINDS = ("on_demand", "stored")
 DONOR_START = 300   # the first question after the test split (TEST_SIZE in search/hp_common.py)
 DONOR_COUNT = 100
@@ -95,10 +96,20 @@ class FixedBudgetEvaluator(Evaluator):
         return pipe, kind
 
 
+class HopRecorder(HopIds):
+    """HopIds that also keeps the final agent's generated ids, so its token limit can be checked."""
+
+    def _final(self, input_ids, injected_kv_tuple=None, **kwargs):
+        result = super()._final(input_ids, injected_kv_tuple, **kwargs)
+        self.hops[-1]["gen_ids"] = list(self.pipe._last_generated_ids)
+        return result
+
+
 # ── loading ─────────────────────────────────────────────────────────────────
 
 
-def run_on_real_harness(params: Dict[str, object], question_ids: Sequence[int], seed: int) -> List[Optional[int]]:
+def run_on_real_harness(params: Dict[str, object], question_ids: Sequence[int], seed: int) -> List[dict]:
+    """One result per question: its score and hit_limit_agent0/1/2 (see result_summary)."""
     plan = make_plan(params)   # raises before anything is loaded
     model, tokenizer = load_model_once(plan.model)
     context = RunContext(model=model, tokenizer=tokenizer, data=load_data(plan.dataset),
@@ -140,8 +151,8 @@ def load_data(dataset: str) -> List[dict]:
 
 
 def run_plan(plan: ConditionPlan, params: Dict[str, object], question_ids: Sequence[int], seed: int,
-             context: RunContext) -> List[Optional[int]]:
-    """Run and log every question. Returns one score per question, in the order of question_ids."""
+             context: RunContext) -> List[dict]:
+    """Run and log every question. Returns one result_summary per question, in the order of question_ids."""
     switches = resolve_switches("v2", {"d4_wording": plan.d4_wording, "b1": plan.b1})
     evaluator = FixedBudgetEvaluator(context.model, context.tokenizer, context.device, switches, plan.max_new_tokens,
                                      context.pool_kind)
@@ -155,13 +166,40 @@ def run_plan(plan: ConditionPlan, params: Dict[str, object], question_ids: Seque
     run_info = collect_run_info(context.model, switches, pipe)
 
     log_path = condition_log_path(plan, seed, context.log_root)
-    scores = []
+    results = []
     for qid in question_ids:
         row = run_question(evaluator, pipe, recorder, plan, context, qid, seed, donor_sources, real_cell)
         row.update(params=params, seed=seed, model=plan.model, **run_info)
         append_log(log_path, row)
-        scores.append(row["score"])
-    return scores
+        results.append(result_summary(row))
+    return results
+
+
+def result_summary(row: dict) -> dict:
+    """The part of a log row that the callers save: the score and each agent's hit_limit flag."""
+    return {key: row[key] for key in ("score",) + LIMIT_KEYS}
+
+
+def hit_token_limit(gen_ids: Sequence[int], max_new_tokens: int, stop_ids) -> bool:
+    """True when a turn used its whole budget without ending on a stop token."""
+    return len(gen_ids) >= max_new_tokens and gen_ids[-1] not in stop_ids
+
+
+def limit_flags(hops: Sequence[dict], max_new_tokens: int, stop_ids) -> Dict[str, Optional[bool]]:
+    """hit_limit_agent0/1/2. None for an agent that did not run (a question that could not be scored)."""
+    flags: Dict[str, Optional[bool]] = {}
+    for agent, key in enumerate(LIMIT_KEYS):
+        flags[key] = None
+        if agent < len(hops):
+            flags[key] = hit_token_limit(hops[agent]["gen_ids"], max_new_tokens, stop_ids)
+    return flags
+
+
+def stop_token_ids(pipe) -> set:
+    """Every token id that ends a turn. The text pipeline works this out with its own method."""
+    if hasattr(pipe, "_stop_ids"):
+        return pipe._stop_ids()
+    return pipe._eos_ids
 
 
 def run_question(evaluator: Evaluator, pipe, recorder: Optional[HopIds], plan: ConditionPlan, context: RunContext,
@@ -202,6 +240,7 @@ def run_question(evaluator: Evaluator, pipe, recorder: Optional[HopIds], plan: C
     row["wall_time_s"] = time.perf_counter() - started
 
     hops = recorder.hops if recorder is not None else pipe.last_run_hop_records
+    row.update(limit_flags(hops, plan.max_new_tokens, stop_token_ids(pipe)))
     row["agents"] = agent_entries(context.tokenizer, hops, outputs)
     row.update(pipeline_logs(pipe))
     row["donor_rebuilds"] = recorded_rebuilds(donor_sources)
@@ -314,7 +353,7 @@ def install_hop_recorder(pipe) -> Optional[HopIds]:
     """Record each hop's exact input on a chain pipeline. The text pipeline already records its own."""
     if hasattr(pipe, "last_run_hop_records"):
         return None
-    recorder = HopIds(pipe)
+    recorder = HopRecorder(pipe)
     recorder.install()
     return recorder
 

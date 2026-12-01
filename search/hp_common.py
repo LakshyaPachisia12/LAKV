@@ -77,6 +77,13 @@ def run_condition(params, question_ids, seed):
     Raises NotImplementedError if the harness cannot do what params ask for.
     The full log of every question is in logs/run_condition/.
     """
+    return [result["score"] for result in run_condition_results(params, question_ids, seed)]
+
+
+def run_condition_results(params, question_ids, seed):
+    """Like run_condition(), but returns a dict per question: its score, and
+    hit_limit_agent0/1/2 (True if that agent used its whole token budget
+    without finishing, None if it did not run)."""
     from harness.condition_runner import run_on_real_harness
     return run_on_real_harness(params, question_ids, seed)
 

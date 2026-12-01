@@ -18,7 +18,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-from hp_common import scored_only  # noqa: E402
+from hp_common import load_rows, scored_only  # noqa: E402
 
 
 def bootstrap_ci(values, rounds=1000, seed=0):
@@ -94,21 +94,51 @@ def plot_optuna(study_name):
             print("could not make", label, "-", e)
 
 
+def hit_any_limit(row):
+    """True if any agent reached its token limit on this question."""
+    return any(row[f"hit_limit_agent{agent}"] for agent in range(3))
+
+
+def scores_by_question(rows, limit_hits):
+    """{qid: score} over the scored questions of one arm.
+
+    limit_hits="wrong" scores every limit hit 0. limit_hits="excluded" leaves them out.
+    """
+    if limit_hits not in ("wrong", "excluded"):
+        raise ValueError("limit_hits must be 'wrong' or 'excluded'")
+    scores = {}
+    for row in rows:
+        if row["correct"] is None:  # could not be scored
+            continue
+        if not hit_any_limit(row):
+            scores[row["qid"]] = row["correct"]
+        elif limit_hits == "wrong":
+            scores[row["qid"]] = 0
+    return scores
+
+
 def summarize_matrix(cell, smoke):
     folder = os.path.join("results", "matrix_smoke" if smoke else "matrix", cell)
-    arms = {}
+    arm_rows = {}
     for path in sorted(glob.glob(os.path.join(folder, "*.jsonl"))):
-        scores = {}
-        with open(path) as f:
-            for line in f:
-                row = json.loads(line)
-                if row["correct"] is not None:  # None = could not be scored
-                    scores[row["qid"]] = row["correct"]
-        arms[os.path.basename(path)[:-6]] = scores
+        arm_rows[os.path.basename(path)[:-6]] = load_rows(path)
 
-    if "real" not in arms:
+    if "real" not in arm_rows:
         print("no real arm yet in", folder)
         return
+    print("questions where any agent hit its token limit:")
+    for arm, rows in arm_rows.items():
+        hits = sum(1 for row in rows if row["correct"] is not None and hit_any_limit(row))
+        print(f"  {arm:<16}{hits:>5}")
+    titles = {"wrong": "limit hits counted as wrong:", "excluded": "limit hits excluded:"}
+    for limit_hits, title in titles.items():
+        print("\n" + title)
+        arms = {arm: scores_by_question(rows, limit_hits) for arm, rows in arm_rows.items()}
+        print_arm_table(arms)
+
+
+def print_arm_table(arms):
+    """Accuracy of each arm, and its paired comparison with the real arm on the questions both have."""
     real = arms["real"]
     print(f"{'arm':<18}{'n':>5}{'acc %':>8}{'95% CI':>16}{'b':>5}{'c':>5}{'p vs real':>11}")
     for arm, scores in arms.items():

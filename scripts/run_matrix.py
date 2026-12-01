@@ -21,7 +21,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "search"))
 
 from hp_common import (append_row, delete_donor_pools, get_question_ids,  # noqa: E402
-                       load_frozen, load_rows, run_condition, unsupported_reason)
+                       load_frozen, load_rows, run_condition_results,
+                       unsupported_reason)
 
 CHUNK = 25
 SMOKE_N = 5
@@ -169,10 +170,12 @@ def run_cell(cell, model_name, smoke, dry_run):
         finished = 0
         for start in range(0, len(todo), CHUNK):
             chunk = todo[start:start + CHUNK]
-            correct = run_condition(params, chunk, seed=0)
-            for qid, score in zip(chunk, correct):
-                append_row(out, {"cell": cell["id"], "arm": arm, "qid": qid,
-                                 "correct": score, "params": params})
+            results = run_condition_results(params, chunk, seed=0)
+            for qid, result in zip(chunk, results):
+                row = {"cell": cell["id"], "arm": arm, "qid": qid, "params": params}
+                row["correct"] = result.pop("score")
+                row.update(result)  # hit_limit_agent0/1/2
+                append_row(out, row)
             finished += len(chunk)
             per_q = (time.time() - started) / finished
             eta_min = per_q * (len(todo) - finished) / 60

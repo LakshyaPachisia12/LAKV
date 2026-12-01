@@ -1310,6 +1310,7 @@ class LAKVPipeline:
             else:
                 new_tokens = output_ids[0, input_ids.shape[1]:]
                 confidence = None
+            self._last_generated_ids = new_tokens.tolist()
             return self.tokenizer.decode(new_tokens, skip_special_tokens=True), confidence
 
         # ── KV injection: forward-prime then manual greedy decode ─────
@@ -1386,6 +1387,7 @@ class LAKVPipeline:
                 if capture_confidence:
                     confidence_logits.extend(gen_out.scores)
             confidence = stats_from_logits(confidence_logits) if capture_confidence else None
+            self._last_generated_ids = list(generated_ids)
             return self.tokenizer.decode(generated_ids, skip_special_tokens=True), confidence
 
         # ── position_offset != 0 (offset-corrected configs): keep the exact
@@ -1414,6 +1416,7 @@ class LAKVPipeline:
             cur_pos += 1
 
         confidence = stats_from_logits(confidence_logits) if capture_confidence else None
+        self._last_generated_ids = list(generated)
         return self.tokenizer.decode(generated, skip_special_tokens=True), confidence
 
 
