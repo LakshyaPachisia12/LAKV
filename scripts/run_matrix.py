@@ -10,10 +10,14 @@ Examples:
 Resumable: results are saved one line per question in
 results/matrix/<cell>/<arm>.jsonl, and finished questions are skipped.
 """
-import argparse
 import os
-import sys
-import time
+
+# Before torch is imported anywhere (harness/determinism.py): cuBLAS reads this when the CUDA context is created.
+os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+
+import argparse  # noqa: E402
+import sys  # noqa: E402
+import time  # noqa: E402
 
 import yaml
 

@@ -26,6 +26,7 @@ from typing import Dict, List, Optional, Sequence
 import torch
 
 from harness.condition_plan import ConditionPlan
+from harness.determinism import determinism_settings
 from harness.condition_runner import (
     LIMIT_KEYS, RunContext, append_log, code_versions, condition_log_path, donor_pool_dir, is_out_of_memory,
     result_summary,
@@ -150,7 +151,8 @@ def delegation_limit_flags(result) -> Dict[str, Optional[bool]]:
 def collect_delegation_run_info(context: RunContext, switches: ProtocolSwitches) -> dict:
     """What produced the rows: versions, git commit, protocol switches, decoding and model settings."""
     return {"protocol": "v2", "switches": switches.as_dict(), "generation": dict(GENERATION),
-            "model_info": model_info(context.model), **code_versions()}
+            "model_info": model_info(context.model), "determinism": determinism_settings(),
+            **code_versions()}
 
 
 # ── donors ──────────────────────────────────────────────────────────────────

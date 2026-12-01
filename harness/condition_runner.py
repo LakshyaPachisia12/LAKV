@@ -29,6 +29,7 @@ import torch
 
 from harness.arm_parity import HopIds
 from harness.condition_plan import ConditionPlan, make_plan
+from harness.determinism import determinism_settings, enable_deterministic
 from harness.thinking import text_to_score
 from lakv.anchor_table import question_key
 from lakv.b1 import DonorRecordStore, split_text_stream
@@ -115,6 +116,7 @@ class HopRecorder(HopIds):
 def run_on_real_harness(params: Dict[str, object], question_ids: Sequence[int], seed: int) -> List[dict]:
     """One result per question: its score and hit_limit_agent0/1/2 (see result_summary)."""
     plan = make_plan(params)   # raises before anything is loaded
+    enable_deterministic()     # every layout, before the model is loaded
     model, tokenizer = load_model_once(plan.model)
     if plan.layout == "fanin":
         from harness.fanin_runner import load_fanin_data, run_fanin_plan
@@ -432,7 +434,7 @@ def collect_run_info(model, switches: ProtocolSwitches, pipe) -> dict:
     if generation is None:
         generation = {"do_sample": pipe.config.do_sample, "repetition_penalty": pipe.config.repetition_penalty}
     return {"protocol": "v2", "switches": switches.as_dict(), "generation": dict(generation),
-            "model_info": model_info(model), **code_versions()}
+            "model_info": model_info(model), "determinism": determinism_settings(), **code_versions()}
 
 
 @functools.lru_cache(maxsize=1)
