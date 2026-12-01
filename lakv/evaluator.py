@@ -472,6 +472,9 @@ def has_numeric_grounding(question: str, reasoning_text: str, early_fraction: fl
     return bool(q_numbers & early_numbers)
 
 
+from lakv.quality import extract_choice  # noqa: E402
+
+
 def score_sample(dataset_name: str, raw_text: str, gold) -> tuple:
     """Dispatch to the right extraction/comparison for this dataset.
 
@@ -486,6 +489,10 @@ def score_sample(dataset_name: str, raw_text: str, gold) -> tuple:
         pred = extract_answer(raw_text)
         ok = pred is not None and pred.strip() == gold_s
         return pred, ok, None
+    if dataset_name == "quality":
+        pred = extract_choice(raw_text)
+        ok = pred is not None and pred == gold_s
+        return pred, ok, float(ok)
 
     pred = extract_qa_answer(raw_text)
     ok = exact_match_score(pred, gold_s)

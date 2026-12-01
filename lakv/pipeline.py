@@ -75,6 +75,9 @@ _REASONER_FEWSHOT_EXAMPLES: List[Tuple[str, str]] = [
 ]
 
 
+from lakv.extra_prompts import extra_prompt_sets  # noqa: E402
+
+
 # Reasoner/Verifier/Finalizer system prompts, keyed by dataset. GSM8K's set is
 # arithmetic-specific ("mathematical," "calculation," a final number);
 # HotpotQA's set is reading-comprehension-specific (identify supporting
@@ -212,6 +215,9 @@ PROMPT_SETS["hotpotqa_neutral_b1_explicit"] = [
 ]
 PROMPT_SETS["2wikimultihopqa_neutral_b1"] = PROMPT_SETS["hotpotqa_neutral_b1"]
 PROMPT_SETS["2wikimultihopqa_neutral_b1_explicit"] = PROMPT_SETS["hotpotqa_neutral_b1_explicit"]
+
+# QuALITY and GSM8K: their neutral sets (lakv/extra_prompts.py). The first agent's prompt is the same in every arm.
+PROMPT_SETS.update(extra_prompt_sets(PROMPT_SETS["gsm8k"][0]))
 
 D4_WORDINGS = ("neutral", "b1", "b1_explicit")
 

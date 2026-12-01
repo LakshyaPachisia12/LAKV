@@ -18,7 +18,7 @@ from harness.fanin_arms import FaninArm, fanin_arm
 from harness.thinking import supports_thinking
 
 # Kit dataset name -> name in run.py's loaders.
-DATASET_NAMES = {"hotpotqa": "hotpotqa", "2wiki": "2wikimultihopqa"}
+DATASET_NAMES = {"hotpotqa": "hotpotqa", "2wiki": "2wikimultihopqa", "longctx": "quality", "gsm8k": "gsm8k"}
 
 # Kit template name -> --d4_wording value. The prompts are in lakv/pipeline.py (PROMPT_SETS).
 # v2_neutral_a ("neutral") was dropped: it is misleading in the wrong arms (docs/PROTOCOL_V2.md, section 6, point 11).
@@ -155,12 +155,6 @@ def check_layout(params: Dict[str, object]) -> None:
 def check_dataset(dataset: str) -> None:
     if dataset in DATASET_NAMES:
         return
-    if dataset == "gsm8k":
-        raise NotImplementedError(
-            "dataset gsm8k: it has no neutral (D4) prompts, and there are no passages to hide, so the receiver "
-            "always sees the whole question")
-    if dataset == "longctx":
-        raise NotImplementedError("dataset longctx: not chosen yet, so it has no loader, prompts or scorer")
     raise NotImplementedError(f"dataset {dataset!r} has no loader")
 
 
@@ -183,6 +177,8 @@ def check_generation_settings(params: Dict[str, object]) -> None:
 
 def chain_config_name(params: Dict[str, object]) -> str:
     """The evaluator config name of one chain condition."""
+    if params["dataset"] == "gsm8k" and (params.get("content_matched", False) or has_damage(params)):
+        raise NotImplementedError("dataset gsm8k with content_matched or frac_zeroed: only the plain chain arms exist")
     if params.get("content_matched", False):
         return content_matched_config_name(params)
     if has_damage(params):
@@ -206,6 +202,8 @@ def cache_config_name(params: Dict[str, object]) -> str:
 
 def receiver_view_name(params: Dict[str, object]) -> str:
     """The chain config for what the receivers see. all_passages (no passages visible) is the default."""
+    if params["dataset"] == "gsm8k":
+        return gsm8k_view_name(params)
     hidden = params.get("hidden_gold", "all_passages")
     if hidden == "all_passages":
         return "A_nopass"
@@ -219,10 +217,19 @@ def receiver_view_name(params: Dict[str, object]) -> str:
     return f"A_hidegold{hidden}"
 
 
+def gsm8k_view_name(params: Dict[str, object]) -> str:
+    """GSM8K has no passages to hide: the receivers see the whole question, which is the chain config A."""
+    if params.get("hidden_gold") is not None:
+        raise NotImplementedError("dataset gsm8k with hidden_gold: there are no passages to hide")
+    return "A"
+
+
 def text_config_name(params: Dict[str, object]) -> str:
     if params.get("hidden_gold") is not None:
         raise NotImplementedError("hidden_gold with relay=text: the text pipeline cannot show a partial set of "
                                   "passages")
+    if params["dataset"] == "gsm8k" and params["arm"] == "real":
+        return "text_agent"   # the receivers see the whole question
     if params["arm"] != "real":
         raise NotImplementedError(f"arm {params['arm']!r} with relay=text needs content_matched=true, and even then "
                                   "only real and wrong exist")

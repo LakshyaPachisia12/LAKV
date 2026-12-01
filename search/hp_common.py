@@ -23,6 +23,7 @@ if REPO_ROOT not in sys.path:
 
 TEST_SIZE = 300
 DEV_SIZE = 100
+DONOR_SIZE = 100   # the questions after the test split that the wrong arm takes its donors from (harness/condition_runner.py)
 SPLIT_SEED = 1234
 
 # Arms whose settings come from the design. They are NEVER tuned.
@@ -34,7 +35,7 @@ CONTROL_ARMS = {"none", "wrong", "zeroed", "random"}
 POOL_SIZE = {
     "hotpotqa": 7405,
     "2wiki": 12576,
-    "longctx": 2000,  # UNVERIFIED placeholder: no dataset chosen and no loader yet
+    "longctx": 1279,  # QuALITY dev after the article split: 300 test + 100 donor + 879 dev (lakv/quality.py)
     "gsm8k": 1319,
 }
 
@@ -42,14 +43,14 @@ POOL_SIZE = {
 def get_question_ids(dataset, split):
     """Return the question ids for 'test' or 'dev' of one dataset."""
     pool = POOL_SIZE[dataset]
-    if pool < TEST_SIZE + DEV_SIZE:
+    if pool < TEST_SIZE + DONOR_SIZE + DEV_SIZE:
         raise ValueError(f"{dataset}: pool {pool} is too small for test + dev")
 
     if split == "test":
         return list(range(TEST_SIZE))
 
     if split == "dev":
-        rest = list(range(TEST_SIZE, pool))
+        rest = list(range(TEST_SIZE + DONOR_SIZE, pool))   # never a donor question (QuALITY: never a donor article)
         rng = random.Random(f"{SPLIT_SEED}-{dataset}")
         rng.shuffle(rest)
         return sorted(rest[:DEV_SIZE])

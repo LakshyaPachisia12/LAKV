@@ -64,8 +64,6 @@ def test_dataset_template_and_budget_are_passed_on():
     ({"layout": "delegation", "dataset": "2wiki"}, "delegation"),
     ({"layout": "ring"}, "ring"),
     ({"arm": "length_matched"}, "length_matched"),
-    ({"dataset": "gsm8k"}, "gsm8k"),
-    ({"dataset": "longctx"}, "longctx"),
     ({"dataset": "squad"}, "squad"),
     ({"prompt_template": "other"}, "other"),
     ({"prompt_template": "v2_neutral_a"}, "v2_neutral_a"),

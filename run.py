@@ -246,6 +246,16 @@ def load_2wikimultihopqa(split: str = "validation", n: int = None, with_gold_tit
     return data
 
 
+def load_quality(split: str = "validation", n: int = None, with_gold_titles: bool = False):
+    """QuALITY dev as {question, answer, article_id, split}: test, donor and dev questions in that order, with no article in
+    two of them (lakv/quality.py). `split` is ignored: the article split is part of the loader."""
+    from lakv.quality import load_quality_items
+    data = load_quality_items()
+    if n is not None:
+        data = data[:n]
+    return data
+
+
 def load_dataset_samples(dataset: str, split: str, n: int = None, with_gold_titles: bool = False):
     """Dispatch to the right loader by dataset name. with_gold_titles (hotpotqa / 2wikimultihopqa only)
     adds a 'gold_titles' key per item, needed by the *_hide<PCT> / *_hidegold<G> configs; default off."""
@@ -253,7 +263,10 @@ def load_dataset_samples(dataset: str, split: str, n: int = None, with_gold_titl
         "gsm8k": load_gsm8k,
         "hotpotqa": load_hotpotqa,
         "2wikimultihopqa": load_2wikimultihopqa,
+        "quality": load_quality,
     }
+    if dataset == "quality":
+        return load_quality(split, n)
     if dataset in ("hotpotqa", "2wikimultihopqa"):
         return loaders[dataset](split, n, with_gold_titles=with_gold_titles)
     return loaders[dataset](split, n)

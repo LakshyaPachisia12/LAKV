@@ -89,7 +89,7 @@ def test_neutral_prompt_set_returns_a_copy_and_refuses_a_dataset_without_one():
     prompts[1] = "changed"
     assert neutral_prompt_set("hotpotqa")[1] != "changed"
     with pytest.raises(ValueError):
-        neutral_prompt_set("gsm8k")
+        neutral_prompt_set("squad")
 
 
 # ── the switch ──────────────────────────────────────────────────────────────
@@ -145,10 +145,11 @@ def test_the_single_agent_baseline_keeps_its_own_prompt():
     assert on.config.system_prompt == off.config.system_prompt
 
 
-def test_the_switch_is_refused_without_a_neutral_set_and_with_the_two_agent_arch():
+def test_the_switch_is_refused_without_a_neutral_set_and_with_the_two_agent_arch(monkeypatch):
+    monkeypatch.setitem(PROMPT_SETS, "squad", PROMPT_SETS["hotpotqa"])   # a dataset with prompts but no neutral set
     evaluator = tiny_evaluator(D4)
     with pytest.raises(ValueError):
-        evaluator._build_pipeline("A", None, dataset="gsm8k", greedy=True)
+        evaluator._build_pipeline("A", None, dataset="squad", greedy=True)
     with pytest.raises(ValueError):
         evaluator._build_pipeline("A", None, arch="two_agent", dataset="hotpotqa", greedy=True)
 

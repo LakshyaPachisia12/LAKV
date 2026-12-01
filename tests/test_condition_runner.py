@@ -288,7 +288,7 @@ def test_rope_types_that_depend_on_the_position_are_refused():
 def test_unsupported_params_raise_before_any_model_is_loaded(monkeypatch):
     monkeypatch.setattr(runner, "load_model_once", lambda name: pytest.fail("loaded a model"))
     with pytest.raises(NotImplementedError):
-        runner.run_on_real_harness(params(dataset="gsm8k"), [0], 0)
+        runner.run_on_real_harness(params(dataset="squad"), [0], 0)
 
 
 def test_run_on_real_harness_loads_once_and_passes_everything_on(monkeypatch):

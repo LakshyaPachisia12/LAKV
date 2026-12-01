@@ -51,7 +51,7 @@ LIMIT_KEYS = ("hit_limit_agent0", "hit_limit_agent1", "hit_limit_agent2")
 DONOR_POOL_KINDS = ("on_demand", "stored")
 DONOR_START = 300   # the first question after the test split (TEST_SIZE in search/hp_common.py)
 DONOR_COUNT = 100
-SPLITS = {"hotpotqa": "validation", "2wikimultihopqa": "validation"}
+SPLITS = {"hotpotqa": "validation", "2wikimultihopqa": "validation", "quality": "validation", "gsm8k": "test"}
 
 _loaded: Dict[str, object] = {"name": None, "model": None, "tokenizer": None}
 
@@ -242,7 +242,8 @@ def run_question(evaluator: Evaluator, pipe, recorder: Optional[HopIds], plan: C
     sample = context.data[qid]
     question = sample["question"]
     row = {"qid": qid, "config": plan.config_name, "question_key": question_key(question), "question": question,
-           "gold": str(sample["answer"]).strip(), "score": None, "predicted": None, "f1": None, "skip_reason": None}
+           "gold": str(sample["answer"]).strip(), "score": None, "predicted": None, "f1": None, "skip_reason": None,
+           "article_id": sample.get("article_id"), "article_split": sample.get("split")}
     if recorder is not None:
         recorder.hops = []
     # Both are refilled by pipe.run(); cleared here in case this question stops before it starts.
