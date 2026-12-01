@@ -1,10 +1,11 @@
 {
   "text": {
-    "prompt_template": "v2_neutral_b",
-    "max_new_tokens": 384,
+    "prompt_template": "v2_neutral_c",
+    "max_new_tokens": 448,
     "few_shot": 0,
     "_study": "tune_Qwen2.5-7B-Instruct_hotpotqa_chain_text_full",
-    "_dev_accuracy": 0.56
+    "_dev_accuracy": 0.55,
+    "_note": "shared with cache setting to remove template difference; text-best was v2_neutral_b/384 at 0.56 dev, v2_neutral_c/448 scored 0.55"
   },
   "cache": {
     "prompt_template": "v2_neutral_c",
