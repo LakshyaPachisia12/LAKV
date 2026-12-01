@@ -1,6 +1,6 @@
 # Machine B setup
 
-Machine B runs the cells of Mistral-7B-Instruct-v0.3, Qwen3-4B and Qwen3-8B (`configs/matrix.yaml`, `machine: B`).
+Qwen3-4B moved to machine A on 2026-12-01 (its light tuning inherits from Qwen2.5). Machine B runs the cells of Mistral-7B-Instruct-v0.3 and Qwen3-8B (`configs/matrix.yaml`, `machine: B`).
 It is not connected to machine A. Everything below is done on machine B, by you. The kit was written but **not run**
 (2026-12-01): the PowerShell file was only parsed, never executed.
 
@@ -20,7 +20,7 @@ step skips everything after it. A model that did not download skips its A1 gate 
 
 | # | Step | What it does | Notes |
 |---|---|---|---|
-| 1 | free disk | needs `-MinFreeGB` (80) GB free on the clone's drive | The three models are about 40 GB in bf16 (Mistral 14.5, Qwen3-4B 8, Qwen3-8B 16.5, from the usual file sizes, **not measured**). The venv is about 8 GB. Donor pools are deleted after each cell and are small by default (`on_demand`). With `LAKV_DONOR_POOL=stored` a Qwen3-8B pool was estimated at 27 GB (`logs/GPU_QUEUE.md`). |
+| 1 | free disk | needs `-MinFreeGB` (80) GB free on the clone's drive | The two models are about 31 GB in bf16 (Mistral 14.5, Qwen3-8B 16.5, from the usual file sizes, **not measured**). The venv is about 8 GB. Donor pools are deleted after each cell and are small by default (`on_demand`). With `LAKV_DONOR_POOL=stored` a Qwen3-8B pool was estimated at 27 GB (`logs/GPU_QUEUE.md`). |
 | 2 | clone | `git clone`, or `git fetch` if it is already there | |
 | 3 | checkout | `git checkout exp/matrix-runner`, then `git pull --ff-only` | Before the requirements, because `requirements.txt` differs per branch. |
 | 4 | venv | `python -m venv .venv` | Use the same Python minor version as machine A. |
@@ -29,7 +29,7 @@ step skips everything after it. A model that did not download skips its A1 gate 
 | 7 | HF login | `whoami` against the Hub | Run `hf auth login` first. **Mistral-7B-Instruct-v0.3 is gated**: accept its licence on its model page with the same account. Not checked by the script. |
 | 8 | download | `snapshot_download` of each model, skipping `consolidated*` and other duplicate weight files, then loads its config and tokenizer | The skip pattern comes from the Mistral repository layout as remembered. If a download is missing a file the load check fails. |
 | 9 | A1 gate | `scripts/a1_cache_equals_text_v2.py --dtype bfloat16 --n 50` per model, then reads its `summary.json` | See below. |
-| 10 | smoke | `scripts/run_matrix.py --machine B --smoke --cell <cell>` for `chain_mistral_hotpot`, `chain_qwen3_4b_hotpot`, `chain_qwen3_8b_hotpot`, then checks every arm has 5 rows | Default settings (no frozen settings exist yet). The wrong arm first builds 100 donor chains, about 15 minutes per model on the 4090. |
+| 10 | smoke | `scripts/run_matrix.py --machine B --smoke --cell <cell>` for `chain_mistral_hotpot`, `chain_qwen3_8b_hotpot`, then checks every arm has 5 rows | Default settings (no frozen settings exist yet). The wrong arm first builds 100 donor chains, about 15 minutes per model on the 4090. |
 
 ## Reading the A1 result
 

@@ -35,7 +35,6 @@ $ErrorActionPreference = "Continue"
 
 $Models = @(
     @{ Name = "mistralai/Mistral-7B-Instruct-v0.3"; Short = "Mistral-7B-Instruct-v0.3"; SmokeCell = "chain_mistral_hotpot" },
-    @{ Name = "Qwen/Qwen3-4B"; Short = "Qwen3-4B"; SmokeCell = "chain_qwen3_4b_hotpot" },
     @{ Name = "Qwen/Qwen3-8B"; Short = "Qwen3-8B"; SmokeCell = "chain_qwen3_8b_hotpot" }
 )
 $CudaIndex = "https://download.pytorch.org/whl/cu128"
@@ -106,7 +105,7 @@ function Step-FreeDisk {
     # which is also where the Hugging Face cache goes unless HF_HOME says otherwise.
     $letter = (Split-Path $TargetDir -Qualifier).TrimEnd(":")
     $freeGB = [math]::Round((Get-PSDrive -Name $letter).Free / 1GB, 0)
-    Write-Host ("    {0} GB free on drive {1}:, need {2} GB (3 models about 40 GB, venv about 8 GB, datasets, logs and donor pools)" -f $freeGB, $letter, $MinFreeGB)
+    Write-Host ("    {0} GB free on drive {1}:, need {2} GB (2 models about 31 GB, venv about 8 GB, datasets, logs and donor pools)" -f $freeGB, $letter, $MinFreeGB)
     return ($freeGB -ge $MinFreeGB)
 }
 

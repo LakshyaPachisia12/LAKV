@@ -7,7 +7,7 @@
 # Two separate machines running in parallel. They are NOT connected.
 # "machine" only says which box runs which cells. Each machine tunes, runs and
 # stores results on its own. Light tuning inherits only from a core model on the
-# SAME machine (A: Qwen2.5 -> Llama; B: Mistral -> Qwen3-4B, Qwen3-8B).
+# SAME machine (A: Qwen2.5 -> Llama, Qwen3-4B; B: Mistral -> Qwen3-8B).
 #
 # Rules:
 # - One model runs on ONE machine only. Paired arms and all cells of a model
@@ -29,7 +29,7 @@ models:
   qwen25: {name: Qwen/Qwen2.5-7B-Instruct, machine: A}
   llama31: {name: meta-llama/Llama-3.1-8B-Instruct, machine: A}
   mistral: {name: mistralai/Mistral-7B-Instruct-v0.3, machine: B}
-  qwen3_4b: {name: Qwen/Qwen3-4B, machine: B}
+  qwen3_4b: {name: Qwen/Qwen3-4B, machine: A}
   qwen3_8b: {name: Qwen/Qwen3-8B, machine: B}
 
 # Step 4 of the run order. Full = every one of the 14 combinations (2 templates x
@@ -40,7 +40,7 @@ tuning:
   - {model: qwen25, mode: full, est_hours: 6.9}
   - {model: mistral, mode: full, est_hours: 6.6}
   - {model: llama31, mode: light, inherit: qwen25, est_hours: 1.6}
-  - {model: qwen3_4b, mode: light, inherit: mistral, est_hours: 0.8}
+  - {model: qwen3_4b, mode: light, inherit: qwen25, est_hours: 0.8}
   - {model: qwen3_8b, mode: light, inherit: mistral, est_hours: 1.6}
 
 core_arms: &core [real, real@text, none, wrong, zeroed, random]
@@ -57,8 +57,8 @@ cells:
   - {id: chain_qwen3_4b_2wiki, tier: 1, model: qwen3_4b, layout: chain, dataset: 2wiki, n: 300, arms: *core, est_hours: 4.2}
   - {id: chain_qwen3_8b_hotpot, tier: 1, model: qwen3_8b, layout: chain, dataset: hotpotqa, n: 300, arms: *core, est_hours: 8.6}
   - {id: chain_qwen3_8b_2wiki, tier: 1, model: qwen3_8b, layout: chain, dataset: 2wiki, n: 300, arms: *core, est_hours: 8.6}
-  - {id: chain_qwen3_8b_hotpot_think, tier: 1, model: qwen3_8b, layout: chain, dataset: hotpotqa, n: 300, arms: *core, est_hours: 42.8, overrides: {thinking: true, max_new_tokens: 2048}}
-  - {id: chain_qwen3_8b_2wiki_think, tier: 1, model: qwen3_8b, layout: chain, dataset: 2wiki, n: 300, arms: *core, est_hours: 42.8, overrides: {thinking: true, max_new_tokens: 2048}}
+  - {id: chain_qwen3_8b_hotpot_think, tier: 1, model: qwen3_8b, layout: chain, dataset: hotpotqa, n: 200, arms: *core, est_hours: 29, overrides: {thinking: true, max_new_tokens: 2048}}
+  - {id: chain_qwen3_8b_2wiki_think, tier: 1, model: qwen3_8b, layout: chain, dataset: 2wiki, n: 200, arms: *core, est_hours: 29, overrides: {thinking: true, max_new_tokens: 2048}}
 
   # ---------- Tier 2: reviewer controls, fan-in, delegation ----------
   - {id: b1_qwen25, tier: 2, model: qwen25, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 3.2, overrides: {content_matched: true}}
