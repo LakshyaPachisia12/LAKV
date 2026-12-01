@@ -13,6 +13,7 @@ Every plan uses protocol v2 (docs/PROTOCOL_V2.md).
 from dataclasses import dataclass
 from typing import Dict, Optional
 
+from harness.delegation_arms import DelegationArm, delegation_arm
 from harness.fanin_arms import FaninArm, fanin_arm
 from harness.thinking import supports_thinking
 
@@ -48,11 +49,14 @@ class ConditionPlan:
     layout: str = "chain"
     fanin: Optional[FaninArm] = None   # set for layout fanin (harness/fanin_arms.py)
     thinking: bool = False             # Qwen3 thinking mode (harness/thinking.py)
+    delegation: Optional[DelegationArm] = None   # set for layout delegation (harness/delegation_arms.py)
 
     @property
     def needs_donor_pool(self) -> bool:
         if self.fanin is not None:
             return self.fanin.needs_donor_pool
+        if self.delegation is not None:
+            return self.delegation.needs_donor_pool
         return self.config_name.endswith("_audit_length_matched")
 
 
@@ -64,6 +68,8 @@ def make_plan(params: Dict[str, object]) -> ConditionPlan:
     check_generation_settings(params)
     if params["layout"] == "fanin":
         return make_fanin_plan(params)
+    if params["layout"] == "delegation":
+        return make_delegation_plan(params)
     return ConditionPlan(
         model=params["model"],
         dataset=DATASET_NAMES[params["dataset"]],
@@ -86,6 +92,31 @@ def make_fanin_plan(params: Dict[str, object]) -> ConditionPlan:
         model=params["model"], dataset=DATASET_NAMES[params["dataset"]], config_name=name,
         d4_wording=TEMPLATE_WORDINGS[params["prompt_template"]], max_new_tokens=params["max_new_tokens"],
         b1=False, layout="fanin", fanin=arm, thinking=bool(params.get("thinking", False)))
+
+
+def make_delegation_plan(params: Dict[str, object]) -> ConditionPlan:
+    """The plan of a delegation condition (the RLM root with sub-calls). The config name is the relay and the arm."""
+    check_delegation_params(params)
+    arm = delegation_arm(params["arm"], params["relay"])
+    return ConditionPlan(
+        model=params["model"], dataset=DATASET_NAMES[params["dataset"]],
+        config_name=f"delegation_{params['relay']}_{params['arm']}",
+        d4_wording=TEMPLATE_WORDINGS[params["prompt_template"]], max_new_tokens=params["max_new_tokens"],
+        b1=False, layout="delegation", delegation=arm)
+
+
+def check_delegation_params(params: Dict[str, object]) -> None:
+    """Settings that the delegation does not have. The loader reads HotpotQA only, and the root reads the passages itself."""
+    if params["dataset"] != "hotpotqa":
+        raise NotImplementedError(f"layout delegation with dataset {params['dataset']!r}: the loader reads HotpotQA only")
+    if params.get("thinking", False):
+        raise NotImplementedError("layout delegation with thinking: the root and sub-call prompts close the <think> block")
+    if params.get("content_matched", False):
+        raise NotImplementedError("layout delegation with content_matched: not defined for the delegation")
+    if params.get("hidden_gold") is not None:
+        raise NotImplementedError("layout delegation with hidden_gold: the root reads all the passages itself")
+    if has_damage(params):
+        raise NotImplementedError("layout delegation with frac_zeroed: not defined for the delegation")
 
 
 def check_fanin_params(params: Dict[str, object]) -> None:
@@ -122,10 +153,7 @@ def check_layout(params: Dict[str, object]) -> None:
     if layout == "fanin":
         return
     if layout == "delegation":
-        raise NotImplementedError(
-            "layout delegation: lakv/rlm_repl_kv.py has D5 and D10, but its fixed prompts cannot take "
-            "prompt_template, its root and sub-call budgets are not tied to max_new_tokens, and it does not "
-            "record each agent's exact prompt")
+        return
     raise NotImplementedError(f"layout {layout!r} does not exist in the harness")
 
 

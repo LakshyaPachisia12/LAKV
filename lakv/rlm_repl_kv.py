@@ -81,6 +81,30 @@ KV_CHANNEL_PLACEHOLDER = "[the sub-call's answer was added to your context]"
 NEUTRAL_DECISION_CUE = ("If you now have enough information to answer the question, call final_answer(...) "
                         "instead of checking more passages.")
 
+# Protocol v2, D4 for delegation: the root's system prompt gets one more sentence that is true in every arm. The v1 prompt
+# says anything you print() is shown back to you and to "reason about what comes back", which is not what happens in the kv
+# channels (the turn's stdout is dropped, and in the none, zeroed and random arms nothing useful comes back). The added
+# sentence says so as a possibility. "b1" is the chain's v2_neutral_b wording; "b1_explicit" also says the answer may not be
+# about the question. With no wording the prompt is exactly the v1 prompt.
+RLM_NEUTRAL_NOTES = {
+    "neutral": ("After a sub-call, its answer may or may not reach you: it may be printed back to you, it may be added "
+                "to your context, or it may not appear at all."),
+    "b1_explicit": ("After a sub-call, its answer may or may not reach you: it may be printed back to you, it may be added "
+                    "to your context, or it may not appear at all. Whatever reaches you from a sub-call may or may not "
+                    "be about the question above."),
+}
+RLM_NEUTRAL_NOTES["b1"] = RLM_NEUTRAL_NOTES["neutral"]
+PROMPT_WORDINGS = (None, "neutral", "b1", "b1_explicit")
+
+
+def rlm_system_prompt(wording: Optional[str] = None) -> str:
+    """The root's system prompt. None = the v1 prompt; a d4_wording adds its neutral sentence at the end."""
+    if wording not in PROMPT_WORDINGS:
+        raise ValueError(f"prompt_wording must be one of {PROMPT_WORDINGS}, got {wording!r}")
+    if wording is None:
+        return RLM_SYSTEM_PROMPT
+    return RLM_SYSTEM_PROMPT + "\n\n" + RLM_NEUTRAL_NOTES[wording]
+
 
 @dataclass
 class RLMKVRunResult:
@@ -91,6 +115,9 @@ class RLMKVRunResult:
     child_texts: List[str] = field(default_factory=list)  # decoded sub-call answers, for inspection
     audit_logs: List[dict] = field(default_factory=list)  # one entry per spliced child KV, "none" if not auditing
     confidence: Optional[ConfidenceStats] = None  # confidence of the turn that produced the final answer; only set when capture_confidence=True and the session finished (None on hit_max_turns)
+    # Protocol v2 (record_trace=True) only: everything the root and the sub-calls were given and generated, in order.
+    # Kinds: root_prompt, appended_text, turn_marker, splice, root_generated, child_call. Empty otherwise.
+    trace: List[dict] = field(default_factory=list)
 
 
 class RLMKVSession:
@@ -111,9 +138,17 @@ class RLMKVSession:
                  audit_donor_seed: int = 0,
                  capture_confidence: bool = False,
                  cue_variant: Optional[str] = None,
-                 fix_d10: bool = False):
+                 fix_d10: bool = False,
+                 fix_d11: bool = False,
+                 prompt_wording: Optional[str] = None,
+                 record_trace: bool = False):
         """fix_d10 (D10): in the kv channel llm_query returns KV_CHANNEL_PLACEHOLDER instead of the child's decoded text
         (child_texts still keeps the text, for inspection). No effect on the text channel.
+
+        fix_d11 (D11): the random arm's noise is seeded per (audit_donor_seed, question), so a rerun gives the same noise.
+        prompt_wording (D4): None = the v1 root prompt; a d4_wording adds a neutral sentence (rlm_system_prompt).
+        record_trace: keep every token the root and the sub-calls are given and generate (RLMKVRunResult.trace), with a
+        hit_limit flag on each generated turn. Off = nothing is kept and nothing changes.
 
         cue_variant (D5): None = the old behaviour, set by kv_decision_cue (True: the legacy cue, False: no cue).
         "legacy" forces the legacy cue, "none" forces no cue, "neutral" appends NEUTRAL_DECISION_CUE after every kv
@@ -201,6 +236,11 @@ class RLMKVSession:
             raise ValueError(f"cue_variant must be one of {CUE_VARIANTS}, got {cue_variant!r}")
         self.cue_variant = cue_variant
         self.fix_d10 = fix_d10
+        self.fix_d11 = fix_d11
+        rlm_system_prompt(prompt_wording)   # raises for an unknown wording
+        self.prompt_wording = prompt_wording
+        self._trace: Optional[List[dict]] = None   # a list during run() when record_trace, else None
+        self.record_trace = record_trace
         if cue_variant == "legacy":
             self.kv_decision_cue = True
         self.record_audit_pool = record_audit_pool
@@ -292,10 +332,16 @@ class RLMKVSession:
             )
         return self._to_tuple(out.past_key_values), out.logits[:, -1, :]
 
+    def _record(self, entry: dict) -> None:
+        """Add one entry to the trace of the current run (nothing when the trace is off)."""
+        if self._trace is not None:
+            self._trace.append(entry)
+
     def _extend_text(self, kv: Optional[tuple], text: str) -> Tuple[tuple, torch.Tensor]:
         ids = self.tokenizer(
             text, return_tensors="pt", add_special_tokens=False
         )["input_ids"].to(self.device)
+        self._record({"kind": "appended_text", "text": text, "ids": ids[0].tolist()})
         return self._extend(kv, ids)
 
     def _turn_marker_ids(self) -> torch.Tensor:
@@ -370,10 +416,13 @@ class RLMKVSession:
         running_kv = kv
         logits = next_logits
         cur_pos = self._cache_len(kv)
-        for _ in range(max_new_tokens):
+        used_whole_budget = False
+        for step in range(max_new_tokens):
+            used_whole_budget = step == max_new_tokens - 1
             next_token = self._sample_next_token(logits, self._session_generated_ids + generated)
             tok_id = next_token.item()
             if tok_id in self._eos_ids:
+                used_whole_budget = False
                 break
             if self.capture_confidence:
                 # Raw (pre-repetition-penalty) logits -- same treatment
@@ -386,8 +435,11 @@ class RLMKVSession:
             cur_pos += 1
             partial_text = self.tokenizer.decode(generated, skip_special_tokens=True)
             if CODE_FENCE_RE.search(partial_text) or BARE_CALL_RE.search(partial_text):
+                used_whole_budget = False
                 break
         text = self.tokenizer.decode(generated, skip_special_tokens=True)
+        self._record({"kind": "root_generated", "ids": list(generated), "text": text,
+                      "max_new_tokens": max_new_tokens, "hit_limit": used_whole_budget})
         self._session_generated_ids.extend(generated)
         confidence = stats_from_logits(confidence_logits) if self.capture_confidence else None
         return running_kv, text, confidence
@@ -426,6 +478,10 @@ class RLMKVSession:
         prompt_len = int(input_ids.shape[1])
         new_tokens = gen_out.sequences[0, prompt_len:]
         text = self.tokenizer.decode(new_tokens, skip_special_tokens=True)
+        generated = new_tokens.tolist()
+        self._record({"kind": "child_call", "prompt": prompt_text, "prompt_ids": input_ids[0].tolist(),
+                      "gen_ids": generated, "output": text, "max_new_tokens": self.child_max_new_tokens,
+                      "hit_limit": len(generated) >= self.child_max_new_tokens and generated[-1] not in self._eos_ids})
         return kv_tuple, text, prompt_len
 
     @staticmethod
@@ -507,10 +563,11 @@ class RLMKVSession:
 
     def run(self, question: str, passages: List[str]) -> RLMKVRunResult:
         self._session_generated_ids: List[int] = []
+        self._trace = [] if self.record_trace else None
         q_key = question_key(question)
         audit_logs: List[dict] = []
         init_messages = [
-            {"role": "system", "content": RLM_SYSTEM_PROMPT},
+            {"role": "system", "content": rlm_system_prompt(self.prompt_wording)},
             {"role": "user", "content": f"Question: {question}"},
         ]
         prompt_text = self.tokenizer.apply_chat_template(
@@ -519,6 +576,7 @@ class RLMKVSession:
         input_ids = self.tokenizer(
             prompt_text, return_tensors="pt", add_special_tokens=False
         )["input_ids"].to(self.device)
+        self._record({"kind": "root_prompt", "text": prompt_text, "ids": input_ids[0].tolist()})
 
         kv, next_logits = self._extend(None, input_ids)
         kv, response, last_turn_confidence = self._generate_from_primed(kv, next_logits, self.root_max_new_tokens)
@@ -618,7 +676,7 @@ class RLMKVSession:
                     answer=sandbox.answer, hit_max_turns=False,
                     llm_query_calls=llm_query_calls, turn_texts=turn_texts,
                     child_texts=child_texts, audit_logs=audit_logs,
-                    confidence=last_turn_confidence,
+                    confidence=last_turn_confidence, trace=self._trace or [],
                 )
 
             if turn.error:
@@ -633,7 +691,7 @@ class RLMKVSession:
                         self.causal_audit_mode, pending_child_kv["kv"],
                         agent_idx=0, question_key=q_key,
                         pool=self.audit_pool, generator=self.audit_generator,
-                        rng=self._audit_rng,
+                        rng=self._audit_rng, audit_seed=self.audit_donor_seed, seed_random=self.fix_d11,
                     )
                     audit_logs.append(audit_log)
                     kv = self.splice_child_kv(
@@ -645,7 +703,11 @@ class RLMKVSession:
                     # spliced -- root's cache gets only the turn marker,
                     # exactly as if this call had no KV to relay at all.
                     audit_logs.append({"agent_idx": 0, "mode": "dropped"})
-                kv, next_logits = self._extend(kv, self._turn_marker_ids())
+                self._record({"kind": "splice", "mode": self.causal_audit_mode,
+                              "relayed": self._should_splice_child_kv(self.causal_audit_mode)})
+                marker_ids = self._turn_marker_ids()
+                self._record({"kind": "turn_marker", "ids": marker_ids[0].tolist()})
+                kv, next_logits = self._extend(kv, marker_ids)
                 if self.cue_variant == "neutral":
                     kv, next_logits = self._extend_text(kv, NEUTRAL_DECISION_CUE)
                 elif self.kv_decision_cue and self.cue_variant != "none":
@@ -709,5 +771,5 @@ class RLMKVSession:
 
         return RLMKVRunResult(
             answer=None, hit_max_turns=True, llm_query_calls=llm_query_calls,
-            turn_texts=turn_texts, child_texts=child_texts, audit_logs=audit_logs,
+            turn_texts=turn_texts, child_texts=child_texts, audit_logs=audit_logs, trace=self._trace or [],
         )

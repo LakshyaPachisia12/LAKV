@@ -81,6 +81,19 @@ harness/condition_runner.py  runs a config on the real pipelines and logs every 
 - Not done: the filler child cache of B5_DESIGN.md (an "empty" child that keeps the length), merge orders other than
   reversing, `n_children=4`, and the aggregator that sees all ten passages.
 
+## Delegation under protocol v2
+
+- Code: `lakv/rlm_repl_kv.py` (`prompt_wording`, `record_trace`, `fix_d11`), `harness/delegation_arms.py`,
+  `harness/delegation_runner.py`. Arms: real, none (sub-call cache dropped), wrong, zeroed, random, and real as text.
+- v2 switches here: no decision cue (D5), `llm_query` returns a placeholder in the kv channels (D10), seeded noise (D11), and the
+  root prompt gets one neutral sentence, true in every arm (D4, `RLM_NEUTRAL_NOTES`). D1, D3 and D7 do not apply (the root
+  decodes token by token with its own penalty, unchanged).
+- `max_new_tokens` is the budget of every root turn and every sub-call; a session has at most 10 root turns.
+- Each log row has `trace`: every token the root was given and generated, and every sub-call's prompt, in order.
+  `agents` lists the root (first prompt) and each sub-call. `hit_limit_agent0` = the root ran out of turns or a root turn used
+  its whole budget; `hit_limit_agent1` = a sub-call used its whole budget (None if there was no sub-call); agent 2 is always None.
+- The wrong arm's donors are answer regions of questions 300 to 399, stored on disk (a few MB each, no on-demand rebuild).
+
 ## Thinking mode (Qwen3)
 
 `thinking: true` in a cell's overrides: the relayed cache keeps the `<think>` block as generated, scoring reads only the text

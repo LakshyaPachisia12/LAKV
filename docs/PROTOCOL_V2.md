@@ -198,6 +198,13 @@ each child's cache ends with its stop token; the aggregator prompt has no second
 stays, because each child is a complete sequence on its own (**not verified** for Mistral: the merged cache has a BOS at
 the start of each child). Arms and their settings: `harness/fanin_arms.py`.
 
+## 4c. Delegation, added 2026-12-01
+
+The RLM+KV session runs with D5 (`none`), D10 and D11 on, and with `prompt_wording` set from the template: the v1 root prompt
+plus one sentence saying that a sub-call's answer may or may not reach the root. That sentence is a design choice made here,
+not an earlier decision; compare arms only within one wording. Budgets: `max_new_tokens` for every root turn and sub-call.
+The trace and the `hit_limit` flags are described in `RUNBOOK.md`.
+
 ## 7. Qwen3 thinking mode, added 2026-12-01
 
 One rule, for the chain, the text relay and the fan-in:
