@@ -376,8 +376,8 @@ def donor_pool(tmp_path_factory):
     return pool
 
 
-def run_arm(arm_name, relay="kv", replaced_child=-1, donor_pool=None, **config):
-    arm = fanin_arm(arm_name, "cache" if relay == "kv" else "text", replaced_child)
+def run_arm(arm_name, relay="kv", donor_pool=None, **config):
+    arm = fanin_arm(arm_name, "cache" if relay == "kv" else "text")
     source = LengthMatchedSource(donor_pool) if arm.needs_donor_pool else None
     pipe = make_pipe(return_channel=arm.return_channel, causal_audit_mode=arm.audit_mode,
                      causal_audit_child_idx=arm.child_idx, reverse_child_merge_order=arm.reverse_merge,
@@ -421,30 +421,29 @@ def test_arm_reverse_merge_puts_child_one_first_with_real_content(real_run):
     assert result.audit_logs == []
 
 
-@pytest.mark.parametrize("arm_name", ["none", "aggregator_only"])
-def test_arm_none_and_aggregator_only_relay_no_cache(arm_name):
-    _pipe, capture, result = run_arm(arm_name)
+def test_arm_none_relays_no_cache():
+    _pipe, capture, result = run_arm("none")
     assert capture.merged is None
     assert result.agents[2]["relayed_cache_len"] == 0 and len(result.agents) == 3
     assert [log["agent_idx"] for log in result.audit_logs] == [0, 1]
     assert {log["mode"] for log in result.audit_logs} == {"dropped"}
 
 
-@pytest.mark.parametrize("replaced, kept", [(0, 1), (1, 0), (-1, 0)])
+@pytest.mark.parametrize("replaced, kept", [(0, 1), (1, 0)])
 def test_arm_one_child_none_drops_exactly_that_child(real_run, replaced, kept):
     real, _result = real_run
-    _pipe, capture, result = run_arm("one_child_none", replaced_child=replaced)
+    _pipe, capture, result = run_arm(f"one_child_none_c{replaced}")
     assert len(capture.inputs) == 1
     assert same_children(capture.inputs, [real.inputs[kept]])
     assert cache_length(capture.merged) == cache_length(real.inputs[kept])
     assert [log["agent_idx"] for log in result.audit_logs] == [replaced % 2]
 
 
-@pytest.mark.parametrize("replaced, kept", [(0, 1), (1, 0), (-1, 0)])
+@pytest.mark.parametrize("replaced, kept", [(0, 1), (1, 0)])
 def test_arm_one_child_wrong_replaces_exactly_that_child_by_a_donor_within_five_percent(
         real_run, donor_pool, replaced, kept):
     real, _result = real_run
-    _pipe, capture, result = run_arm("one_child_wrong", replaced_child=replaced, donor_pool=donor_pool)
+    _pipe, capture, result = run_arm(f"one_child_wrong_c{replaced}", donor_pool=donor_pool)
     index = replaced % 2
     assert same_kv(capture.inputs[kept], real.inputs[kept])
     assert not same_kv(capture.inputs[index], real.inputs[index])
@@ -455,10 +454,9 @@ def test_arm_one_child_wrong_replaces_exactly_that_child_by_a_donor_within_five_
     assert cache_length(capture.merged) == cache_length(real.inputs[kept]) + log["donor_cache_len"]
 
 
-@pytest.mark.parametrize("arm_name", ["wrong", "length_matched"])
-def test_arm_wrong_and_length_matched_replace_every_child_by_a_donor(real_run, donor_pool, arm_name):
+def test_arm_wrong_replaces_every_child_by_a_donor(real_run, donor_pool):
     real, _result = real_run
-    _pipe, capture, result = run_arm(arm_name, donor_pool=donor_pool)
+    _pipe, capture, result = run_arm("wrong", donor_pool=donor_pool)
     assert [log["agent_idx"] for log in result.audit_logs] == [0, 1]
     for index, log in enumerate(result.audit_logs):
         assert log["donor_question_key"] and not same_kv(capture.inputs[index], real.inputs[index])

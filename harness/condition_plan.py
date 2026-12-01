@@ -34,7 +34,7 @@ CACHE_ARM_SUFFIX = {
 }
 
 KNOWN_KEYS = {"model", "dataset", "layout", "relay", "arm", "prompt_template", "max_new_tokens", "few_shot",
-              "thinking", "content_matched", "frac_zeroed", "mask_damaged", "hidden_gold", "replaced_child"}
+              "thinking", "content_matched", "frac_zeroed", "mask_damaged", "hidden_gold"}
 REQUIRED_KEYS = ("model", "dataset", "layout", "relay", "arm", "prompt_template", "max_new_tokens")
 
 
@@ -82,12 +82,10 @@ def make_plan(params: Dict[str, object]) -> ConditionPlan:
 
 
 def make_fanin_plan(params: Dict[str, object]) -> ConditionPlan:
-    """The plan of a fan-in condition (B5). The config name is the arm, with the replaced child for one-child arms."""
+    """The plan of a fan-in condition (B5). The config name is the relay and the arm."""
     check_fanin_params(params)
-    arm = fanin_arm(params["arm"], params["relay"], params.get("replaced_child", -1))
+    arm = fanin_arm(params["arm"], params["relay"])
     name = f"fanin_{params['relay']}_{params['arm']}"
-    if params["arm"] in ("one_child_wrong", "one_child_none"):
-        name += f"_child{params.get('replaced_child', -1)}"
     return ConditionPlan(
         model=params["model"], dataset=DATASET_NAMES[params["dataset"]], config_name=name,
         d4_wording=TEMPLATE_WORDINGS[params["prompt_template"]], max_new_tokens=params["max_new_tokens"],
@@ -130,9 +128,6 @@ def check_fanin_params(params: Dict[str, object]) -> None:
                                   "half each")
     if has_damage(params):
         raise NotImplementedError("layout fanin with frac_zeroed: not defined for the fan-in")
-    replaced = params.get("replaced_child", -1)
-    if isinstance(replaced, bool) or not isinstance(replaced, int):
-        raise ValueError(f"replaced_child must be an integer child index, got {replaced!r}")
 
 
 def check_keys(params: Dict[str, object]) -> None:

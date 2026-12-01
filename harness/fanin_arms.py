@@ -25,29 +25,26 @@ class FaninArm:
         return self.audit_mode in DONOR_MODES
 
 
-# arm name -> (audit mode, which children). All of them use the kv channel.
-# "length_matched" and "wrong" are the same arm here: both replace every child by a donor within 5% of its length.
-# "aggregator_only" and "none" are the same arm too: every child dropped, the aggregator sees the question only.
+# arm name -> (audit mode, which children: "all" or one child index). All of them use the kv channel.
+# Matrix names that are not here on purpose: "aggregator_only" is "none" (every child dropped), and "length_matched" is "wrong"
+# (every child replaced by a donor within 5%).
 KV_ARMS = {
     "real": ("none", "all"),
     "none": ("dropped", "all"),
-    "aggregator_only": ("dropped", "all"),
     "wrong": ("length_matched", "all"),
-    "length_matched": ("length_matched", "all"),
     "zeroed": ("zeroed", "all"),
     "random": ("random", "all"),
     "shift_control": ("shift_control", "all"),
-    "one_child_wrong": ("length_matched", "one"),
-    "one_child_none": ("dropped", "one"),
+    "one_child_wrong_c0": ("length_matched", 0),
+    "one_child_wrong_c1": ("length_matched", 1),
+    "one_child_none_c0": ("dropped", 0),
+    "one_child_none_c1": ("dropped", 1),
 }
-ONE_CHILD_ARMS = ("one_child_wrong", "one_child_none")
 ALL_ARMS = tuple(KV_ARMS) + ("reverse_merge",)
 
 
-def fanin_arm(arm: str, relay: str, replaced_child: int = -1) -> FaninArm:
-    """The pipeline settings of one fan-in arm. Raises NotImplementedError for an arm the fan-in does not have.
-
-    replaced_child is the child that the one_child_* arms change (-1 = the last child)."""
+def fanin_arm(arm: str, relay: str) -> FaninArm:
+    """The pipeline settings of one fan-in arm. Raises NotImplementedError for an arm the fan-in does not have."""
     if relay == "text":
         if arm != "real":
             raise NotImplementedError(f"fan-in arm {arm!r} with relay=text: only the real arm exists as text")
@@ -56,6 +53,5 @@ def fanin_arm(arm: str, relay: str, replaced_child: int = -1) -> FaninArm:
         return FaninArm(return_channel="kv", audit_mode="none", reverse_merge=True)
     if arm not in KV_ARMS:
         raise NotImplementedError(f"fan-in arm {arm!r} does not exist (have: {sorted(ALL_ARMS)})")
-    audit_mode, which = KV_ARMS[arm]
-    child_idx = replaced_child if which == "one" else "all"
+    audit_mode, child_idx = KV_ARMS[arm]
     return FaninArm(return_channel="kv", audit_mode=audit_mode, child_idx=child_idx)

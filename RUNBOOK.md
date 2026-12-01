@@ -75,9 +75,9 @@ harness/condition_runner.py  runs a config on the real pipelines and logs every 
   cache), D1 (every decode is primed, penalty over the current turn only), D4 (one aggregator prompt that is true in every
   arm, `NEUTRAL_AGGREGATOR_PROMPTS`), D7 (the text arm gets the same decode and the stop token as text), D11 (seeded noise).
 - `max_new_tokens` is the budget of both children and the aggregator. Donors are the questions 300 to 399, rebuilt on demand.
-- Arms: `none` and `aggregator_only` are the same arm (every child dropped); `wrong` and `length_matched` are the same arm
-  (every child replaced by a donor within 5%). `one_child_wrong` and `one_child_none` change the **last** child unless the
-  params give `replaced_child` (0 or 1); matrix.yaml has one entry for each, so child 0 needs a second entry.
+- Arms: `none` = every child dropped, `wrong` = every child replaced by a donor within 5%. B5 uses
+  `one_child_wrong_c0/_c1` and `one_child_none_c0/_c1` (the child that is replaced or dropped is in the name).
+  `aggregator_only` and `length_matched` were removed from the matrix: they were `none` and `wrong` again.
 - Not done: the filler child cache of B5_DESIGN.md (an "empty" child that keeps the length), merge orders other than
   reversing, `n_children=4`, and the aggregator that sees all ten passages.
 

@@ -62,7 +62,7 @@ V2 = resolve_switches("v2", {"d4_wording": "b1"})
 
 
 def test_fanin_config_gives_every_agent_the_plans_budget_and_the_arms_audit():
-    plan = make_plan(params(arm="one_child_none", replaced_child=0, max_new_tokens=192))
+    plan = make_plan(params(arm="one_child_none_c0", max_new_tokens=192))
     config = fanin_runner.fanin_config(plan, V2, 7, None)
     assert (config.child_max_new_tokens, config.aggregator_max_new_tokens) == (192, 192)
     assert (config.causal_audit_mode, config.causal_audit_child_idx) == ("dropped", 0)
@@ -97,7 +97,7 @@ def test_fanin_limit_flags_are_none_for_agents_that_did_not_run():
 
 @pytest.mark.parametrize("changes", [
     {}, {"relay": "text"}, {"arm": "none"}, {"arm": "zeroed"}, {"arm": "random"}, {"arm": "reverse_merge"},
-    {"arm": "one_child_none", "replaced_child": 0}, {"arm": "aggregator_only"},
+    {"arm": "one_child_none_c0"}, {"arm": "one_child_none_c1"},
 ], ids=str)
 def test_every_arm_that_needs_no_donor_runs_and_logs_every_agents_exact_prompt(context, changes):
     results = run_results(context, [2, 0], **changes)
@@ -149,7 +149,7 @@ def test_build_donor_sources_refuses_a_scored_question_that_is_a_donor(context):
         fanin_runner.build_donor_sources(plan, V2, [0, DONOR_START], 0, context)
 
 
-@pytest.mark.parametrize("arm", ["wrong", "one_child_wrong", "shift_control"])
+@pytest.mark.parametrize("arm", ["wrong", "one_child_wrong_c0", "one_child_wrong_c1", "shift_control"])
 def test_donor_arms_run_with_an_on_demand_pool_and_every_rebuild_matches_its_checksum(context, arm):
     run_results(context, [0, 1], arm=arm)
     rows = logged_rows(context, arm=arm)
