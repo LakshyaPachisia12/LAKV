@@ -18,6 +18,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
+from harness.clusters import clusters_for  # noqa: E402
+from harness.stats import cluster_bootstrap_accuracy_ci, cluster_bootstrap_diff_ci  # noqa: E402
 from hp_common import load_rows, scored_only  # noqa: E402
 
 
@@ -130,17 +132,36 @@ def summarize_matrix(cell, smoke):
     for arm, rows in arm_rows.items():
         hits = sum(1 for row in rows if row["correct"] is not None and hit_any_limit(row))
         print(f"  {arm:<16}{hits:>5}")
+    dataset = cell_dataset(arm_rows)
+    all_rows = [row for rows in arm_rows.values() for row in rows]
+    clusters = clusters_for(dataset, all_rows) if dataset else None
     titles = {"wrong": "limit hits counted as wrong:", "excluded": "limit hits excluded:"}
     for limit_hits, title in titles.items():
         print("\n" + title)
         arms = {arm: scores_by_question(rows, limit_hits) for arm, rows in arm_rows.items()}
-        print_arm_table(arms)
+        print_arm_table(arms, clusters)
+    if clusters:
+        print("\nQuALITY questions share articles. Read the plain CI and every McNemar p-value together with the")
+        print("cluster CI (articles resampled): the plain ones assume independent questions.")
 
 
-def print_arm_table(arms):
-    """Accuracy of each arm, and its paired comparison with the real arm on the questions both have."""
+def cell_dataset(arm_rows):
+    """The dataset name stored in the rows' params, or None if there are no rows."""
+    for rows in arm_rows.values():
+        for row in rows:
+            return row.get("params", {}).get("dataset")
+    return None
+
+
+def print_arm_table(arms, clusters=None):
+    """Accuracy of each arm, and its paired comparison with the real arm on the questions both have.
+
+    clusters ({qid: article id}) adds the cluster-bootstrap CI of the accuracy and of the difference from real."""
     real = arms["real"]
-    print(f"{'arm':<18}{'n':>5}{'acc %':>8}{'95% CI':>16}{'b':>5}{'c':>5}{'p vs real':>11}")
+    header = f"{'arm':<18}{'n':>5}{'acc %':>8}{'95% CI':>16}{'b':>5}{'c':>5}{'p vs real':>11}"
+    if clusters:
+        header += f"{'cluster CI':>16}{'diff cluster CI':>24}"
+    print(header)
     for arm, scores in arms.items():
         values = list(scores.values())
         if not values:
@@ -152,7 +173,20 @@ def print_arm_table(arms):
         b = sum(1 for q in shared if real[q] == 1 and scores[q] == 0)
         c = sum(1 for q in shared if real[q] == 0 and scores[q] == 1)
         p = exact_mcnemar(b, c) if arm != "real" else float("nan")
-        print(f"{arm:<18}{len(values):>5}{acc:>8.1f}   [{100*low:5.1f},{100*high:5.1f}]{b:>5}{c:>5}{p:>11.4f}")
+        line = f"{arm:<18}{len(values):>5}{acc:>8.1f}   [{100*low:5.1f},{100*high:5.1f}]{b:>5}{c:>5}{p:>11.4f}"
+        if clusters:
+            line += cluster_columns(arm, scores, real, clusters)
+        print(line)
+
+
+def cluster_columns(arm, scores, real, clusters):
+    """The two cluster-CI columns of one table row."""
+    ci = cluster_bootstrap_accuracy_ci(scores, clusters)
+    text = f"   [{ci['low']:5.1f},{ci['high']:5.1f}]"
+    if arm == "real":
+        return text
+    diff = cluster_bootstrap_diff_ci(real, scores, clusters)
+    return text + f"   real-arm {diff['diff']:+5.1f} [{diff['low']:+5.1f},{diff['high']:+5.1f}]"
 
 
 def main():

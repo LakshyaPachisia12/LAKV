@@ -132,11 +132,36 @@ def test_rlm_system_prompt_without_a_wording_is_the_v1_prompt():
     assert rlm_system_prompt() == RLM_SYSTEM_PROMPT and rlm_system_prompt(None) == RLM_SYSTEM_PROMPT
 
 
-def test_rlm_system_prompt_adds_the_wordings_sentence_after_the_v1_prompt():
+def test_rlm_system_prompt_rewrites_the_output_sentences_and_adds_the_wordings_sentence():
     for wording in ("neutral", "b1", "b1_explicit"):
         prompt = rlm_system_prompt(wording)
-        assert prompt.startswith(RLM_SYSTEM_PROMPT) and prompt.endswith(RLM_NEUTRAL_NOTES[wording])
+        assert prompt.endswith(RLM_NEUTRAL_NOTES[wording]) and not prompt.startswith(RLM_SYSTEM_PROMPT)
+        assert prompt.startswith(RLM_SYSTEM_PROMPT[:200])
     assert rlm_system_prompt("neutral") == rlm_system_prompt("b1") != rlm_system_prompt("b1_explicit")
+
+
+ASSERTS_OUTPUT_COMES_BACK = ["will be shown back to you", "reason about what comes back", "reports back what happened",
+                             "then reports back to you", "wait for the real result"]
+
+
+@pytest.mark.parametrize("wording", ["neutral", "b1", "b1_explicit"])
+def test_no_delegation_prompt_asserts_that_output_is_returned(wording):
+    prompt = rlm_system_prompt(wording)
+    for phrase in ASSERTS_OUTPUT_COMES_BACK:
+        assert phrase not in prompt, phrase
+    assert "may or may not be shown back to you" in prompt
+    assert "may or may not follow as a separate message" in prompt
+
+
+def test_the_v1_prompt_still_asserts_it_so_the_check_above_can_fail():
+    assert any(phrase in RLM_SYSTEM_PROMPT for phrase in ASSERTS_OUTPUT_COMES_BACK)
+
+
+def test_neutral_root_prompt_raises_if_the_v1_text_changed(monkeypatch):
+    import lakv.rlm_repl_kv as module
+    monkeypatch.setattr(module, "RLM_SYSTEM_PROMPT", "a different prompt")
+    with pytest.raises(ValueError, match="NEUTRAL_REWRITES"):
+        module.neutral_root_prompt()
 
 
 def test_rlm_system_prompt_unknown_wording_raises_and_the_session_refuses_it():
@@ -191,6 +216,7 @@ def test_root_prompt_in_the_trace_carries_the_wordings_sentence(monkeypatch):
     plain = make_session(record_trace=True).run("Where?", PASSAGES).trace[0]["text"]
     worded = make_session(record_trace=True, prompt_wording="b1").run("Where?", PASSAGES).trace[0]["text"]
     assert RLM_NEUTRAL_NOTES["b1"] in worded and RLM_NEUTRAL_NOTES["b1"] not in plain
+    assert "may or may not be shown back to you" in worded and "will be shown back to you" in plain
 
 
 def test_root_turn_that_uses_its_whole_budget_is_flagged_in_the_trace():

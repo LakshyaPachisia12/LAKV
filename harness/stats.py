@@ -7,6 +7,9 @@ questions both have. Every comparison reports its discordant counts.
   exact_mcnemar_p     exact two-sided McNemar p-value from the discordant counts
   bootstrap_diff_ci   paired bootstrap 95% CI of the accuracy difference (points)
   holm_adjust         Holm step-down adjusted p-values
+  bootstrap_accuracy_ci          plain bootstrap 95% CI of one arm's accuracy (points)
+  cluster_bootstrap_accuracy_ci  same, but resamples clusters (e.g. QuALITY articles)
+  cluster_bootstrap_diff_ci      paired difference of two arms, resampling clusters
   compare_arms        all of the above for one pair, timeouts handled two ways
 """
 
@@ -87,6 +90,75 @@ def bootstrap_diff_ci(outcomes_a: Dict[int, int], outcomes_b: Dict[int, int],
     high_index = int(math.ceil((1 - alpha / 2) * n_boot)) - 1
     return {"diff": observed, "low": resampled[low_index], "high": resampled[high_index],
             "n_boot": n_boot, "seed": seed}
+
+
+def _percentile_interval(resampled: List[float], alpha: float) -> Dict[str, float]:
+    resampled = sorted(resampled)
+    n_boot = len(resampled)
+    low_index = int(math.floor((alpha / 2) * n_boot))
+    high_index = int(math.ceil((1 - alpha / 2) * n_boot)) - 1
+    return {"low": resampled[low_index], "high": resampled[high_index]}
+
+
+def bootstrap_accuracy_ci(outcomes: Dict[int, int], n_boot: int = 10000, seed: int = 0,
+                          alpha: float = 0.05) -> Dict[str, float]:
+    """Bootstrap CI of one arm's accuracy, in percentage points. Each question is its own cluster."""
+    clusters = {question: question for question in outcomes}
+    return cluster_bootstrap_accuracy_ci(outcomes, clusters, n_boot=n_boot, seed=seed, alpha=alpha)
+
+
+def _cluster_sums(values: Dict[int, float], clusters: Dict[int, object]) -> List[List[float]]:
+    """[sum of values, number of questions] for each cluster. Only questions that have a cluster count."""
+    by_cluster: Dict[object, List[float]] = {}
+    for question in sorted(values):
+        if question not in clusters:
+            continue
+        totals = by_cluster.setdefault(clusters[question], [0.0, 0])
+        totals[0] += values[question]
+        totals[1] += 1
+    return [by_cluster[key] for key in sorted(by_cluster, key=str)]
+
+
+def _cluster_bootstrap(sums: List[List[float]], n_boot: int, seed: int, alpha: float) -> Dict[str, float]:
+    """Resample whole clusters with replacement. The statistic is total / count, as a percentage."""
+    if not sums:
+        raise ValueError("no questions with a cluster")
+    total = sum(item[0] for item in sums)
+    count = sum(item[1] for item in sums)
+    rng = random.Random(seed)
+    n_clusters = len(sums)
+    resampled = []
+    for _ in range(n_boot):
+        drawn_total = 0.0
+        drawn_count = 0
+        for _ in range(n_clusters):
+            item = sums[rng.randrange(n_clusters)]
+            drawn_total += item[0]
+            drawn_count += item[1]
+        resampled.append(100.0 * drawn_total / drawn_count)
+    interval = _percentile_interval(resampled, alpha)
+    return {"value": 100.0 * total / count, "low": interval["low"], "high": interval["high"],
+            "n_clusters": n_clusters, "n_questions": count, "n_boot": n_boot, "seed": seed}
+
+
+def cluster_bootstrap_accuracy_ci(outcomes: Dict[int, int], clusters: Dict[int, object], n_boot: int = 10000,
+                                  seed: int = 0, alpha: float = 0.05) -> Dict[str, float]:
+    """Bootstrap CI of one arm's accuracy (points) that resamples clusters instead of questions.
+
+    clusters maps question index to its cluster (for QuALITY, the article id). Questions of one article are not
+    independent, so the plain CI is too narrow when a test split has few articles.
+    """
+    return _cluster_bootstrap(_cluster_sums(outcomes, clusters), n_boot, seed, alpha)
+
+
+def cluster_bootstrap_diff_ci(outcomes_a: Dict[int, int], outcomes_b: Dict[int, int], clusters: Dict[int, object],
+                              n_boot: int = 10000, seed: int = 0, alpha: float = 0.05) -> Dict[str, float]:
+    """Paired CI of accuracy(A) - accuracy(B) in points, resampling clusters. Shared questions only."""
+    shared = sorted(set(outcomes_a) & set(outcomes_b))
+    differences = {question: outcomes_a[question] - outcomes_b[question] for question in shared}
+    result = _cluster_bootstrap(_cluster_sums(differences, clusters), n_boot, seed, alpha)
+    result["diff"] = result.pop("value")
+    return result
 
 
 def holm_adjust(p_values: Sequence[float]) -> List[float]:

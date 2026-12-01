@@ -1,12 +1,13 @@
 # Experiment matrix for the ARR resubmission (deadline 4 Jan 2027).
 #
-# est_hours are ESTIMATES from the old pipeline. After the n=5 smoke run,
-# replace them with measured seconds-per-question x questions x arms.
+# est_hours are written by scripts/estimate_hours.py (python scripts/estimate_hours.py --write) from the
+# 2026-12-01 smoke timings on the 4090 (Qwen2.5 chain, HotpotQA, n=5). Most of the model is an ASSUMPTION
+# (see that script's print_assumptions). Rerun it after each new smoke measurement.
 #
 # Two separate machines running in parallel. They are NOT connected.
 # "machine" only says which box runs which cells. Each machine tunes, runs and
 # stores results on its own. Light tuning inherits only from a core model on the
-# SAME machine (A: Qwen2.5 -> Llama; B: Mistral -> Qwen3-4B, Qwen3-8B).
+# SAME machine (A: Qwen2.5 -> Llama, Qwen3-4B; B: Mistral -> Qwen3-8B).
 #
 # Rules:
 # - One model runs on ONE machine only. Paired arms and all cells of a model
@@ -28,7 +29,7 @@ models:
   qwen25: {name: Qwen/Qwen2.5-7B-Instruct, machine: A}
   llama31: {name: meta-llama/Llama-3.1-8B-Instruct, machine: A}
   mistral: {name: mistralai/Mistral-7B-Instruct-v0.3, machine: B}
-  qwen3_4b: {name: Qwen/Qwen3-4B, machine: B}
+  qwen3_4b: {name: Qwen/Qwen3-4B, machine: A}
   qwen3_8b: {name: Qwen/Qwen3-8B, machine: B}
 
 # Step 4 of the run order. Full = every one of the 14 combinations (2 templates x
@@ -36,47 +37,47 @@ models:
 # for 30 pruned trials, so re-estimate them after the smoke run.
 # Light = inherit template and few-shot from a core model, grid on max_new_tokens.
 tuning:
-  - {model: qwen25, mode: full, est_hours: 7}
-  - {model: mistral, mode: full, est_hours: 7}
-  - {model: llama31, mode: light, inherit: qwen25, est_hours: 2}
-  - {model: qwen3_4b, mode: light, inherit: mistral, est_hours: 2}
-  - {model: qwen3_8b, mode: light, inherit: mistral, est_hours: 2}
+  - {model: qwen25, mode: full, est_hours: 6.9}
+  - {model: mistral, mode: full, est_hours: 6.6}
+  - {model: llama31, mode: light, inherit: qwen25, est_hours: 1.6}
+  - {model: qwen3_4b, mode: light, inherit: qwen25, est_hours: 0.8}
+  - {model: qwen3_8b, mode: light, inherit: mistral, est_hours: 1.6}
 
 core_arms: &core [real, real@text, none, wrong, zeroed, random]
 
 cells:
   # ---------- Tier 1: chain, all five models, two datasets ----------
-  - {id: chain_qwen25_hotpot, tier: 1, model: qwen25, layout: chain, dataset: hotpotqa, n: 300, arms: *core, est_hours: 4}
-  - {id: chain_qwen25_2wiki, tier: 1, model: qwen25, layout: chain, dataset: 2wiki, n: 300, arms: *core, est_hours: 4}
-  - {id: chain_llama31_hotpot, tier: 1, model: llama31, layout: chain, dataset: hotpotqa, n: 300, arms: *core, est_hours: 4}
-  - {id: chain_llama31_2wiki, tier: 1, model: llama31, layout: chain, dataset: 2wiki, n: 300, arms: *core, est_hours: 4}
-  - {id: chain_mistral_hotpot, tier: 1, model: mistral, layout: chain, dataset: hotpotqa, n: 300, arms: *core, est_hours: 4}
-  - {id: chain_mistral_2wiki, tier: 1, model: mistral, layout: chain, dataset: 2wiki, n: 300, arms: *core, est_hours: 4}
-  - {id: chain_qwen3_4b_hotpot, tier: 1, model: qwen3_4b, layout: chain, dataset: hotpotqa, n: 300, arms: *core, est_hours: 4}
-  - {id: chain_qwen3_4b_2wiki, tier: 1, model: qwen3_4b, layout: chain, dataset: 2wiki, n: 300, arms: *core, est_hours: 4}
-  - {id: chain_qwen3_8b_hotpot, tier: 1, model: qwen3_8b, layout: chain, dataset: hotpotqa, n: 300, arms: *core, est_hours: 4}
-  - {id: chain_qwen3_8b_2wiki, tier: 1, model: qwen3_8b, layout: chain, dataset: 2wiki, n: 300, arms: *core, est_hours: 4}
-  - {id: chain_qwen3_8b_hotpot_think, tier: 1, model: qwen3_8b, layout: chain, dataset: hotpotqa, n: 300, arms: *core, est_hours: 5, overrides: {thinking: true, max_new_tokens: 2048}}
-  - {id: chain_qwen3_8b_2wiki_think, tier: 1, model: qwen3_8b, layout: chain, dataset: 2wiki, n: 300, arms: *core, est_hours: 5, overrides: {thinking: true, max_new_tokens: 2048}}
+  - {id: chain_qwen25_hotpot, tier: 1, model: qwen25, layout: chain, dataset: hotpotqa, n: 300, arms: *core, est_hours: 7.9}
+  - {id: chain_qwen25_2wiki, tier: 1, model: qwen25, layout: chain, dataset: 2wiki, n: 300, arms: *core, est_hours: 7.9}
+  - {id: chain_llama31_hotpot, tier: 1, model: llama31, layout: chain, dataset: hotpotqa, n: 300, arms: *core, est_hours: 8.4}
+  - {id: chain_llama31_2wiki, tier: 1, model: llama31, layout: chain, dataset: 2wiki, n: 300, arms: *core, est_hours: 8.4}
+  - {id: chain_mistral_hotpot, tier: 1, model: mistral, layout: chain, dataset: hotpotqa, n: 300, arms: *core, est_hours: 7.6}
+  - {id: chain_mistral_2wiki, tier: 1, model: mistral, layout: chain, dataset: 2wiki, n: 300, arms: *core, est_hours: 7.6}
+  - {id: chain_qwen3_4b_hotpot, tier: 1, model: qwen3_4b, layout: chain, dataset: hotpotqa, n: 300, arms: *core, est_hours: 4.2}
+  - {id: chain_qwen3_4b_2wiki, tier: 1, model: qwen3_4b, layout: chain, dataset: 2wiki, n: 300, arms: *core, est_hours: 4.2}
+  - {id: chain_qwen3_8b_hotpot, tier: 1, model: qwen3_8b, layout: chain, dataset: hotpotqa, n: 300, arms: *core, est_hours: 8.6}
+  - {id: chain_qwen3_8b_2wiki, tier: 1, model: qwen3_8b, layout: chain, dataset: 2wiki, n: 300, arms: *core, est_hours: 8.6}
+  - {id: chain_qwen3_8b_hotpot_think, tier: 1, model: qwen3_8b, layout: chain, dataset: hotpotqa, n: 200, arms: *core, est_hours: 29, overrides: {thinking: true, max_new_tokens: 2048}}
+  - {id: chain_qwen3_8b_2wiki_think, tier: 1, model: qwen3_8b, layout: chain, dataset: 2wiki, n: 200, arms: *core, est_hours: 29, overrides: {thinking: true, max_new_tokens: 2048}}
 
   # ---------- Tier 2: reviewer controls, fan-in, delegation ----------
-  - {id: b1_qwen25, tier: 2, model: qwen25, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 4, overrides: {content_matched: true}}
-  - {id: b1_mistral, tier: 2, model: mistral, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 4, overrides: {content_matched: true}}
-  - {id: b1_qwen3_8b, tier: 2, model: qwen3_8b, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 4, overrides: {content_matched: true}}
-  - {id: b5_fanin_iso_qwen25, tier: 2, model: qwen25, layout: fanin, dataset: hotpotqa, n: 100, arms: [real, one_child_wrong_c0, one_child_wrong_c1, one_child_none_c0, one_child_none_c1, shift_control, reverse_merge], est_hours: 3.8}
-  - {id: fanin_qwen25_hotpot, tier: 2, model: qwen25, layout: fanin, dataset: hotpotqa, n: 300, arms: *core, est_hours: 11.5}
-  - {id: fanin_mistral_hotpot, tier: 2, model: mistral, layout: fanin, dataset: hotpotqa, n: 300, arms: *core, est_hours: 11.5}
-  - {id: deleg_qwen25_hotpot, tier: 2, model: qwen25, layout: delegation, dataset: hotpotqa, n: 300, arms: *core, est_hours: 20}
-  - {id: longctx_pilot_qwen25, tier: 2, model: qwen25, layout: chain, dataset: longctx, n: 50, arms: [real, none, wrong], est_hours: 1}
+  - {id: b1_qwen25, tier: 2, model: qwen25, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 3.2, overrides: {content_matched: true}}
+  - {id: b1_mistral, tier: 2, model: mistral, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 3.1, overrides: {content_matched: true}}
+  - {id: b1_qwen3_8b, tier: 2, model: qwen3_8b, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 3.5, overrides: {content_matched: true}}
+  - {id: b5_fanin_iso_qwen25, tier: 2, model: qwen25, layout: fanin, dataset: hotpotqa, n: 100, arms: [real, one_child_wrong_c0, one_child_wrong_c1, one_child_none_c0, one_child_none_c1, shift_control, reverse_merge], est_hours: 2}
+  - {id: fanin_qwen25_hotpot, tier: 2, model: qwen25, layout: fanin, dataset: hotpotqa, n: 300, arms: *core, est_hours: 7.9}
+  - {id: fanin_mistral_hotpot, tier: 2, model: mistral, layout: fanin, dataset: hotpotqa, n: 300, arms: *core, est_hours: 7.6}
+  - {id: deleg_qwen25_hotpot, tier: 2, model: qwen25, layout: delegation, dataset: hotpotqa, n: 300, arms: *core, est_hours: 15.2}
+  - {id: longctx_pilot_qwen25, tier: 2, model: qwen25, layout: chain, dataset: longctx, n: 50, arms: [real, none, wrong], est_hours: 0.8}
 
   # ---------- Tier 3: long context, GSM8K control, second delegation model ----------
-  - {id: longctx_qwen25, tier: 3, model: qwen25, layout: chain, dataset: longctx, n: 300, arms: *core, est_hours: 5}
-  - {id: longctx_mistral, tier: 3, model: mistral, layout: chain, dataset: longctx, n: 300, arms: *core, est_hours: 5}
-  - {id: longctx_qwen3_8b, tier: 3, model: qwen3_8b, layout: chain, dataset: longctx, n: 300, arms: *core, est_hours: 5}
+  - {id: longctx_qwen25, tier: 3, model: qwen25, layout: chain, dataset: longctx, n: 300, arms: *core, est_hours: 9.5}
+  - {id: longctx_mistral, tier: 3, model: mistral, layout: chain, dataset: longctx, n: 300, arms: *core, est_hours: 9.1}
+  - {id: longctx_qwen3_8b, tier: 3, model: qwen3_8b, layout: chain, dataset: longctx, n: 300, arms: *core, est_hours: 10.3}
   - {id: gsm8k_qwen25, tier: 3, model: qwen25, layout: chain, dataset: gsm8k, n: 100, arms: [real, none, wrong], est_hours: 1}
-  - {id: deleg_mistral_hotpot, tier: 3, model: mistral, layout: delegation, dataset: hotpotqa, n: 300, arms: *core, est_hours: 20}
+  - {id: deleg_mistral_hotpot, tier: 3, model: mistral, layout: delegation, dataset: hotpotqa, n: 300, arms: *core, est_hours: 14.5}
 
 # Grid sweeps live in configs/grids/ (C1 dose curve, C2 graded need).
 grids:
-  - {file: configs/grids/c1_dose_qwen25.yaml, machine: A, tier: 3, est_hours: 12}
-  - {file: configs/grids/c2_need_qwen25.yaml, machine: A, tier: 3, est_hours: 13}
+  - {file: configs/grids/c1_dose_qwen25.yaml, machine: A, tier: 3, est_hours: 4.7}
+  - {file: configs/grids/c2_need_qwen25.yaml, machine: A, tier: 3, est_hours: 9.2}

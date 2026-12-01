@@ -41,3 +41,32 @@ def test_mcnemar_reviewer_case():
     # Reviewer fQAF case: 2 discordant, same direction -> p = 0.5
     assert abs(exact_mcnemar(0, 2) - 0.5) < 1e-12
     assert exact_mcnemar(0, 0) == 1.0
+
+
+# ── cluster CI in the matrix summary (QuALITY) ──────────────────────────────
+
+def test_arm_table_has_cluster_columns_only_when_clusters_are_given(capsys):
+    from plot_results import print_arm_table
+    arms = {"real": {0: 1, 1: 1, 2: 0, 3: 0}, "none": {0: 0, 1: 0, 2: 0, 3: 1}}
+    print_arm_table(arms)
+    plain = capsys.readouterr().out
+    assert "cluster CI" not in plain
+
+    print_arm_table(arms, {0: "a", 1: "a", 2: "b", 3: "b"})
+    clustered = capsys.readouterr().out
+    assert "cluster CI" in clustered
+    assert "real-arm" in clustered
+
+
+def test_cluster_columns_for_the_real_arm_has_no_difference():
+    from plot_results import cluster_columns
+    real = {0: 1, 1: 0, 2: 1, 3: 0}
+    clusters = {0: "a", 1: "a", 2: "b", 3: "b"}
+    assert "real-arm" not in cluster_columns("real", real, real, clusters)
+    assert "real-arm" in cluster_columns("none", {0: 0, 1: 0, 2: 0, 3: 0}, real, clusters)
+
+
+def test_cell_dataset_reads_params():
+    from plot_results import cell_dataset
+    assert cell_dataset({"real": [{"params": {"dataset": "longctx"}}]}) == "longctx"
+    assert cell_dataset({"real": []}) is None

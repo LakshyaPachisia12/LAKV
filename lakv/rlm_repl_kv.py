@@ -97,13 +97,48 @@ RLM_NEUTRAL_NOTES["b1"] = RLM_NEUTRAL_NOTES["neutral"]
 PROMPT_WORDINGS = (None, "neutral", "b1", "b1_explicit")
 
 
+# Protocol v2 (2026-12-01, docs/PROTOCOL_V2.md section 8): the sentences of the v1 root prompt that say output comes back are
+# replaced for every wording, so no sentence of the prompt is false in an arm. Each pair is (v1 text, wording text). The v1
+# prompt itself (rlm_repl.RLM_SYSTEM_PROMPT) is not changed: wording None still gives it byte for byte.
+NEUTRAL_REWRITES = (
+    ("Anything you print() -- or the value of "
+     "the last line, even without print() -- will be shown back to you "
+     "(truncated if long). You may take multiple turns: inspect passages, "
+     "call llm_query with the actual text of the ones that look relevant, "
+     "reason about what comes back, and call final_answer(...) once you "
+     "know the answer.",
+     "Anything you print() -- or the value of the last line, even without print() -- may or may not be shown back to you. "
+     "You may take multiple turns: inspect passages, call llm_query with the actual text of the ones that look relevant, "
+     "use whatever of their answers reaches you, and call final_answer(...) once you know the answer."),
+    ("The system runs your "
+     "code and reports back what happened AS A SEPARATE MESSAGE, AFTER "
+     "you write it -- never write your own guess at what that report will "
+     "say. Only write the code; wait for the real result:",
+     "The system runs your code. A report of what happened may or may not follow as a separate message, after you write "
+     "it -- never write your own guess at what a report will say. Only write the code:"),
+    ("The system then reports back to you (you do not write this part "
+     "yourself):",
+     "In this example the system reported back (you do not write this part yourself):"),
+)
+
+
+def neutral_root_prompt() -> str:
+    """The v1 root prompt with its three 'output comes back' sentences replaced. Raises if the v1 text has changed."""
+    prompt = RLM_SYSTEM_PROMPT
+    for old, new in NEUTRAL_REWRITES:
+        if old not in prompt:
+            raise ValueError(f"the v1 root prompt no longer contains {old[:40]!r}: update NEUTRAL_REWRITES")
+        prompt = prompt.replace(old, new)
+    return prompt
+
+
 def rlm_system_prompt(wording: Optional[str] = None) -> str:
-    """The root's system prompt. None = the v1 prompt; a d4_wording adds its neutral sentence at the end."""
+    """The root's system prompt. None = the v1 prompt; a d4_wording gives the rewritten prompt plus its neutral sentence."""
     if wording not in PROMPT_WORDINGS:
         raise ValueError(f"prompt_wording must be one of {PROMPT_WORDINGS}, got {wording!r}")
     if wording is None:
         return RLM_SYSTEM_PROMPT
-    return RLM_SYSTEM_PROMPT + "\n\n" + RLM_NEUTRAL_NOTES[wording]
+    return neutral_root_prompt() + "\n\n" + RLM_NEUTRAL_NOTES[wording]
 
 
 @dataclass
