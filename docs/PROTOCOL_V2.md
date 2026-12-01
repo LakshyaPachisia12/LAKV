@@ -322,3 +322,8 @@ D10: only the three that stay expected failures by design (D6, D8). With the swi
     Awaiting approval of the wording before either becomes the default of D4 or of B1.
 
 **B1 switch (`--b1`, not part of the v2 bundle):** turns on the text-stream arms and the shared donor record of `logs/B1_DESIGN.md` (section 10). It needs `--fix_d3` and changes nothing for the other arms.
+
+## 8. Decisions added 2026-12-01 (analysis branch)
+
+1. **Tuning is per model, on the HotpotQA dev split.** Each model gets its own frozen settings from HotpotQA dev.
+2. **2Wiki, QuALITY and GSM8K reuse those settings.** They are not tuned again on their own dev splits.

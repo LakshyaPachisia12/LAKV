@@ -213,3 +213,14 @@ This section was written by hand, not by `scripts/arm_parity_audit.py`. Regenera
 - Bootstrap 95% CI of the accuracy difference (as_is minus eot_kept): -2.0 [-6.0, 2.0].
 - Reading: the difference is not significant. The point estimate favours keeping the stop token, and the stop token makes the relayed stream a well-formed chat.
 - **Decision: D3 (EOT kept) stays ON in protocol v2.**
+
+## 8. A1 v2 on Qwen2.5-7B bf16: FAILED answer agreement, added by hand 2026-12-01
+
+This section was written by hand, not by `scripts/arm_parity_audit.py`. Regenerating the file with that script will drop it.
+
+- Run: `logs/a1_20261201_102526`, A1 v2, Qwen2.5-7B-Instruct, bf16.
+- **Result: FAILED.** Answer agreement 0.92, below the pre-registered threshold of 0.95.
+- All logit criteria passed: decisive top-1 agreement 0.9996, maximum mean KL 0.009, 0 continuity problems.
+- Diagnosis: there are 4 first divergences, at idx 13, 22, 23 and 44, all at hop 1. Every one is a near-tie of 0.25 logits or less. They are the same four as in `a1_20261126_103113`.
+- Verdict: bf16 numerics. In fp32 the same test passes on Qwen2.5-3B and Qwen3-1.7B (answer agreement 1.00).
+- The threshold is unchanged. This is reported as a failed pre-registered criterion, not as a pass.
