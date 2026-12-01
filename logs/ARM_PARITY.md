@@ -200,3 +200,16 @@ Installed packages that contain a setter, and when it runs:
 **Reading.** Nothing in the A1 float32 path turns TF32 on. `allow_tf32` for matmul is False and `get_float32_matmul_precision()` is 'highest', so float32 matmuls run as IEEE fp32. `cudnn.allow_tf32` is True by default but only affects convolutions and RNNs, which this model does not use.
 
 **Not verified.** (1) The values inside the GPU process that ran A1: flags are per process and I cannot read that process; I read an equivalent CPU process. (2) Which attention kernel the float32 sdpa call used on the 4090 and whether it computes in true fp32: flags alone do not settle it. `scripts/check_fp32_precision.py` measures both empirically against a float64 reference (CPU mode: matmul and sdpa error about 2.5e-7 and 2.7e-7, true fp32). If it reports TF32-like precision on the GPU, the 'fp32' A1 run is not true fp32.
+
+## 7. EOT test result (D3 decision), added by hand 2026-12-01
+
+This section was written by hand, not by `scripts/arm_parity_audit.py`. Regenerating the file with that script will drop it.
+
+- Test: `scripts/eot_token_test.py`, Qwen2.5-7B-Instruct, hidden chain, HotpotQA, n=100.
+- `as_is` (sender turns relayed without their stop token): 52.0%.
+- `eot_kept` (stop token relayed): 54.0%.
+- Discordant pairs: b=1, c=3 (as_is right and eot_kept wrong: 1; eot_kept right and as_is wrong: 3).
+- Exact McNemar p=0.625.
+- Bootstrap 95% CI of the accuracy difference (as_is minus eot_kept): -2.0 [-6.0, 2.0].
+- Reading: the difference is not significant. The point estimate favours keeping the stop token, and the stop token makes the relayed stream a well-formed chat.
+- **Decision: D3 (EOT kept) stays ON in protocol v2.**
