@@ -284,6 +284,8 @@ class RecursivePipelineConfig:
     # Protocol v2 switches (docs/PROTOCOL_V2.md, lakv/protocol.py). With every switch off the pipeline behaves exactly
     # as before. See RecursiveKVPipeline._run_child_v2 and _aggregate_v2 for what each switch does here.
     switches: ProtocolSwitches = field(default_factory=ProtocolSwitches)
+    # Qwen3 thinking mode (docs/PROTOCOL_V2.md, section 7). Off = the template closes the <think> block empty.
+    enable_thinking: bool = False
 
     def __post_init__(self):
         if self.switches.enabled() and self.return_channel == "kv_synthesis":
@@ -372,7 +374,7 @@ class RecursiveKVPipeline:
             {"role": "user", "content": user_content},
         ]
         prompt_text = self.tokenizer.apply_chat_template(
-            messages, tokenize=False, add_generation_prompt=True, enable_thinking=False
+            messages, tokenize=False, add_generation_prompt=True, enable_thinking=self.config.enable_thinking
         )
         return self.tokenizer(
             prompt_text, return_tensors="pt", add_special_tokens=False

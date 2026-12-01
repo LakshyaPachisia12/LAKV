@@ -81,6 +81,12 @@ harness/condition_runner.py  runs a config on the real pipelines and logs every 
 - Not done: the filler child cache of B5_DESIGN.md (an "empty" child that keeps the length), merge orders other than
   reversing, `n_children=4`, and the aggregator that sees all ten passages.
 
+## Thinking mode (Qwen3)
+
+`thinking: true` in a cell's overrides: the relayed cache keeps the `<think>` block as generated, scoring reads only the text
+after `</think>`, and a final answer with no `</think>` counts as wrong and as a limit hit (`think_unclosed` in the log). Full
+rule: `docs/PROTOCOL_V2.md`, section 7. Thinking runs write to their own log and pool folders (`_think`).
+
 ## To settle before tuning
 
 - Checked: POOL_SIZE for hotpotqa, 2wiki and gsm8k, and that the test split matches the old runs.

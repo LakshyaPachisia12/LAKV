@@ -29,6 +29,7 @@ import torch
 
 from harness.arm_parity import HopIds
 from harness.condition_plan import ConditionPlan, make_plan
+from harness.thinking import text_to_score
 from lakv.anchor_table import question_key
 from lakv.b1 import DonorRecordStore, split_text_stream
 from lakv.cache_corruption import stable_seed
@@ -73,10 +74,11 @@ class FixedBudgetEvaluator(Evaluator):
     donor pools are on-demand or stored."""
 
     def __init__(self, model, tokenizer, device: str, switches: ProtocolSwitches, max_new_tokens: int,
-                 pool_kind: str = "on_demand"):
+                 pool_kind: str = "on_demand", thinking: bool = False):
         super().__init__(model, tokenizer, device=device, switches=switches)
         self.max_new_tokens = max_new_tokens
         self.pool_kind = pool_kind
+        self.thinking = thinking
 
     def _open_donor_pool(self, directory):
         if self.pool_kind == "stored":
@@ -94,6 +96,7 @@ class FixedBudgetEvaluator(Evaluator):
         pipe, kind = super()._build_pipeline(*args, **kwargs)
         pipe.config.intermediate_max_new_tokens = self.max_new_tokens
         pipe.config.final_max_new_tokens = self.max_new_tokens
+        pipe.config.enable_thinking = self.thinking
         return pipe, kind
 
 
@@ -162,7 +165,7 @@ def run_plan(plan: ConditionPlan, params: Dict[str, object], question_ids: Seque
     """Run and log every question. Returns one result_summary per question, in the order of question_ids."""
     switches = resolve_switches("v2", {"d4_wording": plan.d4_wording, "b1": plan.b1})
     evaluator = FixedBudgetEvaluator(context.model, context.tokenizer, context.device, switches, plan.max_new_tokens,
-                                     context.pool_kind)
+                                     context.pool_kind, plan.thinking)
     evaluator._audit_donor_seed = seed
 
     donor_sources = build_donor_sources(evaluator, plan, question_ids, seed, context)
@@ -202,6 +205,23 @@ def limit_flags(hops: Sequence[dict], max_new_tokens: int, stop_ids) -> Dict[str
     return flags
 
 
+def score_final_answer(plan: ConditionPlan, answer: str, gold: str):
+    """(predicted, correct, f1, think_unclosed). In thinking mode only the text after </think> is scored; an answer with
+    no </think> was never reached, so it is wrong (harness/thinking.py)."""
+    text = text_to_score(answer, plan.thinking)
+    if text is None:
+        return None, False, 0.0, True
+    predicted, correct, f1 = score_sample(plan.dataset, text, gold)
+    return predicted, correct, f1, False
+
+
+def count_unclosed_thinking_as_limit_hit(row: dict, n_agents: int) -> None:
+    """A final answer with no </think> counts as the final agent hitting its limit, so the matrix summary can leave it
+    out of the 'limit hits excluded' accuracy."""
+    if row.get("think_unclosed") and n_agents > 0:
+        row[LIMIT_KEYS[n_agents - 1]] = True
+
+
 def stop_token_ids(pipe) -> set:
     """Every token id that ends a turn. The text pipeline works this out with its own method."""
     if hasattr(pipe, "_stop_ids"):
@@ -233,8 +253,8 @@ def run_question(evaluator: Evaluator, pipe, recorder: Optional[HopIds], plan: C
             row["b1_donor"] = pipe.b1_donor
         result = run_pipeline(pipe, plan, sample, seed, row)
         outputs = list(result.hop_texts) + [result.answer]
-        predicted, correct, f1 = score_sample(plan.dataset, result.answer, row["gold"])
-        row.update(score=int(correct), predicted=predicted, f1=f1)
+        predicted, correct, f1, unclosed = score_final_answer(plan, result.answer, row["gold"])
+        row.update(score=int(correct), predicted=predicted, f1=f1, think_unclosed=unclosed)
         row["hop_latencies_s"] = hop_latencies(result)
     except DonorUnavailable as error:
         row["skip_reason"] = f"no donor: {error.reason}"
@@ -248,6 +268,7 @@ def run_question(evaluator: Evaluator, pipe, recorder: Optional[HopIds], plan: C
 
     hops = recorder.hops if recorder is not None else pipe.last_run_hop_records
     row.update(limit_flags(hops, plan.max_new_tokens, stop_token_ids(pipe)))
+    count_unclosed_thinking_as_limit_hit(row, len(hops))
     row["agents"] = agent_entries(context.tokenizer, hops, outputs)
     row.update(pipeline_logs(pipe))
     row["donor_rebuilds"] = recorded_rebuilds(donor_sources)
@@ -340,7 +361,8 @@ def load_b1_real_cell(plan: ConditionPlan, question_ids: Sequence[int], seed: in
         return {}
     cache_config, _is_text = split_text_stream(plan.config_name)
     real_config = cache_config[: -len("_audit_length_matched")]
-    real_plan = ConditionPlan(plan.model, plan.dataset, real_config, plan.d4_wording, plan.max_new_tokens, True)
+    real_plan = ConditionPlan(plan.model, plan.dataset, real_config, plan.d4_wording, plan.max_new_tokens, True,
+                              thinking=plan.thinking)
     path = condition_log_path(real_plan, seed, context.log_root)
     logged = {row["qid"]: row for row in read_log(path)}
     missing = [qid for qid in question_ids if qid not in logged]
@@ -418,6 +440,8 @@ def settings_tag(plan: ConditionPlan) -> str:
     tag = f"{plan.d4_wording}_tok{plan.max_new_tokens}"
     if plan.b1:
         tag += "_b1"
+    if plan.thinking:
+        tag += "_think"
     return tag
 
 

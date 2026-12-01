@@ -389,6 +389,9 @@ class PipelineConfig:
     # Protocol v2 switch D11: the random arm's noise is seeded per (audit seed, question, hop) instead of drawn from the
     # global RNG, so a rerun gives the same noise.
     fix_d11: bool = False
+    # Qwen3 thinking mode (docs/PROTOCOL_V2.md, section 7): the chat template leaves the <think> block to the model instead
+    # of closing it empty. Only the Qwen3 templates read it; the other models ignore it. Off = the old behaviour.
+    enable_thinking: bool = False
     # B1 (lakv/b1.py, logs/B1_DESIGN.md). b1: every receiver hop records the length of the stream it is handed (cache positions, and
     # tokens after a decode and encode), and a pool pre-pass stores each relayed stream's token ids with its cache. relay_channel
     # "text_stream": instead of a cache the receiver gets that stream decoded to text and encoded again, then its own prompt.
@@ -1042,7 +1045,7 @@ class LAKVPipeline:
             user_content = question
         messages.append({"role": "user", "content": user_content})
         prompt_text = self.tokenizer.apply_chat_template(
-            messages, tokenize=False, add_generation_prompt=True, enable_thinking=False
+            messages, tokenize=False, add_generation_prompt=True, enable_thinking=self.config.enable_thinking
         )
         return self.tokenizer(
             prompt_text, return_tensors="pt", add_special_tokens=False
@@ -1057,7 +1060,7 @@ class LAKVPipeline:
             {"role": "user", "content": question},
         ]
         prompt_text = self.tokenizer.apply_chat_template(
-            messages, tokenize=False, add_generation_prompt=True, enable_thinking=False
+            messages, tokenize=False, add_generation_prompt=True, enable_thinking=self.config.enable_thinking
         )
         prompt_ids = self.tokenizer(
             prompt_text, return_tensors="pt", add_special_tokens=False
@@ -1708,5 +1711,5 @@ class LAKVPipeline:
             {"role": "user", "content": question},
         ]
         return self.tokenizer.apply_chat_template(
-            messages, tokenize=False, add_generation_prompt=True, enable_thinking=False
+            messages, tokenize=False, add_generation_prompt=True, enable_thinking=self.config.enable_thinking
         )

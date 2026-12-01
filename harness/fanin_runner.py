@@ -18,13 +18,14 @@ import torch
 
 from harness.condition_plan import ConditionPlan
 from harness.condition_runner import (
-    LIMIT_KEYS, RunContext, append_log, clear_rebuilds, collect_run_info, condition_log_path, donor_pool_dir,
-    hit_token_limit, is_out_of_memory, recorded_rebuilds, result_summary, stop_token_ids,
+    LIMIT_KEYS, RunContext, append_log, clear_rebuilds, collect_run_info, condition_log_path,
+    count_unclosed_thinking_as_limit_hit, donor_pool_dir, hit_token_limit, is_out_of_memory, recorded_rebuilds,
+    result_summary, score_final_answer, stop_token_ids,
 )
 from lakv.anchor_table import question_key
 from lakv.causal_audit import DiskKVAuditPool, DonorUnavailable
 from lakv.donor_traces import LengthMatchedSource
-from lakv.evaluator import Evaluator, score_sample
+from lakv.evaluator import Evaluator
 from lakv.on_demand_pool import OnDemandDonorPool
 from lakv.pool_fingerprint import build_fingerprint, check_pool_fingerprint, digest_texts, write_fingerprint
 from lakv.protocol import ProtocolSwitches, resolve_switches
@@ -43,7 +44,7 @@ def fanin_config(plan: ConditionPlan, switches: ProtocolSwitches, seed: int,
         child_max_new_tokens=plan.max_new_tokens, aggregator_max_new_tokens=plan.max_new_tokens,
         causal_audit_mode=arm.audit_mode, causal_audit_child_idx=arm.child_idx,
         reverse_child_merge_order=arm.reverse_merge, audit_donor_seed=seed, donor_source=donor_source,
-        switches=switches)
+        switches=switches, enable_thinking=plan.thinking)
 
 
 @functools.lru_cache(maxsize=1)
@@ -87,8 +88,9 @@ def run_fanin_question(pipe: RecursiveKVPipeline, plan: ConditionPlan, context: 
     result = None
     try:
         result = pipe.run(question, sample["passages"])
-        predicted, correct, f1 = score_sample(plan.dataset, result.answer, row["gold"])
-        row.update(score=int(correct), predicted=predicted, f1=f1, audit_logs=result.audit_logs)
+        predicted, correct, f1, unclosed = score_final_answer(plan, result.answer, row["gold"])
+        row.update(score=int(correct), predicted=predicted, f1=f1, think_unclosed=unclosed,
+                   audit_logs=result.audit_logs)
         row["agents"] = result.agents
     except DonorUnavailable as error:
         row["skip_reason"] = f"no donor: {error.reason}"
@@ -100,6 +102,7 @@ def run_fanin_question(pipe: RecursiveKVPipeline, plan: ConditionPlan, context: 
         row["skip_reason"] = "out of memory"
     row["wall_time_s"] = time.perf_counter() - started
     row.update(fanin_limit_flags(row["agents"], stop_token_ids(pipe)))
+    count_unclosed_thinking_as_limit_hit(row, len(row["agents"]))
     row["donor_rebuilds"] = recorded_rebuilds(donor_sources)
     return row
 

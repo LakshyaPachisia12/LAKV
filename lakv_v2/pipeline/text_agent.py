@@ -82,6 +82,8 @@ class TextAgentPipelineConfig:
     fix_d7: bool = False
     fix_d3: bool = False
     fix_d1_hop0: bool = False
+    # Qwen3 thinking mode (docs/PROTOCOL_V2.md, section 7). Off = the template closes the <think> block empty.
+    enable_thinking: bool = False
 
     def __post_init__(self):
         if self.system_prompts is None:
@@ -218,7 +220,7 @@ class TextAgentPipeline:
                 messages.append({"role": "assistant", "content": exemplar_a})
         messages.append({"role": "user", "content": user_content})
         prompt_text = self.tokenizer.apply_chat_template(
-            messages, tokenize=False, add_generation_prompt=True, enable_thinking=False
+            messages, tokenize=False, add_generation_prompt=True, enable_thinking=self.config.enable_thinking
         )
         return self.tokenizer(
             prompt_text, return_tensors="pt", add_special_tokens=False

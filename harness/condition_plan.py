@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Dict, Optional
 
 from harness.fanin_arms import FaninArm, fanin_arm
+from harness.thinking import supports_thinking
 
 # Kit dataset name -> name in run.py's loaders.
 DATASET_NAMES = {"hotpotqa": "hotpotqa", "2wiki": "2wikimultihopqa"}
@@ -46,6 +47,7 @@ class ConditionPlan:
     b1: bool               # content-matched control (logs/B1_DESIGN.md)
     layout: str = "chain"
     fanin: Optional[FaninArm] = None   # set for layout fanin (harness/fanin_arms.py)
+    thinking: bool = False             # Qwen3 thinking mode (harness/thinking.py)
 
     @property
     def needs_donor_pool(self) -> bool:
@@ -69,6 +71,7 @@ def make_plan(params: Dict[str, object]) -> ConditionPlan:
         d4_wording=TEMPLATE_WORDINGS[params["prompt_template"]],
         max_new_tokens=params["max_new_tokens"],
         b1=bool(params.get("content_matched", False)),
+        thinking=bool(params.get("thinking", False)),
     )
 
 
@@ -82,7 +85,7 @@ def make_fanin_plan(params: Dict[str, object]) -> ConditionPlan:
     return ConditionPlan(
         model=params["model"], dataset=DATASET_NAMES[params["dataset"]], config_name=name,
         d4_wording=TEMPLATE_WORDINGS[params["prompt_template"]], max_new_tokens=params["max_new_tokens"],
-        b1=False, layout="fanin", fanin=arm)
+        b1=False, layout="fanin", fanin=arm, thinking=bool(params.get("thinking", False)))
 
 
 def check_fanin_params(params: Dict[str, object]) -> None:
@@ -148,9 +151,11 @@ def check_generation_settings(params: Dict[str, object]) -> None:
     if params.get("few_shot", 0) != 0:
         raise NotImplementedError(f"few_shot={params['few_shot']}: there are no HotpotQA or 2Wiki examples, only a "
                                   "GSM8K set that is all or nothing")
-    if params.get("thinking", False):
-        raise NotImplementedError("thinking=true: enable_thinking=False is fixed in the prompts of both chain "
-                                  "pipelines, and nothing decides whether <think> text is relayed or scored")
+    thinking = params.get("thinking", False)
+    if not isinstance(thinking, bool):
+        raise ValueError(f"thinking must be true or false, got {thinking!r}")
+    if thinking and not supports_thinking(params["model"]):
+        raise NotImplementedError(f"thinking=true: {params['model']} has no thinking mode (only Qwen3 models do)")
 
 
 def chain_config_name(params: Dict[str, object]) -> str:
