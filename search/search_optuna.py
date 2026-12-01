@@ -1,0 +1,155 @@
+"""Tune generation settings with Optuna (Bayesian, TPE), then freeze them.
+
+Two modes:
+  full  - search prompt template, max_new_tokens and few-shot count.
+          Use for the core models (Qwen2.5-7B, Mistral-7B).
+  light - template and few-shot inherited from a core model; only
+          max_new_tokens is searched (small grid). Use for the other models.
+
+Fairness rules (enforced or required):
+  - Only the REAL arm is tuned. Control arms are blocked by check_tunable().
+  - Text relay and cache relay get the SAME number of trials.
+  - Tuning uses the dev split only. Test is never touched here.
+  - Every trial is saved to CSV. Report them all in the appendix.
+
+Examples:
+  python search/search_optuna.py --model Qwen/Qwen2.5-7B-Instruct --relay text --trials 30
+  python search/search_optuna.py --model Qwen/Qwen2.5-7B-Instruct --relay cache --trials 30
+  python search/search_optuna.py --model meta-llama/Llama-3.1-8B-Instruct --relay cache \
+      --mode light --inherit Qwen/Qwen2.5-7B-Instruct
+"""
+import argparse
+import json
+import os
+
+import optuna
+
+from hp_common import (check_tunable, frozen_path, get_question_ids,
+                       run_condition)
+
+CHUNK = 25  # report to the pruner every 25 questions
+
+# Decided BEFORE seeing results. Copy this into the paper appendix.
+# Every template must be true in every arm (protocol v2 rule).
+TEMPLATES = ["v2_neutral_a", "v2_neutral_b", "v2_neutral_c"]
+TOKEN_CHOICES_FULL = (128, 512, 64)   # low, high, step
+TOKEN_GRID_LIGHT = [256, 384, 512]
+
+
+def suggest_full(trial):
+    return {
+        "prompt_template": trial.suggest_categorical("prompt_template", TEMPLATES),
+        "max_new_tokens": trial.suggest_int("max_new_tokens", TOKEN_CHOICES_FULL[0],
+                                            TOKEN_CHOICES_FULL[1], step=TOKEN_CHOICES_FULL[2]),
+        "few_shot": trial.suggest_int("few_shot", 0, 2),
+    }
+
+
+def suggest_light(trial, inherited):
+    settings = dict(inherited)
+    settings["max_new_tokens"] = trial.suggest_categorical("max_new_tokens", TOKEN_GRID_LIGHT)
+    return settings
+
+
+def make_objective(base_params, mode, inherited, dev_ids, seed):
+    def objective(trial):
+        if mode == "full":
+            settings = suggest_full(trial)
+        else:
+            settings = suggest_light(trial, inherited)
+        params = dict(base_params)
+        params.update(settings)
+        check_tunable(params)
+
+        correct = []
+        for start in range(0, len(dev_ids), CHUNK):
+            chunk = dev_ids[start:start + CHUNK]
+            correct += run_condition(params, chunk, seed)
+            trial.report(sum(correct) / len(correct), step=len(correct))
+            if trial.should_prune():
+                raise optuna.TrialPruned()
+        return sum(correct) / len(correct)
+    return objective
+
+
+def load_inherited(model, relay):
+    with open(frozen_path(model)) as f:
+        return json.load(f)[relay]
+
+
+def save_frozen(model, relay, settings, study_name, dev_value):
+    path = frozen_path(model)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    frozen = {}
+    if os.path.exists(path):
+        with open(path) as f:
+            frozen = json.load(f)
+    if relay in frozen:
+        print(f"WARNING: overwriting frozen '{relay}' settings in {path}")
+    entry = dict(settings)
+    entry["_study"] = study_name
+    entry["_dev_accuracy"] = dev_value
+    frozen[relay] = entry
+    with open(path, "w") as f:
+        json.dump(frozen, f, indent=2)
+    print("frozen settings written to", path)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model", required=True)
+    parser.add_argument("--relay", required=True, choices=["text", "cache"])
+    parser.add_argument("--dataset", default="hotpotqa")
+    parser.add_argument("--layout", default="chain")
+    parser.add_argument("--mode", default="full", choices=["full", "light"])
+    parser.add_argument("--inherit", default=None, help="core model to inherit from (light mode)")
+    parser.add_argument("--trials", type=int, default=30)
+    parser.add_argument("--seed", type=int, default=0)
+    args = parser.parse_args()
+
+    inherited = None
+    if args.mode == "light":
+        if args.inherit is None:
+            raise SystemExit("--mode light needs --inherit <core model>")
+        inherited = load_inherited(args.inherit, args.relay)
+        inherited = {k: v for k, v in inherited.items() if not k.startswith("_")}
+
+    short = args.model.split("/")[-1]
+    name = f"tune_{short}_{args.dataset}_{args.layout}_{args.relay}_{args.mode}"
+    os.makedirs("search/studies", exist_ok=True)
+
+    if args.mode == "full":
+        sampler = optuna.samplers.TPESampler(seed=args.seed)
+        n_trials = args.trials
+    else:
+        sampler = optuna.samplers.GridSampler({"max_new_tokens": TOKEN_GRID_LIGHT})
+        n_trials = len(TOKEN_GRID_LIGHT)
+
+    study = optuna.create_study(
+        study_name=name,
+        storage=f"sqlite:///search/studies/{name}.db",
+        load_if_exists=True,
+        direction="maximize",
+        sampler=sampler,
+        pruner=optuna.pruners.MedianPruner(n_startup_trials=8, n_warmup_steps=CHUNK),
+    )
+
+    base_params = {"model": args.model, "dataset": args.dataset, "layout": args.layout,
+                   "relay": args.relay, "arm": "real"}
+    dev_ids = get_question_ids(args.dataset, "dev")
+    study.optimize(make_objective(base_params, args.mode, inherited, dev_ids, args.seed),
+                   n_trials=n_trials)
+
+    study.trials_dataframe().to_csv(f"search/studies/{name}_trials.csv", index=False)
+    print("best dev accuracy:", round(study.best_value, 3))
+    print("best params:", study.best_params)
+
+    if args.mode == "full":
+        best = suggest_full(optuna.trial.FixedTrial(study.best_params))
+    else:
+        best = suggest_light(optuna.trial.FixedTrial(study.best_params), inherited)
+    save_frozen(args.model, args.relay, best, name, study.best_value)
+
+
+if __name__ == "__main__":
+    main()

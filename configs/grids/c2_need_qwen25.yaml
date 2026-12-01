@@ -1,0 +1,15 @@
+# C2 graded need: hide 0, 1, 2 or all gold passages from the receiver,
+# and compare real, none and wrong caches at each level.
+# The control arms here are design arms, not tuned (settings come from frozen cache settings).
+name: c2_need_qwen25
+split: test
+n: 300
+seeds: [0]
+fixed:
+  model: Qwen/Qwen2.5-7B-Instruct
+  dataset: hotpotqa
+  layout: chain
+  relay: cache
+grid:
+  hidden_gold: [0, 1, 2, all]
+  arm: [real, none, wrong]

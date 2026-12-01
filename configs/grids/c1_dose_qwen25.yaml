@@ -1,0 +1,15 @@
+# C1 mechanism: how damage grows with the fraction of zeroed cache slots,
+# with and without an attention mask over those slots.
+name: c1_dose_qwen25
+split: test
+n: 100
+seeds: [0, 1, 2]
+fixed:
+  model: Qwen/Qwen2.5-7B-Instruct
+  dataset: hotpotqa
+  layout: chain
+  relay: cache
+  arm: real
+grid:
+  frac_zeroed: [0.0, 0.05, 0.1, 0.2, 0.4]
+  mask_damaged: [false, true]
