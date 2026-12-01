@@ -56,3 +56,7 @@ lightning_logs/
 # ── OS ───────────────────────────────────────────────────────────────────────
 .DS_Store
 Thumbs.db
+
+# Every tuning trial is reported, so the trials CSVs are committed. The Optuna databases are not.
+!search/studies/*_trials.csv
+search/studies/*.db

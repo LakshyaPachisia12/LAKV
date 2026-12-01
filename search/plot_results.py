@@ -18,6 +18,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
+from hp_common import scored_only  # noqa: E402
+
 
 def bootstrap_ci(values, rounds=1000, seed=0):
     rng = random.Random(seed)
@@ -48,7 +50,7 @@ def plot_grid(path, x_name, series_name, out_png):
         for line in f:
             row = json.loads(line)
             p = row["params"]
-            pooled[(str(p[series_name]), p[x_name])] += row["correct"]
+            pooled[(str(p[series_name]), p[x_name])] += scored_only(row["correct"])
 
     fig, ax = plt.subplots(figsize=(7, 4.5))
     for series in sorted({k[0] for k in pooled}):
@@ -100,7 +102,8 @@ def summarize_matrix(cell, smoke):
         with open(path) as f:
             for line in f:
                 row = json.loads(line)
-                scores[row["qid"]] = row["correct"]
+                if row["correct"] is not None:  # None = could not be scored
+                    scores[row["qid"]] = row["correct"]
         arms[os.path.basename(path)[:-6]] = scores
 
     if "real" not in arms:
@@ -110,6 +113,9 @@ def summarize_matrix(cell, smoke):
     print(f"{'arm':<18}{'n':>5}{'acc %':>8}{'95% CI':>16}{'b':>5}{'c':>5}{'p vs real':>11}")
     for arm, scores in arms.items():
         values = list(scores.values())
+        if not values:
+            print(f"{arm:<18}{0:>5}  no scored questions")
+            continue
         low, high = bootstrap_ci(values)
         acc = 100 * sum(values) / len(values)
         shared = [q for q in scores if q in real]

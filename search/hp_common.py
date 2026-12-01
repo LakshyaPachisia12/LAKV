@@ -1,11 +1,11 @@
 """Shared pieces for tuning (Optuna), grid sweeps and the matrix runner.
 
-The ONLY function to replace is run_condition(). Everything else stays.
+run_condition() calls the real harness (harness/condition_runner.py).
 
 Split rule:
-- TEST ids = the first TEST_SIZE questions in dataset order. This matches the
-  existing n=300 runs, so new numbers stay comparable. (Claude Code: confirm
-  the old runs really used the first 300 in loader order.)
+- TEST ids = the first TEST_SIZE questions in dataset order. Checked 2026-12-01:
+  the saved Qwen2.5 HotpotQA n=300 run used exactly these, and the n=100
+  headline cells used the first 100 (every question and gold answer matches).
 - DEV ids = DEV_SIZE questions drawn with a fixed seed from the rest of the pool.
   Dev and test never overlap. Tune on dev only. Report on test only.
 """
@@ -13,7 +13,13 @@ import json
 import os
 import random
 import subprocess
+import sys
 import time
+
+# The scripts in search/ and scripts/ also need the repo root, for harness/ and lakv/.
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
 
 TEST_SIZE = 300
 DEV_SIZE = 100
@@ -23,11 +29,12 @@ SPLIT_SEED = 1234
 CONTROL_ARMS = {"none", "wrong", "zeroed", "random"}
 
 # Pool size per dataset (number of questions the loader can serve).
-# VERIFY these against the real loaders before tuning.
+# Checked against run.py's loaders on 2026-12-01: hotpotqa and 2wiki
+# (validation split) and gsm8k (test split).
 POOL_SIZE = {
     "hotpotqa": 7405,
     "2wiki": 12576,
-    "longctx": 2000,
+    "longctx": 2000,  # UNVERIFIED placeholder: no dataset chosen and no loader yet
     "gsm8k": 1319,
 }
 
@@ -58,28 +65,35 @@ def check_tunable(params):
 
 
 def run_condition(params, question_ids, seed):
-    """STUB. Replace with a call into the real harness (protocol v2 switches ON).
+    """Run one condition on the real harness, with protocol v2 on (harness/condition_runner.py).
 
     params holds: model, dataset, layout, relay ('cache' or 'text'), arm,
     and generation settings (max_new_tokens, prompt_template, few_shot, thinking).
 
-    Must return a list with one 1 or 0 per question, same order as question_ids.
-    The real version must also log, per question: every agent's exact prompt,
-    output, score, seed, model, package versions, git commit and wall time.
-    """
-    base = {"real": 0.50, "none": 0.19, "wrong": 0.17,
-            "zeroed": 0.12, "random": 0.11}.get(params.get("arm", "real"), 0.3)
-    if params.get("relay") == "text":
-        base -= 0.03
-    base += 0.0003 * params.get("max_new_tokens", 256)
-    base -= 0.01 * params.get("pad_len", 0)
-    prob = max(0.02, min(0.95, base))
+    Returns one score per question, in the order of question_ids: 1 or 0, or
+    None if the question could not be scored (no length-matched donor, or out
+    of memory). None is not a wrong answer: use scored_only() before averaging.
 
-    results = []
-    for qid in question_ids:
-        rng = random.Random(f"{seed}-{qid}-{sorted(params.items())}")
-        results.append(1 if rng.random() < prob else 0)
-    return results
+    Raises NotImplementedError if the harness cannot do what params ask for.
+    The full log of every question is in logs/run_condition/.
+    """
+    from harness.condition_runner import run_on_real_harness
+    return run_on_real_harness(params, question_ids, seed)
+
+
+def unsupported_reason(params):
+    """Why the harness cannot run these params, or None if it can. Loads nothing."""
+    from harness.condition_plan import make_plan
+    try:
+        make_plan(params)
+    except NotImplementedError as error:
+        return str(error)
+    return None
+
+
+def scored_only(scores):
+    """The scores without the questions that could not be scored (None)."""
+    return [score for score in scores if score is not None]
 
 
 def git_commit():

@@ -14,7 +14,8 @@ import os
 import yaml
 
 from hp_common import (append_row, get_question_ids, load_frozen, load_rows,
-                       params_key, run_condition)
+                       params_key, run_condition, scored_only,
+                       unsupported_reason)
 
 
 def all_combinations(grid):
@@ -51,12 +52,20 @@ def main():
     combos = all_combinations(spec["grid"])
     total = len(combos) * len(seeds)
     count = 0
+    blocked = []
     for swept in combos:
         params = dict(fixed)
         params.update(swept)
         relay = params.get("relay", "cache")
         params.update(load_frozen(params["model"], relay))
         params = {k: v for k, v in params.items() if not k.startswith("_")}
+
+        reason = unsupported_reason(params)
+        if reason:
+            count += len(seeds)
+            blocked.append(swept)
+            print(f"[{count}/{total}] NOT IMPLEMENTED {swept}: {reason}")
+            continue
 
         for seed in seeds:
             count += 1
@@ -65,12 +74,17 @@ def main():
                 print(f"[{count}/{total}] skip (done): {swept} seed={seed}")
                 continue
             correct = run_condition(params, question_ids, seed)
-            accuracy = sum(correct) / len(correct)
+            scored = scored_only(correct)
+            accuracy = sum(scored) / len(scored) if scored else None
             append_row(out, {"params": params, "split": spec.get("split", "test"),
                              "seed": seed, "question_ids": question_ids,
-                             "correct": correct, "n": len(correct), "accuracy": accuracy})
-            print(f"[{count}/{total}] {swept} seed={seed} acc={accuracy:.3f}")
+                             "correct": correct, "n": len(scored),
+                             "n_not_scored": len(correct) - len(scored), "accuracy": accuracy})
+            print(f"[{count}/{total}] {swept} seed={seed} acc={accuracy} "
+                  f"({len(scored)}/{len(correct)} scored)")
     print("results in", out)
+    if blocked:
+        raise SystemExit(f"{len(blocked)} combinations are NOT IMPLEMENTED and did not run (see above)")
 
 
 if __name__ == "__main__":

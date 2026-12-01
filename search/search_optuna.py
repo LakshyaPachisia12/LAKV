@@ -64,7 +64,12 @@ def make_objective(base_params, mode, inherited, dev_ids, seed):
         correct = []
         for start in range(0, len(dev_ids), CHUNK):
             chunk = dev_ids[start:start + CHUNK]
-            correct += run_condition(params, chunk, seed)
+            scores = run_condition(params, chunk, seed)
+            if None in scores:
+                # Leaving it out would give each trial different questions.
+                raise RuntimeError("a question could not be scored (see logs/run_condition), "
+                                   "so this trial cannot be compared with the others")
+            correct += scores
             trial.report(sum(correct) / len(correct), step=len(correct))
             if trial.should_prune():
                 raise optuna.TrialPruned()

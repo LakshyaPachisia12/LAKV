@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "search"))
 
 from hp_common import (append_row, get_question_ids, load_frozen,  # noqa: E402
-                       load_rows, run_condition)
+                       load_rows, run_condition, unsupported_reason)
 
 CHUNK = 25
 SMOKE_N = 5
@@ -123,7 +123,20 @@ def settings_for(model_name, relay, allow_default):
     return {k: v for k, v in settings.items() if not k.startswith("_")}
 
 
+def check_content_matched_settings(cell, model_name, allow_default):
+    """A content-matched cell compares channels, so both channels must use the same settings."""
+    if not cell.get("overrides", {}).get("content_matched"):
+        return
+    text = settings_for(model_name, "text", allow_default)
+    cache = settings_for(model_name, "cache", allow_default)
+    if text != cache:
+        raise ValueError(f"{cell['id']}: the frozen text settings {text} differ from the cache settings {cache}")
+
+
 def run_cell(cell, model_name, smoke, dry_run):
+    """Run every arm of a cell. Returns the arms that the harness cannot run."""
+    check_content_matched_settings(cell, model_name, allow_default=smoke or dry_run)
+    blocked = []
     question_ids = get_question_ids(cell["dataset"], "test")[:cell["n"]]
     if smoke:
         question_ids = question_ids[:SMOKE_N]
@@ -136,6 +149,11 @@ def run_cell(cell, model_name, smoke, dry_run):
         params.update(settings_for(model_name, relay, allow_default=smoke or dry_run))
         params.update(cell.get("overrides", {}))
 
+        reason = unsupported_reason(params)
+        if reason:
+            blocked.append(f"{cell['id']} / {arm}")
+            print(f"  {arm:<16} NOT IMPLEMENTED: {reason}")
+            continue
         if dry_run:
             print(f"  {arm:<16} {params}")
             continue
@@ -157,6 +175,7 @@ def run_cell(cell, model_name, smoke, dry_run):
             per_q = (time.time() - started) / finished
             eta_min = per_q * (len(todo) - finished) / 60
             print(f"    {finished}/{len(todo)}  {per_q:.1f}s per question  ETA {eta_min:.0f} min")
+    return blocked
 
 
 def main():
@@ -185,10 +204,16 @@ def main():
     if not cells:
         raise SystemExit("no cells match")
     cells.sort(key=lambda c: c["tier"])
+    blocked = []
     for cell in cells:
         model_name = matrix["models"][cell["model"]]["name"]
         print(f"\n== {cell['id']} (tier {cell['tier']}, {model_name}, n={cell['n']})")
-        run_cell(cell, model_name, args.smoke, args.dry_run)
+        blocked += run_cell(cell, model_name, args.smoke, args.dry_run)
+
+    total = sum(len(cell["arms"]) for cell in cells)
+    print(f"\n{total - len(blocked)} of {total} arms can run; {len(blocked)} are NOT IMPLEMENTED")
+    if blocked and not args.dry_run:
+        raise SystemExit("some arms did not run: see the NOT IMPLEMENTED lines above")
 
 
 if __name__ == "__main__":

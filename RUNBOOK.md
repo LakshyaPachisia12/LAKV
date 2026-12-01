@@ -7,7 +7,7 @@ pushes its own results. Results folders are per cell, so merging never conflicts
 ## Files
 
 ```
-search/hp_common.py      dev/test split, run_condition() (STUB - wire to harness), logging
+search/hp_common.py      dev/test split, run_condition(), logging
 search/search_optuna.py  tuning (Optuna TPE full, or light grid) -> configs/frozen/<model>.json
 search/sweep_grid.py     grid sweeps for the curves (configs/grids/*.yaml)
 search/plot_results.py   grid plots, Optuna plots, quick matrix summary with McNemar
@@ -15,19 +15,21 @@ scripts/run_matrix.py    runs the matrix for one machine, resumable, with ETA
 configs/matrix.yaml      models, machines, tuning jobs, cells, tiers, est hours
 configs/grids/           C1 dose curve, C2 graded need
 tests/test_search.py     split, control-arm block, McNemar checks
+harness/condition_plan.py    params -> harness config, or NotImplementedError (no model needed)
+harness/condition_runner.py  runs a config on the real pipelines and logs every question
 ```
 
 ## Run order (each machine does this on its own)
 
-1. **Wire** `run_condition()` in `search/hp_common.py` to the harness, with protocol v2 switches ON. (Claude Code does this once, and it's committed for both machines.)
+1. **Wire** (done): `run_condition()` runs the real pipelines with protocol v2 on. Before a run, check what is blocked: `python scripts/run_matrix.py --machine A --dry_run`.
 2. **Gate on this machine:** run the A1 cache = text test for this machine's models. Machine B must pass it before any B cell counts.
 3. **Smoke:** `python scripts/run_matrix.py --machine A --smoke` (n=5 per arm, default settings). Fix any model that crashes. Write the measured seconds per question back into `est_hours`.
 4. **Tune:** `python scripts/run_matrix.py --machine A --print_tuning`, then run the printed commands in order (core model first). Plots: `python search/plot_results.py optuna --study <name>`.
-5. **Freeze:** commit `configs/frozen/*.json` and the `search/studies/*_trials.csv`. Don't retune after this.
+5. **Freeze:** (`.gitignore` allows these CSVs) commit `configs/frozen/*.json` and the `search/studies/*_trials.csv`. Don't retune after this.
 6. **Run:** `python scripts/run_matrix.py --machine A --tier 1`, then `--tier 2`, then `--tier 3`. Resumable. If it crashes, rerun the same command.
 7. **Grids** (machine A): `python search/sweep_grid.py configs/grids/c1_dose_qwen25.yaml`, same for c2.
 8. **Check a cell:** `python search/plot_results.py matrix --cell chain_qwen25_hotpot`.
-9. **Push** results from each machine on its own branch (`exp/matrix-A`, `exp/matrix-B`).
+9. **Push** results from each machine on its own branch (`exp/matrix-A`, `exp/matrix-B`). Git ignores `results/`, so add only the result files: `git add -f results/matrix results/grids`, plus `git add logs/run_condition`. Never add `results/matrix_pools` (donor caches, many GB).
 
 ## Rules (also in CLAUDE.md)
 
@@ -35,12 +37,32 @@ tests/test_search.py     split, control-arm block, McNemar checks
 - Text relay and cache relay get the same number of trials. Report all trials.
 - A model stays on one machine. Never compare arms run on different machines.
 - A real run refuses to start without frozen settings. Only --smoke and --dry_run use defaults.
-- The stub numbers are fake. Never quote them.
+- The old stub numbers are fake. Never quote them.
+- A score of `null` means the question could not be scored (no donor within 5%, or out of memory). It is not a wrong answer. The log has the reason.
 
-## To verify before tuning
+## How the settings map to the harness
 
-- POOL_SIZE values in hp_common.py match the real loaders.
-- The old n=300 runs used the first 300 questions in loader order (that's the test split here).
-- The three template names (v2_neutral_a/b/c) map to real templates that are true in every arm.
-- B5 arm names in matrix.yaml match what the fan-in code supports.
-- The long-context dataset is chosen (QuALITY or Qasper) and fits in memory.
+- The receivers see no passages (`_nopass`) unless `hidden_gold` is set. `hidden_gold: 0` shows them all 10.
+- `max_new_tokens` is the budget of **every** agent, not only the last one.
+- Templates: `v2_neutral_a`, `_b` and `_c` are `--d4_wording` `neutral`, `b1` and `b1_explicit`.
+- `frac_zeroed` zeroes the **last** part of the cache at every hop (operator `fill`).
+- `seed` sets the donor draw, the random arm's noise and which gold passage is hidden. Decoding is greedy, so it does
+  not change the real arm otherwise.
+- The wrong arm's donors are always questions 300 to 399. The old n=100 runs used 100 to 199.
+- Each wrong-arm setup builds its own pool of 100 donors, even in a smoke run, in `results/matrix_pools`. Estimated
+  sizes are in `logs/POOL_DISK_OPTIONS.md` (option 1, which this uses, roughly halves them). Set `LAKV_POOL_DIR` to
+  use another drive. Pools are not deleted automatically. Delete one only when its cells are done.
+- A content-matched (B1) cell needs the same frozen settings for text and cache, and its real cache arm must run
+  before its wrong arms. Both are checked.
+
+## To settle before tuning
+
+- Checked: POOL_SIZE for hotpotqa, 2wiki and gsm8k, and that the test split matches the old runs.
+- Not implemented: see the NOT IMPLEMENTED lines of the dry run for each machine.
+- Full tuning tries `few_shot` 1 and 2, which do not exist for HotpotQA. Such a trial stops the study.
+- C1 uses seeds 0, 1 and 2 on the real arm. With greedy decoding they should repeat the same results, and pooling
+  them would make the confidence interval too narrow.
+- C2 `hidden_gold: all` is ambiguous, and the wrong arm does not exist for `hidden_gold` 1 or 2.
+- `v2_neutral_a` is not false in any arm, but it is misleading in the wrong arms (docs/PROTOCOL_V2.md, section 6,
+  point 11). `v2_neutral_b` and `_c` still need approval.
+- The long-context dataset still has to be chosen. Its POOL_SIZE is a placeholder.
