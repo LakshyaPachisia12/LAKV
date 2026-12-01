@@ -202,14 +202,14 @@ def content_matched_config_name(params: Dict[str, object]) -> str:
 
 
 def damaged_cache_config_name(params: Dict[str, object]) -> str:
-    """C1: zero the LAST part of the real cache at every hop (the harness operator called 'fill')."""
+    """C1: zero the LAST part of the real cache at every hop (the harness operator called 'fill').
+
+    mask_damaged also hides the zeroed slots from attention."""
     if params["arm"] != "real" or params["relay"] != "cache" or params.get("hidden_gold") is not None:
         raise NotImplementedError("frac_zeroed works only with arm real, relay cache and the default hidden passages")
     percent = whole_percent(params["frac_zeroed"])
-    if params.get("mask_damaged", False):
-        raise NotImplementedError("mask_damaged=true: D3 refuses _maskzero (lakv/pipeline.py, "
-                                  "_check_switch_support), so masking cannot run under protocol v2")
-    return f"A_nopass_audit_real_fill{percent}"
+    mask_suffix = "_maskzero" if params.get("mask_damaged", False) else ""
+    return f"A_nopass_audit_real_fill{percent}{mask_suffix}"
 
 
 def whole_percent(fraction: float) -> int:

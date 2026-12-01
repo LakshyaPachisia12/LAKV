@@ -64,7 +64,7 @@ def donors(log_rows):
 
 @pytest.mark.parametrize("changes", [
     {}, {"arm": "none"}, {"arm": "zeroed"}, {"arm": "random"}, {"arm": "wrong"}, {"relay": "text"},
-    {"frac_zeroed": 0.2}, {"hidden_gold": 0}, {"hidden_gold": 1}, {"hidden_gold": 2, "arm": "none"},
+    {"frac_zeroed": 0.2}, {"frac_zeroed": 0.2, "mask_damaged": True}, {"hidden_gold": 0}, {"hidden_gold": 1}, {"hidden_gold": 2, "arm": "none"},
     {"content_matched": True}, {"content_matched": True, "relay": "text"}, {"dataset": "2wiki"},
 ], ids=str)
 def test_every_supported_kind_of_condition_runs_and_logs_everything(context, changes):

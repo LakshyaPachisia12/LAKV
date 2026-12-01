@@ -167,6 +167,10 @@ def test_the_grid_files_hold_the_decided_values():
 
 
 def test_a_sweep_runs_what_it_can_then_reports_what_it_could_not(monkeypatch):
+    def block_masking(params):
+        return "blocked for this test" if params["mask_damaged"] and params["frac_zeroed"] else None
+
+    monkeypatch.setattr(sweep_grid, "unsupported_reason", block_masking)
     write_frozen(SETTINGS, SETTINGS)
     pool = make_pool(dict(wrong_arm_params(), **SETTINGS))
     grid_file = os.path.join(ROOT, "configs", "grids", "c1_dose_qwen25.yaml")

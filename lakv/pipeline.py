@@ -606,13 +606,17 @@ class LAKVPipeline:
             return input_ids
         return torch.tensor([kept], device=input_ids.device, dtype=input_ids.dtype)
 
-    def _relay_stop_token(self, kv_tuple: tuple) -> Tuple[tuple, dict]:
+    def _relay_stop_token(self, kv_tuple: tuple,
+                          hidden_positions: Optional[torch.Tensor] = None) -> Tuple[tuple, dict]:
         """D3: feed the sender's last sampled token and its stop token through the model, so the relayed turn ends with
         a stop token. One extra forward pass, the same in every arm.
 
         The cache a finished generation returns holds every generated token except the last sampled one. A turn that
         ended on a stop token needs that token fed; a turn that hit the token cap needs its last content token and then
         a stop token (lakv.protocol.relay_tail). Positions continue from the cache length (no position offset).
+
+        hidden_positions (_maskzero): the cache positions this hop could not attend to, from the start of the cache.
+        These tokens must not attend to them either. Their position ids do not change.
         """
         tail, capped = relay_tail(self._last_generated_ids, self._eos_ids, self.tokenizer.eos_token_id)
         cache_len = int(kv_tuple[0][0].shape[2])
@@ -620,6 +624,9 @@ class LAKVPipeline:
         input_ids = torch.tensor([tail], device=self.device)
         position_ids = torch.arange(cache_len, cache_len + len(tail), device=self.device).unsqueeze(0)
         attention_mask = torch.ones((1, cache_len + len(tail)), dtype=torch.long, device=self.device)
+        if hidden_positions is not None:
+            attention_mask, _extra = self._apply_hidden_mask(
+                attention_mask, hidden_positions, int(hidden_positions.shape[0]), 0)
         with torch.no_grad():
             out = self.model(input_ids=input_ids, past_key_values=cache, position_ids=position_ids,
                              attention_mask=attention_mask, use_cache=True)
@@ -643,8 +650,8 @@ class LAKVPipeline:
                 raise ValueError("a text-stream arm is defined for the uncompressed chain A only")
         if not config.fix_d3:
             return
-        if config.use_offset_correction or config.mask_modified_positions or config.mask_region is not None:
-            raise ValueError("fix_d3 is not supported with offset correction, _maskzero or region masking")
+        if config.use_offset_correction or config.mask_region is not None:
+            raise ValueError("fix_d3 is not supported with offset correction or region masking")
         if tokenizer.eos_token_id is None:
             raise ValueError("fix_d3 needs tokenizer.eos_token_id (the stop token appended to capped turns)")
 
@@ -857,7 +864,7 @@ class LAKVPipeline:
                     hidden_positions=hidden_now,
                 )
                 if self.config.fix_d3 and not text_stream:
-                    raw_kv_tuple, d3_entry = self._relay_stop_token(raw_kv_tuple)
+                    raw_kv_tuple, d3_entry = self._relay_stop_token(raw_kv_tuple, hidden_positions=hidden_now)
                     self.last_run_d3_log.append({"agent_idx": agent_idx, **d3_entry})
                 if hidden_now is not None:
                     # this hop's output cache = [injected | prompt | generated]; the
