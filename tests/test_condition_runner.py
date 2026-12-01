@@ -347,3 +347,11 @@ def test_log_rows_round_trip(tmp_path):
     runner.append_log(path, {"qid": 2})
     assert [row["qid"] for row in runner.read_log(path)] == [1, 2]
     assert runner.read_log(path)[0]["text"] == "Beyoncé"
+
+
+def test_result_summary_keeps_article_id_only_when_there_is_one():
+    from harness.condition_runner import result_summary
+    base = {"score": 1, "hit_limit_agent0": False, "hit_limit_agent1": None, "hit_limit_agent2": None}
+    assert "article_id" not in result_summary(dict(base))
+    assert "article_id" not in result_summary(dict(base, article_id=None))
+    assert result_summary(dict(base, article_id="abc"))["article_id"] == "abc"

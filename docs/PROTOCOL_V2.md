@@ -327,3 +327,9 @@ D10: only the three that stay expected failures by design (D6, D8). With the swi
 
 1. **Tuning is per model, on the HotpotQA dev split.** Each model gets its own frozen settings from HotpotQA dev.
 2. **2Wiki, QuALITY and GSM8K reuse those settings.** They are not tuned again on their own dev splits.
+3. **Long-context (QuALITY) statistics carry a clustering caveat.** The test split has 300 questions on 17 articles.
+   Questions on one article share their context, so they are not independent. The exact McNemar p-values of longctx
+   cells assume independent questions and must be read with this caveat: with fewer than 20 clusters they are too
+   small. Every longctx cell is therefore also reported with a cluster bootstrap 95% CI (articles are resampled, not
+   questions), next to the plain CI: `cluster_bootstrap_accuracy_ci` and `cluster_bootstrap_diff_ci` in `harness/stats.py`,
+   shown by `search/plot_results.py matrix` and `scripts/make_tables.py`. No cluster-adjusted p-value is computed.

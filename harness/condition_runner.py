@@ -193,8 +193,12 @@ def run_plan(plan: ConditionPlan, params: Dict[str, object], question_ids: Seque
 
 
 def result_summary(row: dict) -> dict:
-    """The part of a log row that the callers save: the score and each agent's hit_limit flag."""
-    return {key: row[key] for key in ("score",) + LIMIT_KEYS}
+    """The part of a log row that the callers save: the score, each agent's hit_limit flag, and the article id
+    when the dataset has one (QuALITY: needed for the cluster bootstrap)."""
+    summary = {key: row[key] for key in ("score",) + LIMIT_KEYS}
+    if row.get("article_id") is not None:
+        summary["article_id"] = row["article_id"]
+    return summary
 
 
 def hit_token_limit(gen_ids: Sequence[int], max_new_tokens: int, stop_ids) -> bool:
