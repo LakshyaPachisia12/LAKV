@@ -8,7 +8,7 @@ pushes its own results. Results folders are per cell, so merging never conflicts
 
 ```
 search/hp_common.py      dev/test split, run_condition(), logging
-search/search_optuna.py  tuning (Optuna TPE full, or light grid) -> configs/frozen/<model>.json
+search/search_optuna.py  tuning (full or light grid, Optuna GridSampler) -> configs/frozen/<model>.json
 search/sweep_grid.py     grid sweeps for the curves (configs/grids/*.yaml)
 search/plot_results.py   grid plots, Optuna plots, quick matrix summary with McNemar
 scripts/run_matrix.py    runs the matrix for one machine, resumable, with ETA
@@ -39,12 +39,17 @@ harness/condition_runner.py  runs a config on the real pipelines and logs every 
 - A real run refuses to start without frozen settings. Only --smoke and --dry_run use defaults.
 - The old stub numbers are fake. Never quote them.
 - A score of `null` means the question could not be scored (no donor within 5%, or out of memory). It is not a wrong answer. The log has the reason.
+- `hit_limit_agent0/1/2` says whether that agent used its whole token budget without finishing. The matrix summary reports accuracy two ways: limit hits counted as wrong, and limit hits excluded.
 
 ## How the settings map to the harness
 
-- The receivers see no passages (`_nopass`) unless `hidden_gold` is set. `hidden_gold: 0` shows them all 10.
+- The receivers see no passages (`_nopass`, the same as `hidden_gold: all_passages`). `hidden_gold: 0` shows them all 10.
 - `max_new_tokens` is the budget of **every** agent, not only the last one.
-- Templates: `v2_neutral_a`, `_b` and `_c` are `--d4_wording` `neutral`, `b1` and `b1_explicit`.
+- Templates: `v2_neutral_b` and `_c` are `--d4_wording` `b1` and `b1_explicit`. `v2_neutral_a` was dropped because
+  it is misleading in the wrong arms.
+- Full tuning runs all 14 combinations (2 templates x `max_new_tokens` 128 to 512 in steps of 64) on the whole dev
+  split, with no pruning. If it crashes, rerun the same command: unfinished combinations run again before anything
+  is frozen. `few_shot` is fixed at 0.
 - `frac_zeroed` zeroes the **last** part of the cache at every hop (operator `fill`).
 - `seed` sets the donor draw, the random arm's noise and which gold passage is hidden. Decoding is greedy, so it does
   not change the real arm otherwise.
@@ -57,17 +62,12 @@ harness/condition_runner.py  runs a config on the real pipelines and logs every 
   `LAKV_POOL_DIR` moves pools to another drive.
 - A cell's or grid's pools are deleted when it finishes. If it crashes, they are kept for the rerun. A later cell
   with the same settings runs the donor chains again.
-- A content-matched (B1) cell needs the same frozen settings for text and cache, and its real cache arm must run
-  before its wrong arms. Both are checked.
+- A content-matched (B1) cell uses the model's **cache** frozen settings for all four arms. Its real cache arm must
+  run before its wrong arms (this is checked).
+- Grids use seed 0 only, because decoding is greedy.
 
 ## To settle before tuning
 
 - Checked: POOL_SIZE for hotpotqa, 2wiki and gsm8k, and that the test split matches the old runs.
 - Not implemented: see the NOT IMPLEMENTED lines of the dry run for each machine.
-- Full tuning tries `few_shot` 1 and 2, which do not exist for HotpotQA. Such a trial stops the study.
-- C1 uses seeds 0, 1 and 2 on the real arm. With greedy decoding they should repeat the same results, and pooling
-  them would make the confidence interval too narrow.
-- C2 `hidden_gold: all` is ambiguous, and the wrong arm does not exist for `hidden_gold` 1 or 2.
-- `v2_neutral_a` is not false in any arm, but it is misleading in the wrong arms (docs/PROTOCOL_V2.md, section 6,
-  point 11). `v2_neutral_b` and `_c` still need approval.
 - The long-context dataset still has to be chosen. Its POOL_SIZE is a placeholder.

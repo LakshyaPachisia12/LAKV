@@ -1,10 +1,13 @@
-"""Tune generation settings with Optuna (Bayesian, TPE), then freeze them.
+"""Tune generation settings with Optuna (grid search), then freeze them.
 
 Two modes:
-  full  - search prompt template, max_new_tokens and few-shot count.
+  full  - every combination of prompt template and max_new_tokens (14), each on
+          the whole dev split, with no pruning.
           Use for the core models (Qwen2.5-7B, Mistral-7B).
-  light - template and few-shot inherited from a core model; only
-          max_new_tokens is searched (small grid). Use for the other models.
+  light - template inherited from a core model; only max_new_tokens is searched
+          (small grid). Use for the other models.
+
+few_shot is fixed at 0.
 
 Fairness rules (enforced or required):
   - Only the REAL arm is tuned. Control arms are blocked by check_tunable().
@@ -13,12 +16,13 @@ Fairness rules (enforced or required):
   - Every trial is saved to CSV. Report them all in the appendix.
 
 Examples:
-  python search/search_optuna.py --model Qwen/Qwen2.5-7B-Instruct --relay text --trials 30
-  python search/search_optuna.py --model Qwen/Qwen2.5-7B-Instruct --relay cache --trials 30
+  python search/search_optuna.py --model Qwen/Qwen2.5-7B-Instruct --relay text
+  python search/search_optuna.py --model Qwen/Qwen2.5-7B-Instruct --relay cache
   python search/search_optuna.py --model meta-llama/Llama-3.1-8B-Instruct --relay cache \
       --mode light --inherit Qwen/Qwen2.5-7B-Instruct
 """
 import argparse
+import itertools
 import json
 import os
 
@@ -31,17 +35,18 @@ CHUNK = 25  # report to the pruner every 25 questions
 
 # Decided BEFORE seeing results. Copy this into the paper appendix.
 # Every template must be true in every arm (protocol v2 rule).
-TEMPLATES = ["v2_neutral_a", "v2_neutral_b", "v2_neutral_c"]
-TOKEN_CHOICES_FULL = (128, 512, 64)   # low, high, step
+TEMPLATES = ["v2_neutral_b", "v2_neutral_c"]
+TOKEN_GRID_FULL = [128, 192, 256, 320, 384, 448, 512]
+FULL_GRID = {"prompt_template": TEMPLATES, "max_new_tokens": TOKEN_GRID_FULL}
+FEW_SHOT = 0  # fixed, not searched
 TOKEN_GRID_LIGHT = [256, 384, 512]
 
 
 def suggest_full(trial):
     return {
         "prompt_template": trial.suggest_categorical("prompt_template", TEMPLATES),
-        "max_new_tokens": trial.suggest_int("max_new_tokens", TOKEN_CHOICES_FULL[0],
-                                            TOKEN_CHOICES_FULL[1], step=TOKEN_CHOICES_FULL[2]),
-        "few_shot": trial.suggest_int("few_shot", 0, 2),
+        "max_new_tokens": trial.suggest_categorical("max_new_tokens", TOKEN_GRID_FULL),
+        "few_shot": FEW_SHOT,
     }
 
 
@@ -77,6 +82,43 @@ def make_objective(base_params, mode, inherited, dev_ids, seed):
     return objective
 
 
+def make_sampler(mode, seed):
+    grid = FULL_GRID if mode == "full" else {"max_new_tokens": TOKEN_GRID_LIGHT}
+    return optuna.samplers.GridSampler(grid, seed=seed)
+
+
+def make_pruner(mode):
+    """Full mode never prunes, so every combination gets the whole dev split."""
+    if mode == "full":
+        return optuna.pruners.NopPruner()
+    return optuna.pruners.MedianPruner(n_startup_trials=8, n_warmup_steps=CHUNK)
+
+
+def unfinished_combos(study):
+    """The combinations of the full grid that no trial has completed."""
+    done = [trial.params for trial in study.trials if trial.state == optuna.trial.TrialState.COMPLETE]
+    combos = []
+    for template, tokens in itertools.product(TEMPLATES, TOKEN_GRID_FULL):
+        combo = {"prompt_template": template, "max_new_tokens": tokens}
+        if combo not in done:
+            combos.append(combo)
+    return combos
+
+
+def run_full_grid(study, objective):
+    """Complete all combinations, also after a crash.
+
+    GridSampler counts a crashed trial as done and would never repeat it. So
+    anything still unfinished is queued again by hand, one at a time."""
+    if not study.sampler.is_exhausted(study):
+        study.optimize(objective, n_trials=len(TEMPLATES) * len(TOKEN_GRID_FULL))
+    for combo in unfinished_combos(study):
+        study.enqueue_trial(combo)
+        study.optimize(objective, n_trials=1)
+    if unfinished_combos(study):
+        raise RuntimeError(f"not every combination finished: {unfinished_combos(study)}")
+
+
 def load_inherited(model, relay):
     with open(frozen_path(model)) as f:
         return json.load(f)[relay]
@@ -108,7 +150,6 @@ def main():
     parser.add_argument("--layout", default="chain")
     parser.add_argument("--mode", default="full", choices=["full", "light"])
     parser.add_argument("--inherit", default=None, help="core model to inherit from (light mode)")
-    parser.add_argument("--trials", type=int, default=30)
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
 
@@ -123,27 +164,23 @@ def main():
     name = f"tune_{short}_{args.dataset}_{args.layout}_{args.relay}_{args.mode}"
     os.makedirs("search/studies", exist_ok=True)
 
-    if args.mode == "full":
-        sampler = optuna.samplers.TPESampler(seed=args.seed)
-        n_trials = args.trials
-    else:
-        sampler = optuna.samplers.GridSampler({"max_new_tokens": TOKEN_GRID_LIGHT})
-        n_trials = len(TOKEN_GRID_LIGHT)
-
     study = optuna.create_study(
         study_name=name,
         storage=f"sqlite:///search/studies/{name}.db",
         load_if_exists=True,
         direction="maximize",
-        sampler=sampler,
-        pruner=optuna.pruners.MedianPruner(n_startup_trials=8, n_warmup_steps=CHUNK),
+        sampler=make_sampler(args.mode, args.seed),
+        pruner=make_pruner(args.mode),
     )
 
     base_params = {"model": args.model, "dataset": args.dataset, "layout": args.layout,
                    "relay": args.relay, "arm": "real"}
     dev_ids = get_question_ids(args.dataset, "dev")
-    study.optimize(make_objective(base_params, args.mode, inherited, dev_ids, args.seed),
-                   n_trials=n_trials)
+    objective = make_objective(base_params, args.mode, inherited, dev_ids, args.seed)
+    if args.mode == "full":
+        run_full_grid(study, objective)
+    else:
+        study.optimize(objective, n_trials=len(TOKEN_GRID_LIGHT))
 
     study.trials_dataframe().to_csv(f"search/studies/{name}_trials.csv", index=False)
     print("best dev accuracy:", round(study.best_value, 3))

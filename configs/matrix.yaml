@@ -17,7 +17,8 @@
 #   "<arm>@text" means the same arm through text relay.
 # - Generation settings come from configs/frozen/<model>.json (tuning output).
 #   Control arms use the cache settings. "overrides" are design choices that
-#   apply to every arm of that cell.
+#   apply to every arm of that cell. Content-matched (B1) cells use the cache
+#   settings for all four arms, text included.
 
 machines:
   A: "college RTX 4090 (24 GB)"
@@ -30,11 +31,13 @@ models:
   qwen3_4b: {name: Qwen/Qwen3-4B, machine: B}
   qwen3_8b: {name: Qwen/Qwen3-8B, machine: B}
 
-# Step 3 of the run order. Full = Optuna TPE, 30 trials per relay.
+# Step 4 of the run order. Full = every one of the 14 combinations (2 templates x
+# 7 token budgets) on the whole dev split, per relay. These est_hours were set
+# for 30 pruned trials, so re-estimate them after the smoke run.
 # Light = inherit template and few-shot from a core model, grid on max_new_tokens.
 tuning:
-  - {model: qwen25, mode: full, trials: 30, est_hours: 7}
-  - {model: mistral, mode: full, trials: 30, est_hours: 7}
+  - {model: qwen25, mode: full, est_hours: 7}
+  - {model: mistral, mode: full, est_hours: 7}
   - {model: llama31, mode: light, inherit: qwen25, est_hours: 2}
   - {model: qwen3_4b, mode: light, inherit: mistral, est_hours: 2}
   - {model: qwen3_8b, mode: light, inherit: mistral, est_hours: 2}

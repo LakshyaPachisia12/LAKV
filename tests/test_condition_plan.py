@@ -17,7 +17,7 @@ from lakv.pipeline import neutral_prompt_set  # noqa: E402
 
 def params(**changes):
     base = {"model": "Qwen/Qwen2.5-7B-Instruct", "dataset": "hotpotqa", "layout": "chain", "relay": "cache",
-            "arm": "real", "prompt_template": "v2_neutral_a", "max_new_tokens": 512, "few_shot": 0}
+            "arm": "real", "prompt_template": "v2_neutral_b", "max_new_tokens": 512, "few_shot": 0}
     base.update(changes)
     return base
 
@@ -35,6 +35,8 @@ def params(**changes):
     ({"content_matched": True, "arm": "wrong", "relay": "text"}, "A_nopass_text_audit_length_matched"),
     ({"frac_zeroed": 0.0, "mask_damaged": True}, "A_nopass"),
     ({"frac_zeroed": 0.05, "mask_damaged": False}, "A_nopass_audit_real_fill5"),
+    ({"hidden_gold": "all_passages"}, "A_nopass"),
+    ({"hidden_gold": "all_passages", "arm": "wrong"}, "A_nopass_audit_length_matched"),
     ({"hidden_gold": 0}, "A"),
     ({"hidden_gold": 0, "arm": "wrong"}, "A_audit_length_matched"),
     ({"hidden_gold": 1}, "A_hidegold1"),
@@ -64,12 +66,13 @@ def test_dataset_template_and_budget_are_passed_on():
     ({"dataset": "longctx"}, "longctx"),
     ({"dataset": "squad"}, "squad"),
     ({"prompt_template": "other"}, "other"),
+    ({"prompt_template": "v2_neutral_a"}, "v2_neutral_a"),
     ({"few_shot": 1}, "few_shot"),
     ({"thinking": True}, "thinking"),
     ({"frac_zeroed": 0.05, "mask_damaged": True}, "mask_damaged"),
     ({"frac_zeroed": 0.005}, "frac_zeroed"),
     ({"frac_zeroed": 0.1, "arm": "wrong"}, "frac_zeroed"),
-    ({"hidden_gold": "all"}, "ambiguous"),
+    ({"hidden_gold": "all"}, "hidden_gold"),
     ({"hidden_gold": 3}, "hidden_gold"),
     ({"hidden_gold": 1, "arm": "wrong"}, "hidden_gold"),
     ({"hidden_gold": 1, "relay": "text"}, "hidden_gold"),
@@ -114,8 +117,9 @@ def test_scored_only_keeps_zeros_and_drops_none():
 
 @pytest.mark.parametrize("template", sorted(TEMPLATE_WORDINGS))
 @pytest.mark.parametrize("dataset", ["hotpotqa", "2wikimultihopqa"])
-def test_no_receiver_sentence_of_any_template_is_false_in_any_arm(template, dataset):
+def test_no_receiver_sentence_of_any_template_is_false_or_misleading_in_any_arm(template, dataset):
     for prompt in neutral_prompt_set(dataset, TEMPLATE_WORDINGS[template])[1:]:
         report = check_prompt(prompt, list(ARM_FACTS))
         assert report["unknown"] == []
         assert report["false"] == []
+        assert report["misleading"] == []

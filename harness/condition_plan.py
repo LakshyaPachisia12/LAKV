@@ -16,7 +16,8 @@ from typing import Dict
 DATASET_NAMES = {"hotpotqa": "hotpotqa", "2wiki": "2wikimultihopqa"}
 
 # Kit template name -> --d4_wording value. The prompts are in lakv/pipeline.py (PROMPT_SETS).
-TEMPLATE_WORDINGS = {"v2_neutral_a": "neutral", "v2_neutral_b": "b1", "v2_neutral_c": "b1_explicit"}
+# v2_neutral_a ("neutral") was dropped: it is misleading in the wrong arms (docs/PROTOCOL_V2.md, section 6, point 11).
+TEMPLATE_WORDINGS = {"v2_neutral_b": "b1", "v2_neutral_c": "b1_explicit"}
 
 # Kit arm name -> config-name ending of the chain's cache arms.
 CACHE_ARM_SUFFIX = {
@@ -166,18 +167,14 @@ def cache_config_name(params: Dict[str, object]) -> str:
 
 
 def receiver_view_name(params: Dict[str, object]) -> str:
-    """The chain config for what the receivers see. The default (no hidden_gold key) hides every passage."""
-    hidden = params.get("hidden_gold")
-    if hidden is None:
+    """The chain config for what the receivers see. all_passages (no passages visible) is the default."""
+    hidden = params.get("hidden_gold", "all_passages")
+    if hidden == "all_passages":
         return "A_nopass"
-    if hidden == "all":
-        raise NotImplementedError(
-            "hidden_gold=all is ambiguous: HotpotQA has exactly 2 gold passages, so 'all gold' repeats "
-            "hidden_gold=2. If it means all 10 passages, that is the default setting. Please decide")
     if hidden == 0:
         return "A"
     if hidden not in (1, 2):
-        raise NotImplementedError(f"hidden_gold={hidden!r}: only 0, 1 and 2 exist")
+        raise NotImplementedError(f"hidden_gold={hidden!r}: only 0, 1, 2 and all_passages exist")
     if params["arm"] not in ("real", "none"):
         raise NotImplementedError(f"hidden_gold={hidden} with arm {params['arm']!r}: the harness has only the real "
                                   "and none arms for it (lakv/evaluator.py, validate_hide_config)")

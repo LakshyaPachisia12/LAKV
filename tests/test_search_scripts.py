@@ -4,6 +4,7 @@ import json
 import os
 import sys
 
+import optuna
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -21,7 +22,7 @@ from harness import condition_runner  # noqa: E402
 from harness.condition_plan import make_plan  # noqa: E402
 
 MODEL = "Qwen/Qwen2.5-7B-Instruct"
-SETTINGS = {"prompt_template": "v2_neutral_a", "max_new_tokens": 512, "few_shot": 0}
+SETTINGS = {"prompt_template": "v2_neutral_b", "max_new_tokens": 512, "few_shot": 0}
 
 
 @pytest.fixture(autouse=True)
@@ -132,18 +133,37 @@ def test_dry_run_runs_nothing(monkeypatch):
     assert run_matrix.run_cell(make_cell(), MODEL, smoke=False, dry_run=True) == ["cell / wrong@text"]
 
 
-def test_a_content_matched_cell_needs_equal_text_and_cache_settings():
-    cell = make_cell(overrides={"content_matched": True})
-    write_frozen(dict(SETTINGS, max_new_tokens=256), SETTINGS)
-    with pytest.raises(ValueError, match="differ"):
-        run_matrix.check_content_matched_settings(cell, MODEL, allow_default=False)
-    run_matrix.check_content_matched_settings(make_cell(), MODEL, allow_default=False)
+@pytest.mark.parametrize("overrides, text_budget", [({"content_matched": True}, 512), ({}, 256)])
+def test_only_content_matched_cells_use_the_cache_settings_for_text(monkeypatch, overrides, text_budget):
+    write_frozen(text=dict(SETTINGS, max_new_tokens=256), cache=dict(SETTINGS, max_new_tokens=512))
+    used = {}
+
+    def fake_run(params, ids, seed):
+        used[params["relay"]] = params["max_new_tokens"]
+        return [result(1) for _ in ids]
+
+    monkeypatch.setattr(run_matrix, "run_condition_results", fake_run)
+    run_matrix.run_cell(make_cell(arms=["real", "real@text"], overrides=overrides), MODEL, smoke=False, dry_run=False)
+    assert used == {"cache": 512, "text": text_budget}
 
 
-def test_a_content_matched_cell_accepts_equal_settings():
-    write_frozen(SETTINGS, SETTINGS)
-    cell = make_cell(overrides={"content_matched": True})
-    run_matrix.check_content_matched_settings(cell, MODEL, allow_default=False)
+def test_settings_relay():
+    assert run_matrix.settings_relay({"overrides": {"content_matched": True}}, "text") == "cache"
+    assert run_matrix.settings_relay({}, "text") == "text"
+
+
+def test_the_printed_tuning_commands_have_no_trial_count(capsys):
+    matrix = run_matrix.load_matrix(os.path.join(ROOT, "configs", "matrix.yaml"))
+    run_matrix.print_tuning(matrix, "A")
+    printed = capsys.readouterr().out
+    assert "--mode full" in printed and "--trials" not in printed
+
+
+def test_the_grid_files_hold_the_decided_values():
+    c1 = run_matrix.load_matrix(os.path.join(ROOT, "configs", "grids", "c1_dose_qwen25.yaml"))
+    c2 = run_matrix.load_matrix(os.path.join(ROOT, "configs", "grids", "c2_need_qwen25.yaml"))
+    assert c1["seeds"] == c2["seeds"] == [0]
+    assert c2["grid"]["hidden_gold"] == [0, 1, 2, "all_passages"]
 
 
 def test_a_sweep_runs_what_it_can_then_reports_what_it_could_not(monkeypatch):
@@ -156,16 +176,74 @@ def test_a_sweep_runs_what_it_can_then_reports_what_it_could_not(monkeypatch):
         sweep_grid.main()
     rows = hp_common.load_rows("results/grids/c1_dose_qwen25.smoke.jsonl")
     assert not pool.exists()
-    assert len(rows) == 6
+    assert len(rows) == 6   # frac_zeroed 0 (masked or not), and 4 unmasked levels
     assert all((row["n"], row["n_not_scored"], row["accuracy"]) == (4, 1, 0.75) for row in rows)
+
+
+def full_study():
+    optuna.logging.set_verbosity(optuna.logging.ERROR)
+    return optuna.create_study(direction="maximize", sampler=search_optuna.make_sampler("full", 0),
+                               pruner=search_optuna.make_pruner("full"))
+
+
+def completed(study):
+    return [trial for trial in study.trials if trial.state == optuna.trial.TrialState.COMPLETE]
+
+
+def test_full_mode_runs_all_14_combos_on_the_whole_dev_split_without_few_shot(monkeypatch):
+    seen = []
+
+    def fake_run(params, ids, _seed):
+        seen.append((params["prompt_template"], params["max_new_tokens"], params["few_shot"], len(ids)))
+        return [0] * len(ids)   # always bad: a pruner would stop these early
+
+    monkeypatch.setattr(search_optuna, "run_condition", fake_run)
+    study = full_study()
+    search_optuna.run_full_grid(study, search_optuna.make_objective({"arm": "real"}, "full", None, list(range(100)), 0))
+    assert len(completed(study)) == len(study.trials) == 14
+    expected = [(template, tokens, 0, 25) for template in ("v2_neutral_b", "v2_neutral_c")
+                for tokens in (128, 192, 256, 320, 384, 448, 512)]
+    assert sorted(seen) == sorted(expected * 4)   # 4 chunks of 25 questions each
+
+
+def test_a_combo_that_crashed_is_run_again_before_anything_is_frozen():
+    study = full_study()
+    crashes = [True]
+
+    def objective(trial):
+        settings = search_optuna.suggest_full(trial)
+        if crashes and len(study.trials) == 3:
+            crashes.clear()
+            raise RuntimeError("crash")
+        return settings["max_new_tokens"]
+
+    with pytest.raises(RuntimeError, match="crash"):
+        search_optuna.run_full_grid(study, objective)
+    assert len(search_optuna.unfinished_combos(study)) == 12
+
+    search_optuna.run_full_grid(study, objective)
+    assert search_optuna.unfinished_combos(study) == []
+    assert len(completed(study)) == 14
+
+
+def test_a_finished_full_grid_is_not_run_again():
+    study = full_study()
+    search_optuna.run_full_grid(study, lambda trial: search_optuna.suggest_full(trial)["max_new_tokens"])
+    search_optuna.run_full_grid(study, lambda trial: pytest.fail("ran again"))
+    assert len(study.trials) == 14
+
+
+def test_light_mode_keeps_its_grid_and_its_pruner():
+    assert isinstance(search_optuna.make_pruner("light"), optuna.pruners.MedianPruner)
+    assert isinstance(search_optuna.make_pruner("full"), optuna.pruners.NopPruner)
+    study = optuna.create_study(sampler=search_optuna.make_sampler("light", 0))
+    study.optimize(lambda trial: search_optuna.suggest_light(trial, SETTINGS)["max_new_tokens"], n_trials=3)
+    assert sorted(trial.params["max_new_tokens"] for trial in study.trials) == [256, 384, 512]
 
 
 class FakeTrial:
     def suggest_categorical(self, _name, choices):
         return choices[0]
-
-    def suggest_int(self, _name, low, _high, step=1):
-        return low
 
     def report(self, _value, step):
         pass

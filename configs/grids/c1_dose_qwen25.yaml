@@ -1,9 +1,10 @@
 # C1 mechanism: how damage grows with the fraction of zeroed cache slots,
 # with and without an attention mask over those slots.
+# The zeroed slots are the end of the cache, at every hop.
 name: c1_dose_qwen25
 split: test
 n: 100
-seeds: [0, 1, 2]
+seeds: [0]  # decoding is greedy, so another seed would repeat the same run
 fixed:
   model: Qwen/Qwen2.5-7B-Instruct
   dataset: hotpotqa

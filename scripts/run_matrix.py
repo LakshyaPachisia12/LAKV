@@ -27,7 +27,7 @@ from hp_common import (append_row, delete_donor_pools, get_question_ids,  # noqa
 CHUNK = 25
 SMOKE_N = 5
 # Used ONLY for --smoke and --dry_run before tuning has produced frozen settings.
-DEFAULT_SETTINGS = {"prompt_template": "v2_neutral_a", "max_new_tokens": 512, "few_shot": 0}
+DEFAULT_SETTINGS = {"prompt_template": "v2_neutral_b", "max_new_tokens": 512, "few_shot": 0}
 
 
 def load_matrix(path):
@@ -106,7 +106,7 @@ def print_tuning(matrix, machine):
         for relay in ["text", "cache"]:
             cmd = f"python search/search_optuna.py --model {model['name']} --relay {relay}"
             if job["mode"] == "full":
-                cmd += f" --mode full --trials {job['trials']}"
+                cmd += " --mode full"
             else:
                 parent = matrix["models"][job["inherit"]]["name"]
                 cmd += f" --mode light --inherit {parent}"
@@ -124,19 +124,16 @@ def settings_for(model_name, relay, allow_default):
     return {k: v for k, v in settings.items() if not k.startswith("_")}
 
 
-def check_content_matched_settings(cell, model_name, allow_default):
-    """A content-matched cell compares channels, so both channels must use the same settings."""
-    if not cell.get("overrides", {}).get("content_matched"):
-        return
-    text = settings_for(model_name, "text", allow_default)
-    cache = settings_for(model_name, "cache", allow_default)
-    if text != cache:
-        raise ValueError(f"{cell['id']}: the frozen text settings {text} differ from the cache settings {cache}")
+def settings_relay(cell, relay):
+    """Which frozen settings an arm uses. A content-matched (B1) cell compares the two
+    channels, so all its arms use the cache settings."""
+    if cell.get("overrides", {}).get("content_matched"):
+        return "cache"
+    return relay
 
 
 def run_cell(cell, model_name, smoke, dry_run):
     """Run every arm of a cell. Returns the arms that the harness cannot run."""
-    check_content_matched_settings(cell, model_name, allow_default=smoke or dry_run)
     blocked = []
     finished_params = []
     question_ids = get_question_ids(cell["dataset"], "test")[:cell["n"]]
@@ -148,7 +145,8 @@ def run_cell(cell, model_name, smoke, dry_run):
         arm_name, relay = split_arm(arm)
         params = {"model": model_name, "dataset": cell["dataset"], "layout": cell["layout"],
                   "relay": relay, "arm": arm_name}
-        params.update(settings_for(model_name, relay, allow_default=smoke or dry_run))
+        params.update(settings_for(model_name, settings_relay(cell, relay),
+                                   allow_default=smoke or dry_run))
         params.update(cell.get("overrides", {}))
 
         reason = unsupported_reason(params)

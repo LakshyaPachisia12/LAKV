@@ -1,5 +1,7 @@
-# C2 graded need: hide 0, 1, 2 or all gold passages from the receiver,
-# and compare real, none and wrong caches at each level.
+# C2 graded need: hide 0, 1 or 2 gold passages, or every passage, from the
+# receiver, and compare real, none and wrong caches at each level.
+# all_passages: the receiver sees no passages (the matrix default). HotpotQA has
+# exactly 2 gold passages per question, so 2 already hides all the gold.
 # The control arms here are design arms, not tuned (settings come from frozen cache settings).
 name: c2_need_qwen25
 split: test
@@ -11,5 +13,5 @@ fixed:
   layout: chain
   relay: cache
 grid:
-  hidden_gold: [0, 1, 2, all]
+  hidden_gold: [0, 1, 2, all_passages]
   arm: [real, none, wrong]
