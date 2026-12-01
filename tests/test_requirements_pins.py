@@ -42,6 +42,13 @@ def test_old_transformers_floor_is_gone_and_other_deps_untouched():
     assert pins["tqdm"] == (">=", "4.66.5") and pins["pytest"] == (">=", "9.0.1")
 
 
+def test_the_search_kit_packages_are_listed():
+    pins = _pins()
+    assert pins["optuna"] == (">=", "5.1.0")
+    assert pins["pyyaml"] == (">=", "6.0.3")
+    assert "matplotlib" in pins
+
+
 def test_cu128_build_is_documented():
     text = (ROOT / "requirements.txt").read_text(encoding="utf-8")
     assert "cu128" in text
