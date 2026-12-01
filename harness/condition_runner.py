@@ -275,7 +275,8 @@ def build_donor_sources(evaluator: Evaluator, plan: ConditionPlan, question_ids:
     pool_dir = donor_pool_dir(plan, context.pool_root, context.pool_kind)
     return evaluator._build_donor_sources(
         [plan.config_name], [], context.data, context.donor_start, None, "legacy", plan.dataset, True, seed,
-        context.log_root, str(pool_dir), context.donor_count, pool_hop2_only=True)
+        context.log_root, str(pool_dir), context.donor_count, pool_hop2_only=True,
+        hide_seed=seed)
 
 
 def donor_pool_kind() -> str:

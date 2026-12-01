@@ -311,14 +311,25 @@ def parse_audit_config_name(cfg_name: str):
 
 
 def validate_hide_config(core_name: str, hide: HideSpec, original: str) -> None:
-    """The relay-necessity curve (UNTESTED ON GPU) is defined for the uncompressed chain `A` with the
-    real arm or the dropped arm only (design: docs/necessity_curve_design.md, section 5)."""
+    """The relay-necessity curve (UNTESTED ON GPU) is defined for the uncompressed chain `A` with the real or dropped
+    arm (design: docs/necessity_curve_design.md, section 5). The gold axis also has the length-matched wrong arm. Its
+    donor chains hide passages the same way (see donor_pool_key)."""
     base, _pool, audit_mode, nopass = parse_audit_config_name(core_name)
     if base != "A" or nopass:
         raise ValueError(f"{original!r}: hide suffixes are supported on base config 'A' only (got {base!r})")
+    if audit_mode == "length_matched" and hide.axis == "gold":
+        return
     if audit_mode not in ("none", "dropped"):
-        raise ValueError(f"{original!r}: hide suffixes support only the real arm and _audit_dropped "
-                         f"(got audit mode {audit_mode!r}); the mismatched arm is out of scope")
+        raise ValueError(f"{original!r}: hide suffixes support only the real arm and _audit_dropped, and on the gold "
+                         f"axis _audit_length_matched (got audit mode {audit_mode!r})")
+
+
+def donor_pool_key(cfg_name: str) -> str:
+    """The pool key of a config. It keeps a hide suffix, so each hide level has its own donors: in an
+    A_hidegold1 pool, the donors' receivers also had one gold passage hidden, like the scored receivers."""
+    core_name, hide = split_hide_suffix(cfg_name, AUDIT_MODE_SUFFIXES)
+    pool_key = parse_audit_config_name(core_name)[1]
+    return pool_key if hide is None else pool_key + hide.suffix
 
 
 # ── ablation presets (require custom layer indices, built at runtime) ─────────
@@ -571,7 +582,9 @@ class Evaluator:
     def _donor_pool_key(cfg_name: str):
         """(pool key, directory mode) of the donor pool a config reads, or None. All length-matched-like arms
         (length_matched and the lm_* corruption arms) share one directory, so they share one key."""
-        _base, pool_key, mode, _nopass = parse_audit_config_name(split_text_stream(cfg_name)[0])
+        config_name = split_text_stream(cfg_name)[0]
+        mode = parse_audit_config_name(config_name)[2]
+        pool_key = donor_pool_key(config_name)
         length_matched_like = mode == "length_matched" or uses_length_matched_donor(mode)
         if length_matched_like:
             return (pool_key, "length_matched")
@@ -599,12 +612,28 @@ class Evaluator:
             print(f"[Evaluator] Deleted the pool {directory} ({freed / 1e9:.3f} GB) after {', '.join(users)} "
                   f"completed (--delete_pool_after_cell)")
 
-    def _pool_fingerprint(self, pool_key, held, pool_size, profile_path, arch, dataset_name, greedy, n_samples=0) -> dict:
+    def _pool_fingerprint(self, pool_key, held, pool_size, profile_path, arch, dataset_name, greedy, n_samples=0,
+                          hide_seed=0) -> dict:
         """The fingerprint of the length-matched pool this run needs (lakv/pool_fingerprint.py)."""
         pipe, _kind = self._build_pipeline(pool_key, profile_path, arch=arch, dataset=dataset_name, greedy=greedy)
-        return build_fingerprint(self.model, self.tokenizer, dataset_name, pool_key, getattr(pipe, "config", None),
-                                 self.switches, [sample["question"] for sample in held], pool_size,
-                                 held_out_start=n_samples)
+        fingerprint = build_fingerprint(self.model, self.tokenizer, dataset_name, pool_key,
+                                        getattr(pipe, "config", None), self.switches,
+                                        [sample["question"] for sample in held], pool_size,
+                                        held_out_start=n_samples)
+        if split_hide_suffix(pool_key, AUDIT_MODE_SUFFIXES)[1] is not None:
+            # Which passages each donor's receivers saw. Other pools keep their old fingerprint.
+            fingerprint["hide_seed"] = int(hide_seed)
+        return fingerprint
+
+    @staticmethod
+    def _run_donor_chain(pipe, pool_key: str, sample: dict, hide_seed: int) -> None:
+        """Run one held-out question, hiding passages from its receivers if the pool key has a hide suffix."""
+        hide = split_hide_suffix(pool_key, AUDIT_MODE_SUFFIXES)[1]
+        if hide is None:
+            pipe.run(sample["question"])
+            return
+        view, _info = make_receiver_question(sample["question"], sample.get("gold_titles"), hide, hide_seed)
+        pipe.run(sample["question"], receiver_question=view)
 
     @staticmethod
     def _refuse_to_overwrite_other_setup(directory: Path, expected: dict) -> None:
@@ -673,6 +702,8 @@ class Evaluator:
         cfg_name, _hide = split_hide_suffix(cfg_name, AUDIT_MODE_SUFFIXES)
         if _hide is not None:
             validate_hide_config(cfg_name, _hide, _orig_cfg_name)
+        if _hide is not None and self.switches.b1:
+            raise ValueError(f"{_orig_cfg_name!r}: B1 (--b1) is not supported with a hide suffix")
         cfg_name, text_stream = split_text_stream(cfg_name)   # B1: "A_nopass_text[_audit_length_matched]"
         if text_stream and not self.switches.b1:
             raise ValueError(f"{_orig_cfg_name!r} is a B1 text-stream arm: turn on --b1")
@@ -732,6 +763,8 @@ class Evaluator:
 
         # Causal-audit / passage-ablation variant? See parse_audit_config_name.
         base_name, pool_key, audit_mode, nopass = parse_audit_config_name(cfg_name)
+        if _hide is not None:
+            pool_key = donor_pool_key(_orig_cfg_name)   # this hide level's own donors
         receiver_sees_passages = not nopass
         if audit_mode in FILLER_MODES:
             if not self.switches.fix_d2:
@@ -853,7 +886,7 @@ class Evaluator:
 
     def _build_donor_sources(self, configs_to_run, samples, dataset, n_samples, profile_path, arch,
                              dataset_name, greedy, base_seed, out, donor_pool_dir, pool_size,
-                             pool_hop2_only=False, accept_unfingerprinted_pool=False):
+                             pool_hop2_only=False, accept_unfingerprinted_pool=False, hide_seed=0):
         """Pre-pass for the matched-donor modes (UNTESTED ON GPU).
 
         length_matched -> disk-backed pool of `pool_size` held-out questions'
@@ -869,11 +902,13 @@ class Evaluator:
         root = Path(donor_pool_dir) if donor_pool_dir else Path(out) / "audit_pool"
         needs = set()
         for c in configs_to_run:
-            _b, pool_key, mode, _np = parse_audit_config_name(split_text_stream(c)[0])
+            config_name = split_text_stream(c)[0]
+            mode = parse_audit_config_name(config_name)[2]
+            pool_key = donor_pool_key(config_name)
             if mode in ("length_matched", "matched_passages", "matched_wrong_answer") or uses_length_matched_donor(mode):
                 needs.add((pool_key, mode))
         for pool_key, mode in sorted(needs):
-            base = parse_audit_config_name(pool_key)[0]
+            base = parse_audit_config_name(split_hide_suffix(pool_key, AUDIT_MODE_SUFFIXES)[0])[0]
             if base not in AUDIT_NEW_MODE_BASES:
                 raise ValueError(f"matched-donor mode {mode!r} supports base config(s) "
                                  f"{AUDIT_NEW_MODE_BASES} only (got {base!r}).")
@@ -884,7 +919,7 @@ class Evaluator:
                 pool = self._open_donor_pool(d)
                 held = dataset[n_samples:n_samples + pool_size]
                 expected = self._pool_fingerprint(pool_key, held, pool_size, profile_path, arch, dataset_name, greedy,
-                                                  n_samples)
+                                                  n_samples, hide_seed)
                 # Reuse only a COMPLETE pool of exactly the requested size for both
                 # relayed hops, built for this same setup (fingerprint); anything else
                 # (e.g. a 30-donor smoke-test pool when 100 are requested) is rebuilt,
@@ -906,7 +941,7 @@ class Evaluator:
                     pipe, _ = self._build_pipeline(pool_key, profile_path, arch=arch, dataset=dataset_name,
                                                    greedy=greedy, record_audit_pool=pool)
                     for j, hs in enumerate(held):
-                        pipe.run(hs["question"])
+                        self._run_donor_chain(pipe, pool_key, hs, hide_seed)
                         if (j + 1) % 10 == 0:
                             print(f"  [pool] {j + 1}/{pool_size}")
                     pool.mark_complete()
@@ -1024,7 +1059,7 @@ class Evaluator:
         donor_sources = self._build_donor_sources(
             configs_to_run, samples, dataset, n_samples, profile_path, arch, dataset_name, greedy,
             audit_donor_seed, out, donor_pool_dir, length_matched_pool_size, pool_hop2_only=pool_hop2_only,
-            accept_unfingerprinted_pool=accept_unfingerprinted_pool)
+            accept_unfingerprinted_pool=accept_unfingerprinted_pool, hide_seed=hide_seed)
 
         partial_path = out / "experiment_results.partial.json"
         all_results = {}

@@ -175,9 +175,9 @@ def receiver_view_name(params: Dict[str, object]) -> str:
         return "A"
     if hidden not in (1, 2):
         raise NotImplementedError(f"hidden_gold={hidden!r}: only 0, 1, 2 and all_passages exist")
-    if params["arm"] not in ("real", "none"):
-        raise NotImplementedError(f"hidden_gold={hidden} with arm {params['arm']!r}: the harness has only the real "
-                                  "and none arms for it (lakv/evaluator.py, validate_hide_config)")
+    if params["arm"] not in ("real", "none", "wrong"):
+        raise NotImplementedError(f"hidden_gold={hidden} with arm {params['arm']!r}: the harness has only the real, "
+                                  "none and wrong arms for it (lakv/evaluator.py, validate_hide_config)")
     return f"A_hidegold{hidden}"
 
 

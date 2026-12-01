@@ -15,7 +15,7 @@ from arm_parity_fakes import STOP_IDS, VOCAB, RoundTripTokenizer, fake_question 
 from harness import condition_runner as runner  # noqa: E402
 from harness.arm_parity import force_stop_at_step, make_tiny_model  # noqa: E402
 from harness.condition_plan import make_plan  # noqa: E402
-from lakv.causal_audit import DonorUnavailable  # noqa: E402
+from lakv.pool_fingerprint import PoolFingerprintError  # noqa: E402
 
 BUDGET = 8
 DONOR_START = 4
@@ -65,6 +65,7 @@ def donors(log_rows):
 @pytest.mark.parametrize("changes", [
     {}, {"arm": "none"}, {"arm": "zeroed"}, {"arm": "random"}, {"arm": "wrong"}, {"relay": "text"},
     {"frac_zeroed": 0.2}, {"frac_zeroed": 0.2, "mask_damaged": True}, {"hidden_gold": 0}, {"hidden_gold": 1}, {"hidden_gold": 2, "arm": "none"},
+    {"hidden_gold": 1, "arm": "wrong"}, {"hidden_gold": 2, "arm": "wrong"},
     {"content_matched": True}, {"content_matched": True, "relay": "text"}, {"dataset": "2wiki"},
 ], ids=str)
 def test_every_supported_kind_of_condition_runs_and_logs_everything(context, changes):
@@ -150,6 +151,38 @@ def test_deleting_pools_removes_both_kinds_for_these_settings_only(context):
     left = sorted(path.name for path in context.pool_root.glob("*/*"))
     assert len(left) == 2 and all(f"tok{BUDGET + 1}" in name for name in left)
     assert runner.delete_donor_pools(params(arm="wrong"), context.pool_root) == 0
+
+
+def test_hidden_gold_arms_share_one_view_and_use_their_own_donors(context):
+    for arm in ("real", "none", "wrong"):
+        run(context, [0, 1], arm=arm, hidden_gold=1)
+    real, none, wrong = [rows(context, arm=arm, hidden_gold=1) for arm in ("real", "none", "wrong")]
+    for a, b, c in zip(real, none, wrong):
+        assert a["hide"] == b["hide"] == c["hide"] and a["hide"]["n_gold_hidden"] == 1
+        # Same receiver prompt in every arm: only the cache differs.
+        assert a["agents"][1]["prompt"] == b["agents"][1]["prompt"] == c["agents"][1]["prompt"]
+        assert len(c["audit_logs"]) == 2
+
+    # Donor chains hide one gold passage from their own receivers. Agent 1's prompt is in the hop-2 cache.
+    pool_dir = next(context.pool_root.rglob("A_hidegold1/length_matched"))
+    for path in sorted((pool_dir / "hop2").glob("*.calls.json")):
+        calls = runner.json.loads(path.read_text(encoding="utf-8"))
+        sender, receiver = [context.tokenizer.decode(call) for call in calls if len(call) > 20]
+        assert sender.count("lives in a city") + sender.count("is a thing that exists") == 2
+        assert receiver.count("lives in a city") + receiver.count("is a thing that exists") == 1
+
+
+def test_each_hidden_gold_level_has_its_own_pool(context):
+    for hidden in (0, 1, 2, "all_passages"):
+        run(context, [0], arm="wrong", hidden_gold=hidden)
+    names = sorted(path.parent.name for path in context.pool_root.rglob("length_matched"))
+    assert names == ["A", "A_hidegold1", "A_hidegold2", "A_nopass"]
+
+
+def test_a_hidden_gold_pool_built_with_another_seed_is_refused(context):
+    run(context, [0], arm="wrong", hidden_gold=1, seed=0)
+    with pytest.raises(PoolFingerprintError, match="hide_seed"):
+        run(context, [0], arm="wrong", hidden_gold=1, seed=1)
 
 
 def test_scoring_a_donor_question_with_a_wrong_arm_is_refused(context):

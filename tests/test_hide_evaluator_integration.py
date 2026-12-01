@@ -11,7 +11,8 @@ import pytest
 
 import run as run_module
 from lakv import necessity_curve as nc
-from lakv.evaluator import AUDIT_MODE_SUFFIXES, Evaluator, validate_hide_config
+from lakv.evaluator import AUDIT_MODE_SUFFIXES, Evaluator, donor_pool_key, validate_hide_config
+from lakv.protocol import ProtocolSwitches
 from lakv.run_metadata import dataset_provenance
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -133,6 +134,26 @@ def test_unsupported_hide_combinations_are_rejected_before_any_model_use(bad):
     ev = Evaluator.__new__(Evaluator)            # no model: rejection must happen before it is touched
     with pytest.raises(ValueError):
         ev._build_pipeline(bad, None)
+
+
+def test_donor_pool_key_keeps_the_hide_level_and_nothing_else_changes():
+    for name, key in [("A_audit_length_matched", "A"), ("A_nopass_audit_length_matched", "A_nopass"),
+                      ("A_hidegold1_audit_length_matched", "A_hidegold1"), ("A_hidegold2", "A_hidegold2"),
+                      ("A_hide100_audit_length_matched", "A_nopass"),
+                      ("A_nopass_audit_lm_pad10", "A_nopass")]:
+        assert donor_pool_key(name) == key
+
+
+def test_the_wrong_arm_is_allowed_on_the_gold_axis_only():
+    validate_hide_config("A_audit_length_matched", nc.HideSpec("gold", 1), "x")
+    with pytest.raises(ValueError, match="gold"):
+        validate_hide_config("A_audit_length_matched", nc.HideSpec("frac", 50), "x")
+
+
+def test_b1_is_refused_with_a_hide_suffix():
+    evaluator = Evaluator(None, None, device="cpu", switches=ProtocolSwitches(fix_d3=True, b1=True))
+    with pytest.raises(ValueError, match="B1"):
+        evaluator._build_pipeline("A_hidegold1", None, dataset="hotpotqa")
 
 
 def test_validate_hide_config_accepts_real_and_dropped_on_A():

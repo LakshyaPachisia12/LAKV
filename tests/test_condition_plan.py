@@ -41,6 +41,8 @@ def params(**changes):
     ({"hidden_gold": 0}, "A"),
     ({"hidden_gold": 0, "arm": "wrong"}, "A_audit_length_matched"),
     ({"hidden_gold": 1}, "A_hidegold1"),
+    ({"hidden_gold": 1, "arm": "wrong"}, "A_hidegold1_audit_length_matched"),
+    ({"hidden_gold": 2, "arm": "wrong"}, "A_hidegold2_audit_length_matched"),
     ({"hidden_gold": 2, "arm": "none"}, "A_hidegold2_audit_dropped"),
 ])
 def test_supported_conditions_map_to_the_expected_config(changes, config_name):
@@ -74,7 +76,7 @@ def test_dataset_template_and_budget_are_passed_on():
     ({"frac_zeroed": 0.1, "arm": "wrong"}, "frac_zeroed"),
     ({"hidden_gold": "all"}, "hidden_gold"),
     ({"hidden_gold": 3}, "hidden_gold"),
-    ({"hidden_gold": 1, "arm": "wrong"}, "hidden_gold"),
+    ({"hidden_gold": 1, "arm": "zeroed"}, "hidden_gold"),
     ({"hidden_gold": 1, "relay": "text"}, "hidden_gold"),
     ({"relay": "text", "arm": "wrong"}, "content_matched"),
     ({"content_matched": True, "arm": "none"}, "content_matched"),
