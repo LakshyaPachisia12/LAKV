@@ -843,6 +843,14 @@ class Evaluator:
                             donor_source=donor_source)
         return pipe, "multi"
 
+    def _open_donor_pool(self, directory):
+        """Open the length-matched pool in `directory`. A subclass can use another kind of pool."""
+        return DiskKVAuditPool.open(directory)
+
+    def _new_donor_pool(self, directory, hop2_only: bool):
+        """An empty length-matched pool in `directory`. A subclass can use another kind of pool."""
+        return DiskKVAuditPool(directory, hop2_only=hop2_only)
+
     def _build_donor_sources(self, configs_to_run, samples, dataset, n_samples, profile_path, arch,
                              dataset_name, greedy, base_seed, out, donor_pool_dir, pool_size,
                              pool_hop2_only=False, accept_unfingerprinted_pool=False):
@@ -873,7 +881,7 @@ class Evaluator:
             # lm_<op><pct> corruption arms share the length_matched pool directory
             d = root / pool_key / donor_dir_name("length_matched" if lm_like else mode, base_seed)
             if lm_like:
-                pool = DiskKVAuditPool.open(d)
+                pool = self._open_donor_pool(d)
                 held = dataset[n_samples:n_samples + pool_size]
                 expected = self._pool_fingerprint(pool_key, held, pool_size, profile_path, arch, dataset_name, greedy,
                                                   n_samples)
@@ -891,7 +899,7 @@ class Evaluator:
                             f"length_matched needs {pool_size} held-out examples beyond n_samples={n_samples}, "
                             f"only {len(held)} available (load n_samples + {pool_size}).")
                     shutil.rmtree(d, ignore_errors=True)
-                    pool = DiskKVAuditPool(d, hop2_only=pool_hop2_only)
+                    pool = self._new_donor_pool(d, pool_hop2_only)
                     write_fingerprint(d, expected)
                     print(f"[Evaluator] Building disk-backed length_matched pool for {pool_key!r}: "
                           f"{pool_size} held-out chains -> {d}")

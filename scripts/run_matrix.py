@@ -20,8 +20,8 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "search"))
 
-from hp_common import (append_row, get_question_ids, load_frozen,  # noqa: E402
-                       load_rows, run_condition, unsupported_reason)
+from hp_common import (append_row, delete_donor_pools, get_question_ids,  # noqa: E402
+                       load_frozen, load_rows, run_condition, unsupported_reason)
 
 CHUNK = 25
 SMOKE_N = 5
@@ -137,6 +137,7 @@ def run_cell(cell, model_name, smoke, dry_run):
     """Run every arm of a cell. Returns the arms that the harness cannot run."""
     check_content_matched_settings(cell, model_name, allow_default=smoke or dry_run)
     blocked = []
+    finished_params = []
     question_ids = get_question_ids(cell["dataset"], "test")[:cell["n"]]
     if smoke:
         question_ids = question_ids[:SMOKE_N]
@@ -158,6 +159,7 @@ def run_cell(cell, model_name, smoke, dry_run):
             print(f"  {arm:<16} {params}")
             continue
 
+        finished_params.append(params)
         out = os.path.join(folder, arm.replace("@", "_") + ".jsonl")
         done = {row["qid"] for row in load_rows(out)}
         todo = [q for q in question_ids if q not in done]
@@ -175,6 +177,10 @@ def run_cell(cell, model_name, smoke, dry_run):
             per_q = (time.time() - started) / finished
             eta_min = per_q * (len(todo) - finished) / 60
             print(f"    {finished}/{len(todo)}  {per_q:.1f}s per question  ETA {eta_min:.0f} min")
+
+    # Reached only when every arm above is done: a crash keeps the pools for the rerun.
+    for params in finished_params:
+        delete_donor_pools(params)
     return blocked
 
 

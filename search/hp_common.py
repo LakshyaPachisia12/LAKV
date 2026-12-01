@@ -81,6 +81,14 @@ def run_condition(params, question_ids, seed):
     return run_on_real_harness(params, question_ids, seed)
 
 
+def delete_donor_pools(params):
+    """Delete the donor pools of these params' model, dataset and settings. Call it when a cell is finished."""
+    from harness.condition_runner import delete_donor_pools as delete
+    freed = delete(params)
+    if freed:
+        print(f"  deleted donor pools ({freed / 1e6:.1f} MB)")
+
+
 def unsupported_reason(params):
     """Why the harness cannot run these params, or None if it can. Loads nothing."""
     from harness.condition_plan import make_plan

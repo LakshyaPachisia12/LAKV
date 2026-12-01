@@ -10,11 +10,15 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(ROOT, "search"))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 
+sys.path.insert(0, ROOT)
+
 import hp_common  # noqa: E402
 import plot_results  # noqa: E402
 import run_matrix  # noqa: E402
 import search_optuna  # noqa: E402
 import sweep_grid  # noqa: E402
+from harness import condition_runner  # noqa: E402
+from harness.condition_plan import make_plan  # noqa: E402
 
 MODEL = "Qwen/Qwen2.5-7B-Instruct"
 SETTINGS = {"prompt_template": "v2_neutral_a", "max_new_tokens": 512, "few_shot": 0}
@@ -22,7 +26,20 @@ SETTINGS = {"prompt_template": "v2_neutral_a", "max_new_tokens": 512, "few_shot"
 
 @pytest.fixture(autouse=True)
 def work_in_a_temp_folder(tmp_path, monkeypatch):
+    """Results and donor pools go to a temp folder. These tests use real model names, so without this a finished
+    test cell would delete real pools."""
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(condition_runner, "POOL_ROOT", tmp_path / "pools")
+
+
+def make_pool(params):
+    """A finished (but empty) on-demand pool for these params."""
+    plan = make_plan(params)
+    folder = condition_runner.donor_pool_dir(plan, condition_runner.POOL_ROOT, "on_demand")
+    folder = folder / "A_nopass" / "length_matched"
+    folder.mkdir(parents=True)
+    (folder / "index.json").write_text("{}")
+    return folder
 
 
 def make_cell(**changes):
@@ -38,7 +55,6 @@ def write_frozen(text, cache):
 
 
 def test_run_condition_calls_the_real_harness(monkeypatch):
-    from harness import condition_runner
     monkeypatch.setattr(condition_runner, "run_on_real_harness", lambda *args: args)
     assert hp_common.run_condition({"arm": "real"}, [1], 2) == ({"arm": "real"}, [1], 2)
 
@@ -57,6 +73,36 @@ def test_run_cell_reports_blocked_arms_and_saves_none_once(monkeypatch):
 
     run_matrix.run_cell(make_cell(), MODEL, smoke=True, dry_run=False)
     assert calls == [[0, 1]]   # nothing is run again, not even the question that could not be scored
+
+
+def wrong_arm_params():
+    return dict(SETTINGS, model=MODEL, dataset="hotpotqa", layout="chain", relay="cache", arm="wrong",
+                prompt_template=run_matrix.DEFAULT_SETTINGS["prompt_template"])
+
+
+def test_a_finished_cell_deletes_its_pool(monkeypatch):
+    pool = make_pool(wrong_arm_params())
+    monkeypatch.setattr(run_matrix, "run_condition", lambda _params, ids, seed: [1] * len(ids))
+    run_matrix.run_cell(make_cell(arms=["real", "wrong"]), MODEL, smoke=True, dry_run=False)
+    assert not pool.exists()
+
+
+def test_a_crashed_cell_keeps_its_pool_for_the_rerun(monkeypatch):
+    pool = make_pool(wrong_arm_params())
+
+    def crash(_params, _ids, seed):
+        raise RuntimeError("crash")
+
+    monkeypatch.setattr(run_matrix, "run_condition", crash)
+    with pytest.raises(RuntimeError, match="crash"):
+        run_matrix.run_cell(make_cell(arms=["wrong"]), MODEL, smoke=True, dry_run=False)
+    assert pool.exists()
+
+
+def test_a_dry_run_keeps_pools():
+    pool = make_pool(wrong_arm_params())
+    run_matrix.run_cell(make_cell(arms=["wrong"]), MODEL, smoke=False, dry_run=True)
+    assert pool.exists()
 
 
 def test_dry_run_runs_nothing(monkeypatch):
@@ -80,12 +126,14 @@ def test_a_content_matched_cell_accepts_equal_settings():
 
 def test_a_sweep_runs_what_it_can_then_reports_what_it_could_not(monkeypatch):
     write_frozen(SETTINGS, SETTINGS)
+    pool = make_pool(dict(wrong_arm_params(), **SETTINGS))
     grid_file = os.path.join(ROOT, "configs", "grids", "c1_dose_qwen25.yaml")
     monkeypatch.setattr(sys, "argv", ["sweep_grid.py", grid_file, "--smoke"])
     monkeypatch.setattr(sweep_grid, "run_condition", lambda _params, ids, _seed: [1, 0, None, 1, 1])
     with pytest.raises(SystemExit, match="4 combinations"):
         sweep_grid.main()
     rows = hp_common.load_rows("results/grids/c1_dose_qwen25.smoke.jsonl")
+    assert not pool.exists()
     assert len(rows) == 6
     assert all((row["n"], row["n_not_scored"], row["accuracy"]) == (4, 1, 0.75) for row in rows)
 

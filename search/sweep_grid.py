@@ -13,7 +13,7 @@ import os
 
 import yaml
 
-from hp_common import (append_row, get_question_ids, load_frozen, load_rows,
+from hp_common import (append_row, delete_donor_pools, get_question_ids, load_frozen, load_rows,
                        params_key, run_condition, scored_only,
                        unsupported_reason)
 
@@ -53,6 +53,7 @@ def main():
     total = len(combos) * len(seeds)
     count = 0
     blocked = []
+    finished_params = []
     for swept in combos:
         params = dict(fixed)
         params.update(swept)
@@ -67,6 +68,7 @@ def main():
             print(f"[{count}/{total}] NOT IMPLEMENTED {swept}: {reason}")
             continue
 
+        finished_params.append(params)
         for seed in seeds:
             count += 1
             key = params_key(params, spec.get("split", "test"), seed)
@@ -82,6 +84,9 @@ def main():
                              "n_not_scored": len(correct) - len(scored), "accuracy": accuracy})
             print(f"[{count}/{total}] {swept} seed={seed} acc={accuracy} "
                   f"({len(scored)}/{len(correct)} scored)")
+    # Reached only when every combination above is done: a crash keeps the pools for the rerun.
+    for params in finished_params:
+        delete_donor_pools(params)
     print("results in", out)
     if blocked:
         raise SystemExit(f"{len(blocked)} combinations are NOT IMPLEMENTED and did not run (see above)")

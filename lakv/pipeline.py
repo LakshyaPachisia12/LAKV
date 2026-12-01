@@ -552,6 +552,16 @@ class LAKVPipeline:
             return True   # B1: a text-stream receiver always decodes with the penalty over its own generated tokens only
         return self.config.fix_d1_receivers
 
+    def _donor_forward_calls(self, agent_idx: int) -> Optional[List[List[int]]]:
+        """The forward calls behind the cache handed to this hop, for an on-demand donor pool (lakv/on_demand_pool.py).
+
+        None without fix_d3 and fix_d1_hop0: the calls are only known for hops that prime on the prompt and then add
+        the D3 tail."""
+        if not (self.config.fix_d3 and self.config.fix_d1_hop0):
+            return None
+        from lakv.on_demand_pool import forward_calls
+        return forward_calls(self._run_trace, agent_idx, self._eos_ids, self.tokenizer.eos_token_id)
+
     def _donor_stream_ids(self, agent_idx: int) -> List[int]:
         """B1, wrong text arm: the token ids of this hop's donor stream, from the shared donor record and the pool's sidecar."""
         entry = (self.b1_donor or {}).get(agent_idx)
@@ -754,11 +764,15 @@ class LAKVPipeline:
                 # capture the REAL relayed KV, no substitution happens here
                 # (causal_audit_mode should be "none" whenever this is set).
                 if self.record_audit_pool is not None:
+                    extra = {}
+                    if getattr(self.record_audit_pool, "records_forward_calls", False):
+                        extra["forward_calls"] = self._donor_forward_calls(agent_idx)
                     if own_stream is not None and getattr(self.record_audit_pool, "records_stream_ids", False):
                         self.record_audit_pool.add(agent_idx, q_key, decompressed, question_text=question,
-                                                   stream_ids=own_stream, text_len=self.last_run_b1[agent_idx]["text_len"])
+                                                   stream_ids=own_stream, text_len=self.last_run_b1[agent_idx]["text_len"],
+                                                   **extra)
                     else:
-                        self.record_audit_pool.add(agent_idx, q_key, decompressed, question_text=question)
+                        self.record_audit_pool.add(agent_idx, q_key, decompressed, question_text=question, **extra)
 
                 if self.config.causal_audit_mode != "none":
                     decompressed, audit_log = apply_causal_audit(

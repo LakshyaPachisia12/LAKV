@@ -110,6 +110,44 @@ def test_donors_do_not_depend_on_chunks_and_are_never_scored_questions(context):
     assert {key for keys in together.values() for key in keys} <= held_out
 
 
+@pytest.mark.parametrize("content_matched", [False, True])
+def test_on_demand_and_stored_pools_give_the_same_results(context, tmp_path, content_matched):
+    changes = {"arm": "wrong", "content_matched": content_matched}
+    logged = {}
+    for kind in runner.DONOR_POOL_KINDS:
+        context.pool_kind, context.log_root = kind, tmp_path / f"logs_{kind}"
+        if content_matched:
+            run(context, [0, 1], content_matched=True)
+        run(context, [0, 1], **changes)
+        logged[kind] = rows(context, **changes)
+    for a, b in zip(logged["on_demand"], logged["stored"]):
+        assert a["agents"] == b["agents"] and a["score"] == b["score"]
+        assert a["audit_logs"] == b["audit_logs"]
+        assert len(a["donor_rebuilds"]) == 2 and all(item["checksum_matches"] for item in a["donor_rebuilds"])
+        assert b["donor_rebuilds"] == []
+
+
+def test_the_pool_kind_comes_from_the_environment(monkeypatch):
+    monkeypatch.delenv("LAKV_DONOR_POOL", raising=False)
+    assert runner.donor_pool_kind() == "on_demand"
+    monkeypatch.setenv("LAKV_DONOR_POOL", "stored")
+    assert runner.donor_pool_kind() == "stored"
+    monkeypatch.setenv("LAKV_DONOR_POOL", "ram")
+    with pytest.raises(ValueError, match="LAKV_DONOR_POOL"):
+        runner.donor_pool_kind()
+
+
+def test_deleting_pools_removes_both_kinds_for_these_settings_only(context):
+    for kind in runner.DONOR_POOL_KINDS:
+        context.pool_kind = kind
+        run(context, [0], arm="wrong")
+        run(context, [0], arm="wrong", max_new_tokens=BUDGET + 1)
+    assert runner.delete_donor_pools(params(arm="wrong"), context.pool_root) > 0
+    left = sorted(path.name for path in context.pool_root.glob("*/*"))
+    assert len(left) == 2 and all(f"tok{BUDGET + 1}" in name for name in left)
+    assert runner.delete_donor_pools(params(arm="wrong"), context.pool_root) == 0
+
+
 def test_scoring_a_donor_question_with_a_wrong_arm_is_refused(context):
     with pytest.raises(ValueError, match="donor questions"):
         run(context, [0, DONOR_START], arm="wrong")

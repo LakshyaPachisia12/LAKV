@@ -9,6 +9,9 @@ out of memory. The reason is in the log.
 Callers pass questions in chunks and may resume, so nothing may depend on the chunk:
 - donors always come from the same held-out questions (the 100 after the test split);
 - the donor draw is seeded again for every question.
+
+Donor caches are rebuilt on demand by default (lakv/on_demand_pool.py). LAKV_DONOR_POOL=stored keeps them on disk
+instead. delete_donor_pools() removes both kinds; the matrix and grid scripts call it when a cell or grid is done.
 """
 
 import functools
@@ -32,13 +35,16 @@ from lakv.cache_corruption import stable_seed
 from lakv.causal_audit import DonorUnavailable
 from lakv.evaluator import AUDIT_MODE_SUFFIXES, Evaluator, score_sample
 from lakv.necessity_curve import make_receiver_question, split_hide_suffix
+from lakv.on_demand_pool import OnDemandDonorPool
+from lakv.pool_cleanup import delete_pool_directory
 from lakv.protocol import ProtocolSwitches, resolve_switches
 from lakv.run_metadata import git_info, library_versions, model_info
 
 ROOT = Path(__file__).resolve().parent.parent
 LOG_ROOT = ROOT / "logs" / "run_condition"
-# Donor pools are large (logs/POOL_DISK_OPTIONS.md). Set LAKV_POOL_DIR to keep them on another drive.
+# Stored pools are large (logs/POOL_DISK_OPTIONS.md). Set LAKV_POOL_DIR to keep pools on another drive.
 POOL_ROOT = Path(os.environ.get("LAKV_POOL_DIR", str(ROOT / "results" / "matrix_pools")))
+DONOR_POOL_KINDS = ("on_demand", "stored")
 DONOR_START = 300   # the first question after the test split (TEST_SIZE in search/hp_common.py)
 DONOR_COUNT = 100
 SPLITS = {"hotpotqa": "validation", "2wikimultihopqa": "validation"}
@@ -57,14 +63,30 @@ class RunContext:
     pool_root: Path = POOL_ROOT
     donor_start: int = DONOR_START
     donor_count: int = DONOR_COUNT
+    pool_kind: str = "on_demand"
 
 
 class FixedBudgetEvaluator(Evaluator):
-    """An Evaluator whose pipelines, donor pre-pass included, give every agent the same token budget."""
+    """An Evaluator whose pipelines, donor pre-pass included, give every agent the same token budget, and whose
+    donor pools are on-demand or stored."""
 
-    def __init__(self, model, tokenizer, device: str, switches: ProtocolSwitches, max_new_tokens: int):
+    def __init__(self, model, tokenizer, device: str, switches: ProtocolSwitches, max_new_tokens: int,
+                 pool_kind: str = "on_demand"):
         super().__init__(model, tokenizer, device=device, switches=switches)
         self.max_new_tokens = max_new_tokens
+        self.pool_kind = pool_kind
+
+    def _open_donor_pool(self, directory):
+        if self.pool_kind == "stored":
+            return super()._open_donor_pool(directory)
+        pool = OnDemandDonorPool.open(directory)
+        pool.model = self.model
+        return pool
+
+    def _new_donor_pool(self, directory, hop2_only: bool):
+        if self.pool_kind == "stored":
+            return super()._new_donor_pool(directory, hop2_only)
+        return OnDemandDonorPool(directory, model=self.model)
 
     def _build_pipeline(self, *args, **kwargs):
         pipe, kind = super()._build_pipeline(*args, **kwargs)
@@ -79,7 +101,8 @@ class FixedBudgetEvaluator(Evaluator):
 def run_on_real_harness(params: Dict[str, object], question_ids: Sequence[int], seed: int) -> List[Optional[int]]:
     plan = make_plan(params)   # raises before anything is loaded
     model, tokenizer = load_model_once(plan.model)
-    context = RunContext(model=model, tokenizer=tokenizer, data=load_data(plan.dataset))
+    context = RunContext(model=model, tokenizer=tokenizer, data=load_data(plan.dataset),
+                         pool_kind=donor_pool_kind())
     return run_plan(plan, params, question_ids, seed, context)
 
 
@@ -120,7 +143,8 @@ def run_plan(plan: ConditionPlan, params: Dict[str, object], question_ids: Seque
              context: RunContext) -> List[Optional[int]]:
     """Run and log every question. Returns one score per question, in the order of question_ids."""
     switches = resolve_switches("v2", {"d4_wording": plan.d4_wording, "b1": plan.b1})
-    evaluator = FixedBudgetEvaluator(context.model, context.tokenizer, context.device, switches, plan.max_new_tokens)
+    evaluator = FixedBudgetEvaluator(context.model, context.tokenizer, context.device, switches, plan.max_new_tokens,
+                                     context.pool_kind)
     evaluator._audit_donor_seed = seed
 
     donor_sources = build_donor_sources(evaluator, plan, question_ids, seed, context)
@@ -153,6 +177,7 @@ def run_question(evaluator: Evaluator, pipe, recorder: Optional[HopIds], plan: C
     pipe.last_run_hop_records = []
     pipe.last_run_audit_logs = []
     pipe._audit_rng = random.Random(stable_seed("condition", seed, row["question_key"]))
+    clear_rebuilds(donor_sources)
 
     outputs = None
     started = time.perf_counter()
@@ -179,6 +204,7 @@ def run_question(evaluator: Evaluator, pipe, recorder: Optional[HopIds], plan: C
     hops = recorder.hops if recorder is not None else pipe.last_run_hop_records
     row["agents"] = agent_entries(context.tokenizer, hops, outputs)
     row.update(pipeline_logs(pipe))
+    row["donor_rebuilds"] = recorded_rebuilds(donor_sources)
     return row
 
 
@@ -207,10 +233,55 @@ def build_donor_sources(evaluator: Evaluator, plan: ConditionPlan, question_ids:
     overlap = sorted(set(question_ids) & set(donor_ids))
     if overlap:
         raise ValueError(f"questions {overlap[:5]} are donor questions, so they cannot be scored with a wrong arm")
-    pool_dir = Path(context.pool_root) / short_model_name(plan.model) / f"{plan.dataset}_{settings_tag(plan)}"
+    pool_dir = donor_pool_dir(plan, context.pool_root, context.pool_kind)
     return evaluator._build_donor_sources(
         [plan.config_name], [], context.data, context.donor_start, None, "legacy", plan.dataset, True, seed,
         context.log_root, str(pool_dir), context.donor_count, pool_hop2_only=True)
+
+
+def donor_pool_kind() -> str:
+    """on_demand (the default) or stored, from the LAKV_DONOR_POOL environment variable."""
+    kind = os.environ.get("LAKV_DONOR_POOL", "on_demand")
+    if kind not in DONOR_POOL_KINDS:
+        raise ValueError(f"LAKV_DONOR_POOL must be one of {DONOR_POOL_KINDS}, got {kind!r}")
+    return kind
+
+
+def donor_pool_dir(plan: ConditionPlan, pool_root: Path, pool_kind: str) -> Path:
+    """The folder that holds the plan's pool. The two kinds never share a folder."""
+    return Path(pool_root) / short_model_name(plan.model) / f"{plan.dataset}_{settings_tag(plan)}_{pool_kind}"
+
+
+def delete_donor_pools(params: Dict[str, object], pool_root: Optional[Path] = None) -> int:
+    """Delete the donor pools, of either kind, for this condition's model, dataset and settings. Returns bytes freed.
+
+    Only finished pool folders inside the plan's own folder are deleted (lakv/pool_cleanup.py checks each one)."""
+    plan = make_plan(params)
+    freed = 0
+    for kind in DONOR_POOL_KINDS:
+        folder = donor_pool_dir(plan, pool_root or POOL_ROOT, kind)
+        for index_file in sorted(folder.glob("*/length_matched/index.json")):
+            freed += delete_pool_directory(index_file.parent)
+        if folder.is_dir() and not any(folder.iterdir()):
+            folder.rmdir()
+    return freed
+
+
+def donor_pools(donor_sources: dict) -> List[object]:
+    return [source.pool for source in donor_sources.values()]
+
+
+def clear_rebuilds(donor_sources: dict) -> None:
+    for pool in donor_pools(donor_sources):
+        pool.rebuilds = []
+
+
+def recorded_rebuilds(donor_sources: dict) -> List[dict]:
+    """The donor caches rebuilt for the last question, and whether each matched its checksum (none if stored)."""
+    rebuilds = []
+    for pool in donor_pools(donor_sources):
+        rebuilds.extend(pool.rebuilds)
+    return rebuilds
 
 
 def load_b1_real_cell(plan: ConditionPlan, question_ids: Sequence[int], seed: int, context: RunContext) -> dict:

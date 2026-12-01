@@ -49,9 +49,14 @@ harness/condition_runner.py  runs a config on the real pipelines and logs every 
 - `seed` sets the donor draw, the random arm's noise and which gold passage is hidden. Decoding is greedy, so it does
   not change the real arm otherwise.
 - The wrong arm's donors are always questions 300 to 399. The old n=100 runs used 100 to 199.
-- Each wrong-arm setup builds its own pool of 100 donors, even in a smoke run, in `results/matrix_pools`. Estimated
-  sizes are in `logs/POOL_DISK_OPTIONS.md` (option 1, which this uses, roughly halves them). Set `LAKV_POOL_DIR` to
-  use another drive. Pools are not deleted automatically. Delete one only when its cells are done.
+- Each wrong-arm setup first runs 100 donor chains, even in a smoke run. By default only their token ids are saved,
+  and each donor cache is rebuilt when it is needed by repeating its original forward calls, then freed. This costs
+  extra GPU time for each wrong-arm question. Every rebuild is checked against the original cache's checksum: look
+  for `checksum_matches` in `donor_rebuilds` in the logs.
+- `LAKV_DONOR_POOL=stored` keeps the caches on disk instead (sizes: `logs/POOL_DISK_OPTIONS.md`, option 1).
+  `LAKV_POOL_DIR` moves pools to another drive.
+- A cell's or grid's pools are deleted when it finishes. If it crashes, they are kept for the rerun. A later cell
+  with the same settings runs the donor chains again.
 - A content-matched (B1) cell needs the same frozen settings for text and cache, and its real cache arm must run
   before its wrong arms. Both are checked.
 
