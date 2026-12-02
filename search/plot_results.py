@@ -14,6 +14,11 @@ import os
 import random
 from collections import defaultdict
 
+import sys  # noqa: E402
+
+# The repo root, for harness/ and lakv/, whatever directory the script is run from.
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
