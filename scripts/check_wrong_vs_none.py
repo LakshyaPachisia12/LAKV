@@ -1,6 +1,7 @@
 """Paired test of the wrong arm against the none arm, from the saved matrix results (read only).
 
   python scripts/check_wrong_vs_none.py
+  python scripts/check_wrong_vs_none.py --cell chain_qwen25_2wiki
   python scripts/check_wrong_vs_none.py --dir <path to results/matrix/<cell>>
 
 Pairs the rows by qid. Two views, as in search/plot_results.py: limit hits counted as wrong, and limit hits excluded
@@ -18,7 +19,8 @@ from harness.stats import compare_arms  # noqa: E402
 from hp_common import load_rows  # noqa: E402
 from plot_results import hit_any_limit  # noqa: E402
 
-DEFAULT_DIR = r"C:\Users\Student5\Projects\LAKV_wt\matrix-runner\results\matrix\chain_qwen25_hotpot"
+MATRIX_RESULTS = r"C:\Users\Student5\Projects\LAKV_wt\matrix-runner\results\matrix"
+DEFAULT_CELL = "chain_qwen25_hotpot"
 
 
 def outcomes_and_limit_hits(rows):
@@ -48,8 +50,11 @@ def print_view(title, view):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dir", default=DEFAULT_DIR)
+    parser.add_argument("--cell", default=DEFAULT_CELL, help="a cell id, for example chain_qwen25_2wiki")
+    parser.add_argument("--dir", default=None, help="the folder of the arm files; overrides --cell")
     args = parser.parse_args()
+    if args.dir is None:
+        args.dir = os.path.join(MATRIX_RESULTS, args.cell)
 
     wrong, wrong_hits = outcomes_and_limit_hits(load_rows(os.path.join(args.dir, "wrong.jsonl")))
     none, none_hits = outcomes_and_limit_hits(load_rows(os.path.join(args.dir, "none.jsonl")))
