@@ -24,10 +24,11 @@ sys.path.insert(0, os.path.join(ROOT, "search"))
 from check_null_arms import read_jsonl  # noqa: E402
 from harness.stats import compare_arms  # noqa: E402
 
-MATRIX_DIR = r"C:\Users\Student5\Projects\LAKV_wt\matrix-runner\results\matrix\chain_qwen25_hotpot"
+MATRIX_RESULTS = r"C:\Users\Student5\Projects\LAKV_wt\matrix-runner\results\matrix"
 LOG_DIR = r"C:\Users\Student5\Projects\LAKV_wt\matrix-runner\logs\run_condition\Qwen2.5-7B-Instruct_0311af"
-WRONG_LOG = "hotpotqa_A_nopass_audit_length_matched_b1_explicit_tok448_seed0.jsonl"
-REAL_LOG = "hotpotqa_A_nopass_b1_explicit_tok448_seed0.jsonl"
+DEFAULT_CELL = "chain_qwen25_hotpot"
+# the prefix of the log file names, by dataset
+LOG_PREFIX = {"hotpot": "hotpotqa", "2wiki": "2wikimultihopqa"}
 
 
 def hit_any_limit(row):
@@ -68,10 +69,18 @@ def print_pair(title, name_a, name_b, outcomes_a, hits_a, outcomes_b, hits_b):
 
 
 def main():
-    argparse.ArgumentParser().parse_args()
-    arms = {arm: read_jsonl(os.path.join(MATRIX_DIR, arm + ".jsonl")) for arm in ("real", "none", "wrong")}
-    wrong_log = {int(r["qid"]): r for r in read_jsonl(os.path.join(LOG_DIR, WRONG_LOG))}
-    real_log = {int(r["qid"]): r for r in read_jsonl(os.path.join(LOG_DIR, REAL_LOG))}
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--cell", default=DEFAULT_CELL, help="a chain cell id, for example chain_qwen25_2wiki")
+    args = parser.parse_args()
+    prefix = LOG_PREFIX["2wiki" if "2wiki" in args.cell else "hotpot"]
+    matrix_dir = os.path.join(MATRIX_RESULTS, args.cell)
+    wrong_log_name = f"{prefix}_A_nopass_audit_length_matched_b1_explicit_tok448_seed0.jsonl"
+    real_log_name = f"{prefix}_A_nopass_b1_explicit_tok448_seed0.jsonl"
+
+    arms = {arm: read_jsonl(os.path.join(matrix_dir, arm + ".jsonl")) for arm in ("real", "none", "wrong")}
+    wrong_log = {int(r["qid"]): r for r in read_jsonl(os.path.join(LOG_DIR, wrong_log_name))}
+    real_log = {int(r["qid"]): r for r in read_jsonl(os.path.join(LOG_DIR, real_log_name))}
+    print(f"cell {args.cell}\n")
 
     nulls = [row for row in arms["wrong"] if row["correct"] is None]
     null_ids = {row["qid"] for row in nulls}
