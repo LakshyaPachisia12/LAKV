@@ -82,7 +82,7 @@ attends to child 0 (as in text) and the model decides everything itself. Read it
 2. `real@stream` recovers c0-only (about 50 or more): the cache merge loses child 0 and the text of the same stream does not. The cause is
    the independence of the two caches or the shift. Then run a CPU/GPU logit check (A1-style teacher forcing of the aggregator on the merged
    cache vs the stream) on 20 questions to find which. Verdict (a) or (b)/independence.
-This needs a small new arm (not written). `lakv/b1.py` `restream_ids` is the chain's version of the stream. A zero-cost check first: nothing.
+This needs a small new arm (not written). `lakv/b1.py` `restream_ids` is the chain's version of the stream.
 
 ## Task 3: the earlier b5 result (`b5_fanin_iso_qwen25`, n=100) and this one
 
@@ -99,8 +99,7 @@ The full `wrong` arm here replaces BOTH children by donors (`KV_ARMS["wrong"] = 
 aggregator has only its own prompt. The b5 arms touch one child; `real` still has the other.
 
 They are consistent, and b5 is the same finding seen from the other side. If only the last-placed child is read, then:
-- replacing or dropping child 0 should change little (and it does: 34 vs 38, p=0.22; the 5 / 1 split is the c1-only questions that lose nothing
-  and a few both-group ones), because child 0 contributes about 3 points over none;
+- replacing or dropping child 0 should change little (and it does: 34 vs 38, p=0.22, CI touches 0), because child 0 adds only 3 points over none on its own questions (11 vs 8);
 - replacing child 1 should change a lot, but here it does not move accuracy (38.5 vs 38.5, p=1.0): swapping child 1 for a donor loses the c1-only
   questions (51 to 0) and gains the c0-only questions (11 to 73), with the two exactly cancelling in a net of 22 vs 22 discordant pairs.
   The CI is wide (+/-13.5) because the discordant pairs are many and go both ways. A "no difference" in a count of correct answers hid
