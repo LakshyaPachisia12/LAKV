@@ -62,6 +62,7 @@ cells:
 
   # ---------- Tier 2: reviewer controls, fan-in, delegation ----------
   - {id: b1_qwen25, tier: 2, model: qwen25, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 3.2, overrides: {content_matched: true}}
+  - {id: b1_qwen25_2wiki, tier: 2, model: qwen25, layout: chain, dataset: 2wiki, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 6.4, overrides: {content_matched: true}}
   - {id: b1_mistral, tier: 2, model: mistral, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 3.1, overrides: {content_matched: true}}
   - {id: b1_qwen3_8b, tier: 2, model: qwen3_8b, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 3.5, overrides: {content_matched: true}}
   - {id: b5_fanin_iso_qwen25, tier: 2, model: qwen25, layout: fanin, dataset: hotpotqa, n: 100, arms: [real, one_child_wrong_c0, one_child_wrong_c1, one_child_none_c0, one_child_none_c1, shift_control, reverse_merge], est_hours: 2}
