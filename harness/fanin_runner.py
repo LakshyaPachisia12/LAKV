@@ -8,6 +8,7 @@ Wrong arms use donor caches of the 100 held-out questions after the test split, 
 donor cache is rebuilt from its token ids when it is needed (lakv/on_demand_pool.py), as in the chain.
 """
 
+import dataclasses
 import functools
 import shutil
 import time
@@ -17,10 +18,11 @@ from typing import Dict, List, Optional, Sequence
 import torch
 
 from harness.condition_plan import ConditionPlan
+from harness.fanin_arms import fanin_arm
 from harness.condition_runner import (
     LIMIT_KEYS, RunContext, append_log, clear_rebuilds, collect_run_info, condition_log_path,
     count_unclosed_thinking_as_limit_hit, donor_pool_dir, hit_token_limit, is_out_of_memory, recorded_rebuilds,
-    result_summary, score_final_answer, stop_token_ids,
+    read_log, result_summary, score_final_answer, stop_token_ids,
 )
 from lakv.anchor_table import question_key
 from lakv.causal_audit import DiskKVAuditPool, DonorUnavailable
@@ -65,19 +67,36 @@ def run_fanin_plan(plan: ConditionPlan, params: Dict[str, object], question_ids:
     pipe = RecursiveKVPipeline(context.model, context.tokenizer, config, device=context.device)
     run_info = collect_run_info(context.model, switches, pipe)
 
+    saved_children = load_saved_children(plan, question_ids, seed, context) if plan.fanin.token_stream else None
     log_path = condition_log_path(plan, seed, context.log_root)
     results = []
     for qid in question_ids:
-        row = run_fanin_question(pipe, plan, context, qid, donor_sources)
+        row = run_fanin_question(pipe, plan, context, qid, donor_sources, saved_children)
         row.update(params=params, seed=seed, model=plan.model, **run_info)
         append_log(log_path, row)
         results.append(result_summary(row))
     return results
 
 
+def load_saved_children(plan: ConditionPlan, question_ids: Sequence[int], seed: int, context: RunContext) -> dict:
+    """fanin_text_ids: {qid: the two children's logged agent records} from the real arm of the same cell and settings.
+
+    The children are not generated again, so the stream is exactly the one the real arm's cache stood for. Raises if a
+    question has no row in the real log (the arms ran in the wrong order or with other settings). A question the real
+    arm skipped has no children, so it maps to None and this arm skips it too."""
+    real_plan = dataclasses.replace(plan, config_name="fanin_cache_real", fanin=fanin_arm("real", "cache"))
+    path = condition_log_path(real_plan, seed, context.log_root)
+    logged = {row["qid"]: row for row in read_log(path)}
+    missing = [qid for qid in question_ids if qid not in logged]
+    if missing:
+        raise RuntimeError(f"run the real arm first, with the same settings: {path} has no row for questions {missing[:5]}")
+    return {qid: (logged[qid]["agents"][:N_CHILDREN] if logged[qid]["skip_reason"] is None else None)
+            for qid in question_ids}
+
+
 def run_fanin_question(pipe: RecursiveKVPipeline, plan: ConditionPlan, context: RunContext, qid: int,
-                       donor_sources: dict) -> dict:
-    """Run one question and return its log row."""
+                       donor_sources: dict, saved_children: Optional[dict] = None) -> dict:
+    """Run one question and return its log row. saved_children is set only for fanin_text_ids."""
     sample = context.data[qid]
     question = sample["question"]
     row = {"qid": qid, "config": plan.config_name, "question_key": question_key(question), "question": question,
@@ -87,11 +106,17 @@ def run_fanin_question(pipe: RecursiveKVPipeline, plan: ConditionPlan, context: 
     started = time.perf_counter()
     result = None
     try:
-        result = pipe.run(question, sample["passages"])
-        predicted, correct, f1, unclosed = score_final_answer(plan, result.answer, row["gold"])
-        row.update(score=int(correct), predicted=predicted, f1=f1, think_unclosed=unclosed,
-                   audit_logs=result.audit_logs)
-        row["agents"] = result.agents
+        if saved_children is None:
+            result = pipe.run(question, sample["passages"])
+        elif saved_children[qid] is not None:
+            result = pipe.run_from_stream(question, saved_children[qid])
+        else:
+            row["skip_reason"] = "the real arm skipped this question, so there are no children to stream"
+        if result is not None:
+            predicted, correct, f1, unclosed = score_final_answer(plan, result.answer, row["gold"])
+            row.update(score=int(correct), predicted=predicted, f1=f1, think_unclosed=unclosed,
+                       audit_logs=result.audit_logs)
+            row["agents"] = result.agents
     except DonorUnavailable as error:
         row["skip_reason"] = f"no donor: {error.reason}"
         row["skip_log"] = error.log

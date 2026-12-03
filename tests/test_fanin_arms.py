@@ -24,9 +24,16 @@ from harness.fanin_arms import ALL_ARMS, FaninArm, fanin_arm  # noqa: E402
     ("one_child_none_c0", FaninArm("kv", "dropped", 0)),
     ("one_child_none_c1", FaninArm("kv", "dropped", 1)),
     ("reverse_merge", FaninArm("kv", "none", "all", reverse_merge=True)),
+    ("fanin_text_ids", FaninArm("kv", "none", "all", token_stream=True)),
 ])
 def test_fanin_arm_settings_of_every_kv_arm(arm, expected):
     assert fanin_arm(arm, "cache") == expected
+
+
+def test_fanin_text_ids_is_a_cache_relay_arm_only_and_needs_no_donor_pool():
+    assert fanin_arm("fanin_text_ids", "cache").token_stream and not fanin_arm("fanin_text_ids", "cache").needs_donor_pool
+    with pytest.raises(NotImplementedError):
+        fanin_arm("fanin_text_ids", "text")
 
 
 def test_fanin_arm_text_relay_is_the_real_arm_only():
@@ -60,7 +67,7 @@ def fanin_params(**changes):
 
 
 @pytest.mark.parametrize("arm", ["real", "none", "wrong", "zeroed", "random", "one_child_wrong_c0", "one_child_wrong_c1",
-                                 "one_child_none_c0", "one_child_none_c1", "shift_control", "reverse_merge"])
+                                 "one_child_none_c0", "one_child_none_c1", "shift_control", "reverse_merge", "fanin_text_ids"])
 def test_make_plan_accepts_every_fanin_arm(arm):
     plan = make_plan(fanin_params(arm=arm))
     assert plan.layout == "fanin" and plan.fanin == fanin_arm(arm, "cache")

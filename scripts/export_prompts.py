@@ -49,7 +49,7 @@ FACTS_KEY = {"real": "real", "none": "none", "wrong": "wrong", "zeroed": "zeroed
              "real@text": "text_real", "wrong@text": "text_wrong",
              "one_child_wrong_c0": "wrong", "one_child_wrong_c1": "wrong",
              "one_child_none_c0": "none", "one_child_none_c1": "none",
-             "shift_control": "wrong", "reverse_merge": "real"}
+             "shift_control": "wrong", "reverse_merge": "real", "fanin_text_ids": "real"}
 
 # What the relay puts in front of a receiver, by arm. Chain wording; the layouts adapt it in relay_text().
 CACHE_RELAY = {
@@ -209,6 +209,7 @@ FANIN_RELAY = {
     "one_child_none_c1": "child 1's cache dropped; child 0 real",
     "shift_control": "both children's caches replaced by donor caches that keep the real positions",
     "reverse_merge": "both children's real caches, merged in reverse order",
+    "fanin_text_ids": "no cache: both children's whole streams (prompt, output, stop token) as input ids, then the aggregator prompt",
 }
 
 

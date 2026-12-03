@@ -19,6 +19,7 @@ class FaninArm:
     audit_mode: str                     # RecursivePipelineConfig.causal_audit_mode
     child_idx: Union[int, str] = "all"  # which children the audit touches: "all", or one index (-1 is the last child)
     reverse_merge: bool = False         # merge the children's caches in reverse order
+    token_stream: bool = False          # no cache: the aggregator gets the children's whole streams as input ids
 
     @property
     def needs_donor_pool(self) -> bool:
@@ -40,7 +41,10 @@ KV_ARMS = {
     "one_child_none_c0": ("dropped", 0),
     "one_child_none_c1": ("dropped", 1),
 }
-ALL_ARMS = tuple(KV_ARMS) + ("reverse_merge",)
+# "fanin_text_ids" (diagnostic): the aggregator gets the SAME token stream the merged cache would hold (child 0's prompt and
+# output, child 1's, then its own prompt) as ordinary input ids. It reuses the children that the real arm of the same cell
+# logged (harness/fanin_runner.py::load_saved_children), so the real arm must run first.
+ALL_ARMS = tuple(KV_ARMS) + ("reverse_merge", "fanin_text_ids")
 
 
 def fanin_arm(arm: str, relay: str) -> FaninArm:
@@ -49,6 +53,8 @@ def fanin_arm(arm: str, relay: str) -> FaninArm:
         if arm != "real":
             raise NotImplementedError(f"fan-in arm {arm!r} with relay=text: only the real arm exists as text")
         return FaninArm(return_channel="text", audit_mode="none")
+    if arm == "fanin_text_ids":
+        return FaninArm(return_channel="kv", audit_mode="none", token_stream=True)
     if arm == "reverse_merge":
         return FaninArm(return_channel="kv", audit_mode="none", reverse_merge=True)
     if arm not in KV_ARMS:

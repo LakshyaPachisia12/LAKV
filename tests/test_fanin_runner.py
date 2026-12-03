@@ -222,3 +222,19 @@ def test_run_on_real_harness_sends_a_fanin_condition_to_the_fanin_runner(context
     results = runner.run_on_real_harness(params(arm="none"), [0], 0)
     assert len(results) == 1 and set(results[0]) == {"score", *runner.LIMIT_KEYS}
     assert logged_rows(context, arm="none")[0]["config"] == "fanin_cache_none"
+
+
+# ── fanin_text_ids ──────────────────────────────────────────────────────────
+
+
+def test_fanin_text_ids_streams_the_children_the_real_arm_logged_and_needs_the_real_arm_first(context):
+    with pytest.raises(RuntimeError, match="run the real arm first"):
+        run_results(context, [0, 1], arm="fanin_text_ids")
+    run_results(context, [0, 1], arm="real")
+    results = run_results(context, [0, 1], arm="fanin_text_ids")
+    real = {row["qid"]: row for row in logged_rows(context, arm="real")}
+    for row in logged_rows(context, arm="fanin_text_ids"):
+        assert row["agents"][0] == real[row["qid"]]["agents"][0] and row["agents"][1] == real[row["qid"]]["agents"][1]
+        assert row["agents"][2]["relayed_cache_len"] == 0
+        assert len(row["agents"][2]["prompt_ids"]) > len(real[row["qid"]]["agents"][2]["prompt_ids"])
+    assert len(results) == 2

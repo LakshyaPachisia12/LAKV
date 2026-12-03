@@ -72,7 +72,7 @@ from lakv.anchor_table import AnchorTable, question_key, require_unscaled_rope
 from lakv.cache_corruption import is_corruption_mode, stable_seed
 from lakv.causal_audit import apply_causal_audit, KVAuditPool
 from lakv.confidence import ConfidenceStats, stats_from_logits
-from lakv.protocol import ProtocolSwitches, relay_tail, strip_leading_bos
+from lakv.protocol import ProtocolSwitches, relay_tail, relayed_turn_ids, strip_leading_bos
 
 
 CHILD_SYSTEM_PROMPT = (
@@ -836,6 +836,42 @@ class RecursiveKVPipeline:
         if primed:
             return self._decode_primed(input_ids, merged_kv, max_new, capture), input_ids
         return self._decode_whole_prompt(input_ids, max_new, capture), input_ids
+
+    def stream_ids(self, question: str, children: List[dict]) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Diagnostic arm fanin_text_ids: the token stream the merged cache stands for, as plain input ids.
+
+        `children` are the saved agent records of the two children (prompt_ids and gen_ids, as _agent_record logs them).
+        The stream is child 0's turn (prompt, generated tokens, stop token), then child 1's, then the aggregator's own
+        prompt, built exactly as _aggregate_v2 builds it after a cache (no leading BOS). Returns (whole stream, the
+        aggregator prompt alone), both shaped (1, length)."""
+        switches = self.config.switches
+        if not switches.fix_d3:
+            raise ValueError("fanin_text_ids needs fix_d3: the cache it stands for ends each turn with its stop token")
+        if self.config.aggregator_sees_passages:
+            raise ValueError("fanin_text_ids is defined for an aggregator that sees no passages")
+        stream: List[int] = []
+        for child in children:
+            stream.extend(relayed_turn_ids(child["prompt_ids"], child["gen_ids"], self._eos_ids,
+                                           self.tokenizer.eos_token_id))
+        prompt = self._build_prompt_ids(self._aggregator_system_prompt(), f"Question: {question}")
+        prompt = self._without_leading_bos(prompt)
+        whole = torch.cat([torch.tensor([stream], device=prompt.device, dtype=prompt.dtype), prompt], dim=1)
+        return whole, prompt
+
+    def run_from_stream(self, question: str, children: List[dict]) -> RecursiveRunResult:
+        """Diagnostic arm fanin_text_ids: the aggregator decodes after the stream as ordinary input ids, with no cache.
+
+        Same decode as the real arm (_decode_primed: one forward pass over the input, the first token unpenalised, then
+        generate() on the generated tokens only), only the cache is empty and the stream is part of the input."""
+        whole, _prompt = self.stream_ids(question, children)
+        decoded = self._decode_primed(whole, None, self.config.aggregator_max_new_tokens, self.config.capture_confidence)
+        answer = self.tokenizer.decode(decoded.gen_ids, skip_special_tokens=True)
+        confidence = stats_from_logits(decoded.scores) if self.config.capture_confidence else None
+        agents = [dict(child) for child in children]
+        agents.append(self._agent_record(len(children), "aggregator", whole[0].tolist(), decoded.gen_ids, answer, 0,
+                                         self.config.aggregator_max_new_tokens))
+        return RecursiveRunResult(answer=answer, child_texts=[child["output"] for child in children],
+                                  hop_stats=[], confidence=confidence, agents=agents)
 
     def _agent_record(self, index: int, role: str, prompt_ids: List[int], gen_ids: List[int], output: str,
                       relayed_cache_len: int, max_new_tokens: int) -> dict:

@@ -103,6 +103,7 @@ FANIN_ARM_KINDS = {
     "one_child_none_c1": "none",
     "shift_control": "real",
     "reverse_merge": "real",
+    "fanin_text_ids": "real",
 }
 CACHE_KINDS = ("real", "none", "wrong", "zeroed", "random")
 

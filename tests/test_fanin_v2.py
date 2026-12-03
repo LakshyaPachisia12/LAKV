@@ -502,3 +502,46 @@ def test_arm_real_as_text_relays_the_childrens_text_and_no_cache():
     stop_text = TemplateTokenizer("qwen").decode([STOP_IDS["qwen"][0]])
     for index, text in enumerate(result.child_texts):
         assert f"Sub-agent {index}: {text}{stop_text}" in result.agents[2]["prompt"]
+
+
+# ── fanin_text_ids: the merged cache's stream as input ids ──────────────────
+
+
+def saved_children(turns):
+    """What the real arm's log keeps of each child (_agent_record): the exact prompt ids and generated ids."""
+    return [{"agent": i, "role": "child", "prompt_ids": turn.prompt_ids, "gen_ids": turn.gen_ids, "output": turn.text,
+             "max_new_tokens": BUDGET, "relayed_cache_len": 0} for i, turn in enumerate(turns)]
+
+
+@pytest.mark.parametrize("style", ["qwen", "mistral"])
+def test_stream_ids_are_child_0_then_child_1_then_the_aggregator_prompt(style):
+    pipe = make_pipe(style)
+    turns, merged = merged_for(pipe)
+    whole, prompt = pipe.stream_ids(question(0), saved_children(turns))
+    _decoded, cache_arm_prompt = pipe._aggregate_v2(question(0), merged, [t.text for t in turns])
+    expected = []
+    for turn in turns:
+        expected += relayed_turn_ids(turn.prompt_ids, turn.gen_ids, pipe._eos_ids, pipe.tokenizer.eos_token_id)
+    assert whole[0].tolist() == expected + cache_arm_prompt[0].tolist()
+    assert prompt[0].tolist() == cache_arm_prompt[0].tolist()
+    # the child part is exactly as long as the merged cache it stands for
+    assert whole.shape[1] - prompt.shape[1] == cache_length(merged)
+
+
+def test_run_from_stream_decodes_after_the_stream_with_no_cache_and_logs_it():
+    pipe = make_pipe()
+    turns, _merged = merged_for(pipe)
+    children = saved_children(turns)
+    whole, _prompt = pipe.stream_ids(question(0), children)
+    result = pipe.run_from_stream(question(0), children)
+    assert result.agents[:2] == children
+    aggregator = result.agents[2]
+    assert aggregator["role"] == "aggregator" and aggregator["relayed_cache_len"] == 0
+    assert aggregator["prompt_ids"] == whole[0].tolist()
+    assert aggregator["gen_ids"] == pipe._decode_primed(whole, None, BUDGET, False).gen_ids
+
+
+def test_stream_ids_refuse_a_pipeline_without_the_stop_token_fix():
+    pipe = make_pipe(switches=ProtocolSwitches(fix_d4=True))
+    with pytest.raises(ValueError, match="fix_d3"):
+        pipe.stream_ids(question(0), [])
