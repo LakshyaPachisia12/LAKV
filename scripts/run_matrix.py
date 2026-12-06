@@ -200,8 +200,11 @@ def main():
     parser.add_argument("--plan", action="store_true")
     parser.add_argument("--print_tuning", action="store_true")
     parser.add_argument("--smoke", action="store_true")
+    parser.add_argument("--smoke_n", type=int, default=SMOKE_N, help="questions per arm with --smoke")
     parser.add_argument("--dry_run", action="store_true")
     args = parser.parse_args()
+    global SMOKE_N
+    SMOKE_N = args.smoke_n
 
     matrix = load_matrix(args.matrix)
     check_one_machine_per_model(matrix)
