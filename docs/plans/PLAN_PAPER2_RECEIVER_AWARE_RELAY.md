@@ -6,6 +6,22 @@ Written 2026-12-06. This is a **separate paper** from the ARR resubmission
 **Open decision:** when this gets GPU time. By default it comes after the
 4 Jan queue, because it competes with the unfinished matrix cells.
 
+**Status 2026-12-06 (later): threads 1 and 2 are built and CPU-tested, not
+run on GPU.** The full design, hypotheses, kill rules and exact commands are in
+`docs/paper2/FRAMEWORK.md` on branches `paper2/receiver-profile` (worktree
+`LAKV_wt\paper2-chain`, commit `04f0844`) and `paper2/fanin-merge` (worktree
+`LAKV_wt\paper2-fanin`, commit `0e85ada`).
+- Thread 1: `--reliance_layer_band`, `--sample_offset`,
+  `scripts/build_receiver_profile.py`.
+- Thread 2: `merge_*` fan-in arms on the real arm's saved children, cell
+  `p2_fanin_merge_qwen25`.
+- Thread 3 (R1) already exists as delegation v2 on `exp/rlm-v2` (commit
+  `3d877b3`). It is an ARR cell (`deleg2_qwen25_hotpot`), not paper 2, and has
+  not run.
+- Changes to the plan below: F1 (block bias) and F3 (aligned positions) are
+  built as `merge_bias_b*` and `merge_right_aligned`. A re-encode strategy
+  replaces F2's fractional recompute as the first test, because it is cheaper.
+
 Three threads:
 - (1) a new tier-scoring method based on what the receiver reads;
 - (2) fixing fan-in cache merging;

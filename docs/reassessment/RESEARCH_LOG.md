@@ -7,6 +7,32 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-06 (later): paper 2 framework built (not the ARR paper)
+
+**Decision (user):** build paper 2's code now, kept separate from the ARR work.
+- The two code lines have diverged: span-mask/C_mask live on `feat/mask-relay`, while protocol v2 and the fan-in
+  harness live on `exp/rlm-v2`. So there are two branches, each in its own worktree:
+  - `paper2/receiver-profile` (`LAKV_wt\paper2-chain`, `04f0844`), thread 1;
+  - `paper2/fanin-merge` (`LAKV_wt\paper2-fanin`, `0e85ada`), thread 2.
+- Design, hypotheses, kill rules and commands: `docs/paper2/FRAMEWORK.md` on both branches.
+
+**Framing.** KV ties text when the content matches (R-009), so paper 2 argues on cost and fixes the
+sender-side defaults that cause KV's losses:
+- what is sent: layers chosen by a sender-side score;
+- what fills the gaps: zeros;
+- how caches from parallel senders are merged: concatenation.
+
+**Built and CPU-tested, no GPU run yet:**
+- Thread 1: per-band receiver necessity and sufficiency scores; profiles built from them, plus sender,
+  attention-mass and random baselines. 267 tests pass.
+- Thread 2: five merge strategies on the real arm's saved children, using an exact cache replay checked
+  bit-identical. `merge_concat == real` is the correctness gate. 2010 tests pass.
+
+**Found:** delegation v2 (the RLM redesign) already exists on `exp/rlm-v2` as ARR cell `deleg2_qwen25_hotpot`.
+It has not run.
+
+---
+
 ## 2026-12-06: two papers, two plans; Qwen3-8B chain cell logged
 
 **Decision (user): the work splits into two separate papers.**
