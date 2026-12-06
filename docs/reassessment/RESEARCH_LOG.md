@@ -7,6 +7,36 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-06 (latest): paper 2 folded into the ARR plan, partly
+
+**Literature check before deciding** (arXiv abstracts and HTML, read by a fetch agent):
+- **KITE (2610.08820)** selects KV layers by measuring the receiver: one layer sent at a time, scored by the MSE of
+  hidden states against the full-KV trajectory. So paper 2's thread 1 is not novel.
+- **Huang et al. (2611.29107)**: blocking cross-worker attention during encoding loses quality even with full
+  evidence coverage, on Qwen3-4B/8B and Llama-3.1-8B, MuSiQue and HotpotQA. They propose no fix.
+- **Peng et al. (2611.06397)**: in RAG non-prefix reuse, attention peaks on the chunk before the question;
+  recomputing the target chunk moved last helps.
+- Together these document our fan-in phenomenon in nearby settings. Neither tests a fix in multi-agent fan-in with
+  generated reasoning.
+
+**Decision (user: "update the paper 1 arr paper plan now"):**
+1. Paper 1 is the focus.
+2. The fan-in merge screen (`p2_fanin_merge_qwen25`) becomes a conditional ARR experiment, with its go/no-go
+   decided by about 12 Dec.
+3. The zero-key attention-mass mechanism (`scripts/attention_mass.py`, 3 models) joins the ARR plan.
+4. Thread 1 is dropped.
+
+Full plan with decision rules: `docs/plans/PLAN_JAN4_ARR_RESUBMISSION.md` §3.
+
+**Why fold in rather than keep separate:**
+- The reviewers' main criticism was novelty ("empirical extension").
+- A diagnosed failure plus a tested fix is a method contribution.
+- The fan-in result alone is too thin for its own paper.
+- The merge arms share the matrix's protocol, harness and frozen settings (`exp/rlm-v2`), so the results are
+  comparable. `merge_concat == real` checks this.
+
+---
+
 ## 2026-12-06 (later): paper 2 framework built (not the ARR paper)
 
 **Decision (user):** build paper 2's code now, kept separate from the ARR work.

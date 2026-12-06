@@ -6,6 +6,19 @@ Written 2026-12-06. This is a **separate paper** from the ARR resubmission
 **Open decision:** when this gets GPU time. By default it comes after the
 4 Jan queue, because it competes with the unfinished matrix cells.
 
+**Decision 2026-12-06 (latest), after a literature check: this plan is mostly
+retired.**
+- **Thread 1** (receiver-aware layer selection) is **dropped**. KITE (arXiv
+  2610.08820) already selects layers by measuring the receiver. With masking,
+  dropping 29% of layers is already nearly free, so little is left to win.
+  The code stays on `paper2/receiver-profile`, unused.
+- **Thread 2** (fan-in merge) **moves into the ARR paper**, conditional on a
+  go/no-go screen by about 12 Dec (`PLAN_JAN4_ARR_RESUBMISSION.md` §3, rows
+  3-4). On its own it is too thin for a paper: 2611.29107 and 2611.06397 now
+  document the phenomenon in nearby settings.
+- **Thread 3** is the ARR cell `deleg2_qwen25_hotpot`.
+- Paper 2 has no active work. Revisit after 4 Jan.
+
 **Status 2026-12-06 (later): threads 1 and 2 are built and CPU-tested, not
 run on GPU.** The full design, hypotheses, kill rules and exact commands are in
 `docs/paper2/FRAMEWORK.md` on branches `paper2/receiver-profile` (worktree
