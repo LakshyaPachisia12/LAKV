@@ -21,6 +21,52 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-011 Content-matched relay: the same answers at 17-22x less receiver prefill (CPU, from the B1 logs)
+
+No new GPU run. Recomputed on 6 Dec from the per-question logs of the B1 cells:
+- `LAKV_wt\matrix-runner\logs\run_condition\Qwen2.5-7B-Instruct_0311af\hotpotqa_A_nopass{,_text}_b1_explicit_tok448_b1_seed0.jsonl`;
+- `LAKV_wt\matrix-runner\logs\run_condition\Mistral-7B-Instruct-v0.3_32191a\hotpotqa_A_nopass{,_text}_b1_tok128_b1_seed0.jsonl`.
+
+These cover test questions 0-299, with no skipped rows. In the B1 text arm the receiver re-reads, as ordinary input
+ids, exactly the token stream the cache holds (`docs/B1_TEXT_ARM.md` on `exp/rlm-v2`). `b1_relay` confirms
+`cache_len == text_len` at every hop.
+
+| HotpotQA, n=300 | Accuracy, cache vs text | Identical final answer | Receiver prefill tokens, hops 1+2 (mean) | Final-hop latency (mean) | Wall time per question, mean (median) |
+|---|---|---|---|---|---|
+| Qwen2.5 (c/448) | 56.7 vs 56.3 | 287/300 (95.7%) | **228 vs 3,827 (16.8x)** | 0.35 s vs 1.89 s | 10.91 (10.34) vs 13.46 (10.88) s |
+| Mistral (b/128) | 49.3 vs 49.3 | 286/300 (95.3%) | **177 vs 3,963 (22.4x)** | 0.40 s vs 5.49 s | 9.14 (8.25) vs 17.16 (8.97) s |
+
+**What is solid:**
+- The token counts are exact, read from the logged `prompt_ids`.
+- With the cache, the receivers prefill only their own prompts, about 114 tokens per hop for Qwen2.5. The rest
+  arrives as cache (relayed lengths 1,693 and 1,904).
+- With text, they re-encode the whole transcript.
+- The answers are the same in about 96% of questions, and the accuracy is equal.
+
+**What is not solid yet:** the latency columns.
+- The arms ran one after the other in the cell (text first), not interleaved, on a GPU that was not checked for
+  idleness.
+- Means and medians disagree strongly (Qwen2.5 wall medians 10.34 vs 10.88 s), so outliers drive the means.
+- A controlled timing run is needed before any latency number is cited: the same questions, arms interleaved, CUDA
+  synchronised, idle GPU.
+
+**Noise floor, a side result:** the 13-14 differing answers out of 300 come from numerics. It is the same token
+stream, built once incrementally (cache) and once in a single prefill (text). That gives answer agreement of 95.7% and
+95.3% at n=300. The A1 gate itself failed at n=50 (0.92) under its frozen rule. Report this as supplementary
+evidence next to it, and **never** as "A1 passed".
+
+**Interpretation:** this turns contribution 1 from "cache = text" (close to an identity) into an efficiency result:
+**the same answers as re-reading the full transcript, at about 1/17 to 1/22 of the receivers' prefill.** The older
+message-style text arm is cheaper, but it carries only the sender's reasoning, not the passages. Its accuracy gap
+(Qwen2.5 −4.0, Mistral −7.6, Qwen3-8B −6.7) is mostly missing evidence, not "format".
+
+**Does not show:** latency (see above); the Qwen3-8B B1 cell (not yet run); bytes moved between machines
+(single process).
+
+**Paper status:** ARR contribution 1, token counts only. Latency waits for the controlled timing run.
+
+---
+
 ## R-010 Qwen3-8B chain, HotpotQA, protocol v2 matrix cell (n=300)
 
 **Run:** cell `chain_qwen3_8b_hotpot`, 6 Dec 2026 07:59–15:06, machine A,

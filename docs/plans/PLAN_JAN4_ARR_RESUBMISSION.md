@@ -27,9 +27,14 @@ Run one GPU job at a time.
 The reviewers' main complaint was novelty: the paper read as an empirical extension of Cheng et al. and others.
 The revision answers with **diagnosis plus fix**, not only an audit.
 
-1. **Content-matched audit.** When the cache and text carry the same material, they are tied: Qwen2.5 56.7 vs 56.3,
-   2Wiki 45.0 vs 45.3, Mistral 49.3 vs 49.3. Earlier cache-vs-text gaps were format, not channel. This answers the
-   confound all three reviewers named.
+1. **Content-matched relay: the same answers at a fraction of the prefill (R-011).**
+   - When text carries the same material (B1), cache and text are tied: Qwen2.5 56.7 vs 56.3, 2Wiki 45.0 vs 45.3,
+     Mistral 49.3 vs 49.3. This answers the confound all three reviewers named.
+   - On its own the tie is close to an identity (the B1 text arm re-reads the cache's own token stream). The finding
+     is the cost: 95-96% identical final answers while the receivers prefill **17-22x fewer tokens** (Qwen2.5 228 vs
+     3,827, Mistral 177 vs 3,963 per question).
+   - The cheaper message-style text arm loses 4-8 points because it drops the passages the cache carries.
+   - Latency is claimed only after the controlled timing run (row 5 below).
 2. **Mask, don't zero, with a mechanism.** Zero-filling caused most of the layer-dropping losses: +27 points Mistral
    and +19 Qwen2.5 recovered by masking, none on Qwen3 (R-004 to R-007). Qwen3 treats a zeroed relay as no relay
    (R-010). The attention-mass experiment explains why the models differ.
@@ -61,16 +66,54 @@ Tuning is done and frozen for Qwen2.5 (c/448), Mistral (b/128) and Qwen3-8B (b/1
 | 3 | **Fan-in screen** `p2_fanin_merge_qwen25`: 7 merge strategies, n=100, Qwen2.5 | about 1.5 h | **Gate:** `merge_concat` must match `real` on every question, else stop (bug). **Go** if `merge_reencode` (or another strategy) beats `real` with Holm p<0.05 over the six strategies **and** is not worse than `real@text`. **Deadline:** result by about 12 Dec. | **Go:** contribution 3 becomes diagnosis plus fix; the confirmation (row 4) follows. **No-go:** fan-in stays a limitation, citing 2611.29107 and 2611.06397. Either way the paper says which explanation holds: recency (`merge_right_aligned` fixes it) or independent encoding (only re-reading fixes it). |
 | 4 | **Fan-in confirmation** (only if row 3 is go): best strategy, n=300 on Qwen2.5 plus Mistral | about 4 h | Same rule as row 3, at n=300. | Turns a 100-question screen into a reportable result on two models. Mistral checks that the fix does not hurt where there was no gap (28.7 vs 30.7). |
 | 5 | **Zero-key attention mass**: 3 models x {zeroed, masked}, n=20 each | unknown (eager attention; start with one condition, n=20) | None; a mechanism measurement. Expected: masked ≈ 0. Zeroed is large on Qwen2.5 and Mistral and small on Qwen3. | Gives contribution 2 a "why": architecture-dependent attention to zero keys (QK-norm hypothesis). It also explains the split Cheng et al. report without explanation. Without it, "mask, don't zero" is a correction with no mechanism. |
+| 5b | **Controlled timing**: cache vs B1 text vs message text, the same 50 questions, arms interleaved per question, CUDA-synchronised, idle GPU, Qwen2.5 and Mistral | about 1 h, plus a small script (not written) | None; a measurement. | Makes contribution 1 a latency result as well as a token result. R-011's latencies are not controlled (sequential arms, means far from medians), so without this run the paper claims tokens only. |
+| 5c | **Qwen3-4B**: light tuning, then chain HotpotQA (core arms) | about 5 h | None. | Answers the reviewer point "only 7-8B models" directly. Moved up from row 8: this is the only model size change that fits on 24 GB. |
+| 5d | **Reduced thinking cell**: Qwen3-8B, thinking on, n=100, arms real and none | about 4-5 h (thinking is about 6x the decode) | Report as is. | Answers the reviewer point "Qwen3 only in non-thinking mode" at a fifth of the full cell's cost (the full one is 29 h). Needs a new matrix cell (`overrides: {thinking: true, max_new_tokens: 2048}`). |
 | 6 | **chain_qwen3_8b_2wiki** | about 8.6 h | Only after row 1's decision (it may need the larger budget). | Second dataset for the third model. |
 | 7 | **deleg2_qwen25_hotpot**: delegation v2, already built, n=100 | about 4.7 h | Keep delegation in the paper only if real beats none clearly. Otherwise move it to limitations. | Decides whether the paper keeps three topologies or reports two, plus a delegation limitation. The current delegation cell had no power. |
-| 8 | Remaining tier-1 cells: chain_mistral_2wiki, Llama-3.1-8B (tuning first, gated), Qwen3-4B | 8-25 h | As GPU time allows. | Breadth: more models. Useful, but the paper's claims stand without them. |
+| 8 | Remaining tier-1 cells: chain_mistral_2wiki, Llama-3.1-8B (tuning first, gated) | 8-17 h | As GPU time allows. | Breadth. Useful, but the paper's claims stand without them. |
+| 9 | Optional: **second donor seed** for the wrong arm, chain_qwen25_hotpot (`seed` changes only the donor draw) | about 2 h | If wrong vs none changes sign or significance, the "wrong ≈ none in the chain" claim gets a robustness caveat. | Shows the chain wrong-cache result does not hang on one donor draw. |
+| 10 | Optional: **reasoning-only relay** confirmation under protocol v2, n=300 | about 3 h, plus harness wiring (`mask_region` exists in the pipeline; matrix arms do not) | Include only if reasoning-only ≥ full relay minus 3 points. | Older n=100 region runs show reasoning-only ≥ passages-only in all four settings (§3b). The reasoning segment is a fraction of the cache, so this would be a second efficiency result. |
 
-Rows 1-5 are the core of the revision, about 11 h plus row 5. Rows 6-8 fill the remaining days.
+Rows 1-5 are the core of the revision, about 11 h plus row 5. Rows 5b-5d answer specific reviewer points, about 11 h.
+Rows 6-10 fill the remaining days.
+
+### 3b. CPU-only work (no GPU; Claude can do it)
+
+- **Inventory the unlogged runs** in `LAKV_wt\audit_checks\results` (58 folders: `v9_*`, `v13_*`, `v16_*`, `s8_*`,
+  `m7_*`, `mask_p1`, `dose_p1` and others). Several already answer planned questions:
+  - **Need curve**: `v13_s4_*` hide 1 or 2 gold passages. On Qwen3-8B, dropping the relay with both gold hidden falls
+    from 58 to 21.
+  - **Masking on Qwen3**: `v13_s3`, fill15 34 vs masked 36, pad10 52 vs 53. Masking does not help on Qwen3,
+    consistent with R-006.
+  - **Region**: reasoning-only vs passages-only, n=100 each:
+
+    | Setting | Reasoning only | Passages only |
+    |---|---|---|
+    | Qwen2.5 HotpotQA | 56 | 54 |
+    | Mistral HotpotQA | 51 | 47 |
+    | Qwen2.5 2Wiki | 40 | 31 |
+    | Qwen3 HotpotQA | 63 | 58 |
+
+  Log what is valid (protocol and items checked) in RESULTS_LOG before spending GPU on the same questions. The older
+  runs predate protocol v2, so each needs a protocol check before it is cited.
+- **Efficiency table for every B1 cell** (R-011 done for two; add `b1_qwen25_2wiki` and `b1_qwen3_8b` when it runs).
+- **Fan-in "which child holds the gold" table for every merge strategy**, after the screen. This shows whether a fix
+  recovers child 0's questions without losing child 1's.
+- **Holm-adjusted tables with both EM and F1** (`scripts/make_tables.py`).
+- **The timing script for row 5b**, CPU-tested before any GPU run.
+- **Written predictions before every new run**, as for rows 1 and 3 (`docs/PREDICTIONS_*`), so the reviewers can see
+  the decision rules came first.
 
 ### Commands
 
-**Row 1, 512-token control.** Needs one new cell in `configs\matrix.yaml` (matrix-runner) with
-`overrides: {max_new_tokens: 512}`, real arm only. It is not written yet; ask for it before running.
+**Row 1, 512-token control.** The cells exist (`exp/matrix-runner` commit `644c2bf`): real and message-style
+real@text, the same first 100 test questions, every agent at 512 tokens.
+```powershell
+cd C:\Users\Student5\Projects\LAKV_wt\matrix-runner
+& $py scripts\run_matrix.py --cell ctrl512_mistral_hotpot
+& $py scripts\run_matrix.py --cell ctrl512_qwen3_8b_hotpot
+```
 
 **Row 2:**
 ```powershell
@@ -110,9 +153,9 @@ Then repeat both commands with `--model mistralai/Mistral-7B-Instruct-v0.3` and 
 
 | Dates | Rows |
 |---|---|
-| 6-12 Dec | 1, 2, 3, 5. The fan-in go/no-go is decided by 12 Dec. |
-| 13-20 Dec | 4 (if go), 6, 7 |
-| 21-27 Dec | 8, reruns, reserve |
+| 6-12 Dec | 1, 2, 3, 5, 5b. The fan-in go/no-go is decided by 12 Dec. CPU: run inventory, R-011 for every B1 cell. |
+| 13-20 Dec | 4 (if go), 5c, 5d, 7 |
+| 21-27 Dec | 6, 8, 9, 10 as time allows; reruns; reserve |
 | 28 Dec-4 Jan | writing only, no new GPU jobs |
 
 ## 4. What we can claim, and what we cannot
@@ -120,8 +163,9 @@ Then repeat both commands with `--model mistralai/Mistral-7B-Instruct-v0.3` and 
 Safe, replicated:
 1. **A real relayed cache carries the question's information.** HotpotQA chain, real vs none: Qwen2.5 56.7 vs 18.3,
    Mistral 49.3 vs 21.7, Qwen3-8B 60.7 vs 20.3.
-2. **Cache and text are tied when text carries the same material** (B1). The gap against the message-style text
-   baseline is format, not channel.
+2. **Cache and text are tied when text carries the same material** (B1), with the same answers in about 96% of
+   questions at 17-22x less receiver prefill (R-011). The gap against the message-style text baseline is mostly
+   **missing evidence**: that arm carries only the sender's reasoning, not the passages. Do not call it "format".
 3. **Chain: wrong ≈ none** on Qwen2.5 and Mistral (p=0.80, 0.81). On Qwen3-8B wrong is below none only as scored
    (p=0.021), not with limit hits counted as wrong (p=0.5). Report both views.
 4. **Fan-in: a wrong cache is worse than none** on both models (p=0.0125, 0.0009).
