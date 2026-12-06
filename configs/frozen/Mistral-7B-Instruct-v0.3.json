@@ -1,0 +1,16 @@
+{
+    "text":  {
+                 "prompt_template":  "v2_neutral_b",
+                 "max_new_tokens":  128,
+                 "few_shot":  0,
+                 "_study":  "tune_Mistral-7B-Instruct-v0.3_hotpotqa_chain_cache_full",
+                 "_dev_accuracy":  0.49
+             },
+    "cache":  {
+                  "prompt_template":  "v2_neutral_b",
+                  "max_new_tokens":  128,
+                  "few_shot":  0,
+                  "_study":  "tune_Mistral-7B-Instruct-v0.3_hotpotqa_chain_cache_full",
+                  "_dev_accuracy":  0.49
+              }
+}

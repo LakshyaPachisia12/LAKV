@@ -86,6 +86,11 @@ cells:
   # ---------- Tier 4: paper 2 (NOT the ARR resubmission; docs/paper2/FRAMEWORK.md) ----------
   # Fan-in merge strategies on the real arm's saved children (exact replay). Arm order matters: real first (the merge
   # arms read its log), merge_concat second (must match real on every question, else stop and debug).
+  # Confirmation at n=300 (PLAN_JAN4 row 4), after the n=100 screen passed (RESULTS_LOG R-013). Pre-registered: primary =
+  # merge_right_aligned vs real (Holm over right_aligned and reencode); Mistral (no cache/text gap at n=300) checks that
+  # the fix does not hurt where there is nothing to fix. merge_concat stays as the correctness gate.
+  - {id: p2_fanin_merge_qwen25_n300, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 300, arms: [real, merge_concat, merge_right_aligned, merge_reencode, real@text], est_hours: 3.0}
+  - {id: p2_fanin_merge_mistral_n300, tier: 4, model: mistral, layout: fanin, dataset: hotpotqa, n: 300, arms: [real, merge_concat, merge_right_aligned, merge_reencode, real@text], est_hours: 3.0}
   - {id: p2_fanin_merge_qwen25, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 100, arms: [real, merge_concat, real@text, merge_right_aligned, merge_reencode, merge_reencode_evidence, merge_bias_b1, merge_bias_b2, merge_bias_b4], est_hours: 1.5}
 
 # Grid sweeps live in configs/grids/ (C1 dose curve, C2 graded need).
