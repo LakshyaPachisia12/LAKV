@@ -140,7 +140,7 @@ def seconds_per_question(kind, layout, dataset, model_key, thinking, costs):
     """
     if layout in ("chain", "fanin"):
         seconds = costs[kind]
-    elif layout == "delegation":
+    elif layout in ("delegation", "delegation_v2"):   # v2: same cost model (no random arm, n=100)
         seconds = costs["real"] / CHAIN_GENERATIONS * DELEGATION_GENERATIONS[kind]
     else:
         raise ValueError(f"unknown layout {layout!r}")

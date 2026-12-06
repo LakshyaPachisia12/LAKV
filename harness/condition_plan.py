@@ -33,6 +33,8 @@ CACHE_ARM_SUFFIX = {
     "random": "_audit_random",
 }
 
+DELEGATION_LAYOUTS = ("delegation", "delegation_v2")   # delegation_v2: docs/rlm_v2_plan.md
+
 KNOWN_KEYS = {"model", "dataset", "layout", "relay", "arm", "prompt_template", "max_new_tokens", "few_shot",
               "thinking", "content_matched", "frac_zeroed", "mask_damaged", "hidden_gold"}
 REQUIRED_KEYS = ("model", "dataset", "layout", "relay", "arm", "prompt_template", "max_new_tokens")
@@ -68,7 +70,7 @@ def make_plan(params: Dict[str, object]) -> ConditionPlan:
     check_generation_settings(params)
     if params["layout"] == "fanin":
         return make_fanin_plan(params)
-    if params["layout"] == "delegation":
+    if params["layout"] in DELEGATION_LAYOUTS:
         return make_delegation_plan(params)
     return ConditionPlan(
         model=params["model"],
@@ -95,12 +97,13 @@ def make_fanin_plan(params: Dict[str, object]) -> ConditionPlan:
 def make_delegation_plan(params: Dict[str, object]) -> ConditionPlan:
     """The plan of a delegation condition (the RLM root with sub-calls). The config name is the relay and the arm."""
     check_delegation_params(params)
-    arm = delegation_arm(params["arm"], params["relay"])
+    layout = params["layout"]
+    arm = delegation_arm(params["arm"], params["relay"], layout)
     return ConditionPlan(
         model=params["model"], dataset=DATASET_NAMES[params["dataset"]],
-        config_name=f"delegation_{params['relay']}_{params['arm']}",
+        config_name=f"{layout}_{params['relay']}_{params['arm']}",
         d4_wording=TEMPLATE_WORDINGS[params["prompt_template"]], max_new_tokens=params["max_new_tokens"],
-        b1=False, layout="delegation", delegation=arm)
+        b1=False, layout=layout, delegation=arm)
 
 
 def check_delegation_params(params: Dict[str, object]) -> None:
@@ -147,7 +150,7 @@ def check_layout(params: Dict[str, object]) -> None:
         return
     if layout == "fanin":
         return
-    if layout == "delegation":
+    if layout in DELEGATION_LAYOUTS:
         return
     raise NotImplementedError(f"layout {layout!r} does not exist in the harness")
 

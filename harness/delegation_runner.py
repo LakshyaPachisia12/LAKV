@@ -37,12 +37,40 @@ from lakv.donor_traces import AnswerRegionSource
 from lakv.evaluator import Evaluator, score_sample
 from lakv.pool_fingerprint import build_fingerprint, check_pool_fingerprint, digest_texts, write_fingerprint
 from lakv.protocol import ProtocolSwitches, resolve_switches
-from lakv.rlm_repl_kv import RLMKVSession, rlm_system_prompt
+from lakv.necessity_curve import gold_indices
+from lakv.rlm_repl_kv import RLMKVSession, root_system_prompt
 from lakv.run_metadata import model_info
 
 MAX_TURNS = 10
+MAX_TURNS_V2 = 20          # layout delegation_v2 (docs/rlm_v2_plan.md)
 POOL_FOLDER = Path("delegation") / "length_matched"
+POOL_FOLDER_V2 = Path("delegation_v2") / "length_matched"
 GENERATION = {"do_sample": False, "repetition_penalty": 1.05}   # fixed inside lakv/rlm_repl_kv.py
+
+
+def is_v2(plan: ConditionPlan) -> bool:
+    return plan.layout == "delegation_v2"
+
+
+def load_delegation_v2_data() -> List[dict]:
+    """The fan-in loader's questions (same order), each with `gold_passages`: the passages of the supporting-fact titles."""
+    from datasets import load_dataset
+    from harness.fanin_runner import load_fanin_data
+    items = load_dataset("hotpotqa/hotpot_qa", "distractor")["validation"]
+    data = load_fanin_data()
+    for sample, item in zip(data, items):
+        sample["gold_passages"] = gold_passages(sample["passages"], list(dict.fromkeys(item["supporting_facts"]["title"])))
+    return data
+
+
+def gold_passages(passages: Sequence[str], gold_titles: Sequence[str]) -> List[str]:
+    """The passages whose '[Title] ' prefix is a gold title, in passage order. Fails if a title matches no passage."""
+    return [passages[i] for i in gold_indices(passages, gold_titles)]
+
+
+def run_session(session: RLMKVSession, plan: ConditionPlan, sample: dict):
+    """One session of a sample. Delegation v2 hands the sub-agent the sample's gold passages."""
+    return session.run(sample["question"], sample["passages"], gold_passages=sample["gold_passages"] if is_v2(plan) else None)
 
 
 def make_session(plan: ConditionPlan, switches: ProtocolSwitches, seed: int, context: RunContext,
@@ -54,12 +82,12 @@ def make_session(plan: ConditionPlan, switches: ProtocolSwitches, seed: int, con
     pre_pass = pre_pass_pool is not None
     return RLMKVSession(
         context.model, context.tokenizer, device=context.device,
-        return_channel="kv" if pre_pass else arm.return_channel, max_turns=MAX_TURNS,
+        return_channel="kv" if pre_pass else arm.return_channel, max_turns=MAX_TURNS_V2 if is_v2(plan) else MAX_TURNS,
         child_max_new_tokens=plan.max_new_tokens, root_max_new_tokens=plan.max_new_tokens,
         causal_audit_mode="none" if pre_pass else arm.audit_mode, record_audit_pool=pre_pass_pool,
         donor_source=None if pre_pass else donor_source, audit_donor_seed=seed,
         cue_variant=switches.rlm_cue, fix_d10=switches.fix_d10, fix_d11=switches.fix_d11,
-        prompt_wording=plan.d4_wording, record_trace=True)
+        prompt_wording=plan.d4_wording, record_trace=True, delegation_v2=is_v2(plan))
 
 
 def run_delegation_plan(plan: ConditionPlan, params: Dict[str, object], question_ids: Sequence[int], seed: int,
@@ -92,9 +120,10 @@ def run_delegation_question(session: RLMKVSession, plan: ConditionPlan, context:
     started = time.perf_counter()
     result = None
     try:
-        result = session.run(question, sample["passages"])
+        result = run_session(session, plan, sample)
         row.update(score_session(plan, result, row["gold"]))
         row.update(hit_max_turns=result.hit_max_turns, llm_query_calls=result.llm_query_calls,
+                   nudged_llm_query=result.nudged_llm_query,
                    turn_texts=result.turn_texts, child_texts=result.child_texts, audit_logs=result.audit_logs,
                    trace=result.trace, agents=agent_entries(result.trace, result.answer))
     except DonorUnavailable as error:
@@ -173,11 +202,11 @@ def build_donor_source(plan: ConditionPlan, switches: ProtocolSwitches, question
 def pool_fingerprint(plan: ConditionPlan, switches: ProtocolSwitches, context: RunContext, held: Sequence[dict]) -> dict:
     """What the pool was built from (lakv/pool_fingerprint.py), plus the session settings that change a donor's tokens."""
     config = SimpleNamespace(generation_kwargs=GENERATION)
-    fingerprint = build_fingerprint(context.model, context.tokenizer, plan.dataset, "delegation", config, switches,
+    fingerprint = build_fingerprint(context.model, context.tokenizer, plan.dataset, plan.layout, config, switches,
                                     [item["question"] for item in held], len(held), held_out_start=context.donor_start)
     fingerprint["root_and_child_max_new_tokens"] = plan.max_new_tokens
-    fingerprint["max_turns"] = MAX_TURNS
-    fingerprint["root_prompt_digest"] = digest_texts([rlm_system_prompt(plan.d4_wording)])
+    fingerprint["max_turns"] = MAX_TURNS_V2 if is_v2(plan) else MAX_TURNS
+    fingerprint["root_prompt_digest"] = digest_texts([root_system_prompt(plan.d4_wording, is_v2(plan))])
     fingerprint["rlm_cue"] = switches.rlm_cue
     return fingerprint
 
@@ -185,7 +214,7 @@ def pool_fingerprint(plan: ConditionPlan, switches: ProtocolSwitches, context: R
 def open_or_build_pool(plan: ConditionPlan, switches: ProtocolSwitches, seed: int, context: RunContext
                        ) -> DiskAnswerRegionPool:
     """Reuse a complete pool built for this setup, or run the held-out questions and keep each sub-call's answer region."""
-    directory = donor_pool_dir(plan, context.pool_root, "stored") / POOL_FOLDER
+    directory = donor_pool_dir(plan, context.pool_root, "stored") / (POOL_FOLDER_V2 if is_v2(plan) else POOL_FOLDER)
     held = list(context.data[context.donor_start:context.donor_start + context.donor_count])
     if len(held) < context.donor_count:
         raise ValueError(f"the wrong arm needs {context.donor_count} donor questions, the data has {len(held)}")
@@ -201,7 +230,7 @@ def open_or_build_pool(plan: ConditionPlan, switches: ProtocolSwitches, seed: in
     write_fingerprint(directory, expected)
     session = make_session(plan, switches, seed, context, None, pre_pass_pool=pool)
     for index, item in enumerate(held):
-        session.run(item["question"], item["passages"])
+        run_session(session, plan, item)
         if (index + 1) % 10 == 0:
             print(f"  [delegation pool] {index + 1}/{len(held)} sessions, {pool.size(0)} answer regions")
     pool.mark_complete()

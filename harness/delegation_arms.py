@@ -27,12 +27,17 @@ KV_ARMS = {
 }
 
 
-def delegation_arm(arm: str, relay: str) -> DelegationArm:
+# Delegation v2 has no random arm (docs/rlm_v2_plan.md).
+KV_ARMS_V2 = {name: mode for name, mode in KV_ARMS.items() if name != "random"}
+
+
+def delegation_arm(arm: str, relay: str, layout: str = "delegation") -> DelegationArm:
     """The session settings of one delegation arm. Raises NotImplementedError for an arm that does not exist."""
+    kv_arms = KV_ARMS_V2 if layout == "delegation_v2" else KV_ARMS
     if relay == "text":
         if arm != "real":
             raise NotImplementedError(f"delegation arm {arm!r} with relay=text: only the real arm exists as text")
         return DelegationArm(return_channel="text", audit_mode="none")
-    if arm not in KV_ARMS:
-        raise NotImplementedError(f"delegation arm {arm!r} does not exist (have: {sorted(KV_ARMS)})")
-    return DelegationArm(return_channel="kv", audit_mode=KV_ARMS[arm])
+    if arm not in kv_arms:
+        raise NotImplementedError(f"{layout} arm {arm!r} does not exist (have: {sorted(kv_arms)})")
+    return DelegationArm(return_channel="kv", audit_mode=kv_arms[arm])

@@ -70,6 +70,9 @@ cells:
   - {id: fanin_qwen25_hotpot, tier: 2, model: qwen25, layout: fanin, dataset: hotpotqa, n: 300, arms: *core, est_hours: 7.9}
   - {id: fanin_mistral_hotpot, tier: 2, model: mistral, layout: fanin, dataset: hotpotqa, n: 300, arms: *core, est_hours: 7.6}
   - {id: deleg_qwen25_hotpot, tier: 2, model: qwen25, layout: delegation, dataset: hotpotqa, n: 300, arms: *core, est_hours: 15.2}
+  # Delegation v2 (docs/rlm_v2_plan.md): sub-agent reads the gold passages, 20 turns, no gate, llm_query forced. No random arm.
+  # est_hours come from scripts/estimate_hours.py's pre-v2 delegation cost model; v2 allows 20 turns, so measure it in a smoke run.
+  - {id: deleg2_qwen25_hotpot, tier: 2, model: qwen25, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: &deleg2_arms [real, real@text, none, wrong, zeroed], est_hours: 4.7}
   - {id: longctx_pilot_qwen25, tier: 2, model: qwen25, layout: chain, dataset: longctx, n: 50, arms: [real, none, wrong], est_hours: 0.8}
 
   # ---------- Tier 3: long context, GSM8K control, second delegation model ----------
@@ -77,6 +80,7 @@ cells:
   - {id: longctx_mistral, tier: 3, model: mistral, layout: chain, dataset: longctx, n: 300, arms: *core, est_hours: 9.1}
   - {id: longctx_qwen3_8b, tier: 3, model: qwen3_8b, layout: chain, dataset: longctx, n: 300, arms: *core, est_hours: 10.3}
   - {id: gsm8k_qwen25, tier: 3, model: qwen25, layout: chain, dataset: gsm8k, n: 100, arms: [real, none, wrong], est_hours: 1}
+  - {id: deleg2_mistral_hotpot, tier: 3, optional: true, model: mistral, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: *deleg2_arms, est_hours: 4.5}
   - {id: deleg_mistral_hotpot, tier: 3, model: mistral, layout: delegation, dataset: hotpotqa, n: 300, arms: *core, est_hours: 14.5}
 
 # Grid sweeps live in configs/grids/ (C1 dose curve, C2 graded need).

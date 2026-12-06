@@ -96,6 +96,50 @@ RLM_NEUTRAL_NOTES = {
 RLM_NEUTRAL_NOTES["b1"] = RLM_NEUTRAL_NOTES["neutral"]
 PROMPT_WORDINGS = (None, "neutral", "b1", "b1_explicit")
 
+# Delegation v2 (docs/rlm_v2_plan.md): the root sees only the question and the REPL; the sub-agent reads the gold passages.
+RLM_V2_SYSTEM_PROMPT = (
+    "You are answering a question using a Python REPL. One variable is defined: `question` (str). The documents that "
+    "contain the answer are NOT visible to you.\n\n"
+    "You have two tools, callable from Python code:\n"
+    "  llm_query(request: str) -> str -- asks a fresh sub-assistant that has read the documents to respond to `request`. "
+    "It has no memory of this conversation, so put everything it needs to know into `request`, for example:\n"
+    "```python\n"
+    "llm_query(question)\n"
+    "```\n"
+    "  final_answer(text: str) -- submits your final answer and ends the session.\n\n"
+    "EVERY action -- including a single final_answer(...) call -- MUST be written inside a fenced code block like:\n"
+    "```python\n"
+    "# your code here\n"
+    "```\n"
+    "Only the FIRST such block in your response is executed. What the sub-assistant answered may or may not be shown "
+    "back to you. Keep your final answer short -- a word or phrase, not a full sentence. If the question is phrased as "
+    "yes/no (starts with \"Are\", \"Were\", \"Is\", \"Was\", \"Did\", etc.), your final answer must be exactly "
+    "\"yes\" or \"no\".\n\n"
+    "Example of the expected format, using an unrelated question (do not reuse its content). In turn 1 you write:\n"
+    "```python\n"
+    "llm_query(\"In which city is the Example Bridge?\")\n"
+    "```\n"
+    "and in a later turn, once you know the answer:\n"
+    "```python\n"
+    "final_answer(\"Example City\")\n"
+    "```\n"
+    "Each turn contains ONLY code -- never a guess at what the sub-assistant will say."
+)
+# Appended once if the root has called llm_query zero times after its third turn (or tried to finish without calling it).
+LLM_QUERY_NUDGE = "You must call llm_query at least once before final_answer."
+LLM_QUERY_NUDGE_TURN = 3
+
+
+def root_system_prompt(wording: Optional[str] = None, delegation_v2: bool = False) -> str:
+    """The root's system prompt: the v1/v2-protocol one, or the delegation v2 one (plus its neutral sentence, if any)."""
+    if not delegation_v2:
+        return rlm_system_prompt(wording)
+    if wording not in PROMPT_WORDINGS:
+        raise ValueError(f"prompt_wording must be one of {PROMPT_WORDINGS}, got {wording!r}")
+    if wording is None:
+        return RLM_V2_SYSTEM_PROMPT
+    return RLM_V2_SYSTEM_PROMPT + "\n\n" + RLM_NEUTRAL_NOTES[wording]
+
 
 # Protocol v2 (2026-12-01, docs/PROTOCOL_V2.md section 8): the sentences of the v1 root prompt that say output comes back are
 # replaced for every wording, so no sentence of the prompt is false in an arm. Each pair is (v1 text, wording text). The v1
@@ -153,6 +197,7 @@ class RLMKVRunResult:
     # Protocol v2 (record_trace=True) only: everything the root and the sub-calls were given and generated, in order.
     # Kinds: root_prompt, appended_text, turn_marker, splice, root_generated, child_call. Empty otherwise.
     trace: List[dict] = field(default_factory=list)
+    nudged_llm_query: bool = False   # delegation v2: the root was told once to call llm_query
 
 
 class RLMKVSession:
@@ -176,7 +221,8 @@ class RLMKVSession:
                  fix_d10: bool = False,
                  fix_d11: bool = False,
                  prompt_wording: Optional[str] = None,
-                 record_trace: bool = False):
+                 record_trace: bool = False,
+                 delegation_v2: bool = False):
         """fix_d10 (D10): in the kv channel llm_query returns KV_CHANNEL_PLACEHOLDER instead of the child's decoded text
         (child_texts still keeps the text, for inspection). No effect on the text channel.
 
@@ -184,6 +230,11 @@ class RLMKVSession:
         prompt_wording (D4): None = the v1 root prompt; a d4_wording adds a neutral sentence (rlm_system_prompt).
         record_trace: keep every token the root and the sub-calls are given and generate (RLMKVRunResult.trace), with a
         hit_limit flag on each generated turn. Off = nothing is kept and nothing changes.
+
+        delegation_v2: the v2 layout of docs/rlm_v2_plan.md. The root sees only the question (its `passages` list is empty) and
+        a v2 prompt; run(..., gold_passages=...) gives the sub-agent those passages; no confirmation turn; no grounding
+        nudge; a root that has not called llm_query after its third turn, or that tries to finish without calling it, gets
+        LLM_QUERY_NUDGE once. False = the old layout, unchanged.
 
         cue_variant (D5): None = the old behaviour, set by kv_decision_cue (True: the legacy cue, False: no cue).
         "legacy" forces the legacy cue, "none" forces no cue, "neutral" appends NEUTRAL_DECISION_CUE after every kv
@@ -276,6 +327,8 @@ class RLMKVSession:
         self.prompt_wording = prompt_wording
         self._trace: Optional[List[dict]] = None   # a list during run() when record_trace, else None
         self.record_trace = record_trace
+        self.delegation_v2 = delegation_v2
+        self.confirm_gate = not delegation_v2   # the confirmation turn is part of the old layout only
         if cue_variant == "legacy":
             self.kv_decision_cue = True
         self.record_audit_pool = record_audit_pool
@@ -596,13 +649,18 @@ class RLMKVSession:
                                        pre_sliced_start=dlog["donor_prompt_len"])
         return spliced, {"mode": "length_matched", "call_index": call_index, **dlog}
 
-    def run(self, question: str, passages: List[str]) -> RLMKVRunResult:
+    def run(self, question: str, passages: List[str], gold_passages: Optional[List[str]] = None) -> RLMKVRunResult:
+        """gold_passages: delegation v2 only. The sub-agent reads these before the root's request; `passages` is ignored."""
+        if self.delegation_v2 and not gold_passages:
+            raise ValueError("delegation_v2 needs gold_passages")
+        if gold_passages and not self.delegation_v2:
+            raise ValueError("gold_passages are only used by delegation_v2")
         self._session_generated_ids: List[int] = []
         self._trace = [] if self.record_trace else None
         q_key = question_key(question)
         audit_logs: List[dict] = []
         init_messages = [
-            {"role": "system", "content": rlm_system_prompt(self.prompt_wording)},
+            {"role": "system", "content": root_system_prompt(self.prompt_wording, self.delegation_v2)},
             {"role": "user", "content": f"Question: {question}"},
         ]
         prompt_text = self.tokenizer.apply_chat_template(
@@ -620,7 +678,8 @@ class RLMKVSession:
         child_texts: List[str] = []
 
         def llm_query_and_capture(text: str) -> str:
-            kv_tuple, decoded_text, prompt_len = self._run_child(text)
+            child_input = "\n\n".join(gold_passages) + "\n\n" + text if gold_passages else text
+            kv_tuple, decoded_text, prompt_len = self._run_child(child_input)
             if self.return_channel == "kv":
                 pending_child_kv["kv"] = kv_tuple
                 pending_child_kv["prompt_len"] = prompt_len
@@ -643,17 +702,18 @@ class RLMKVSession:
                 return KV_CHANNEL_PLACEHOLDER
             return decoded_text
 
-        sandbox = CodeSandbox(question, passages, llm_query=llm_query_and_capture)
+        sandbox = CodeSandbox(question, [] if self.delegation_v2 else passages, llm_query=llm_query_and_capture)
         touched_passages = False
         nudged_about_grounding = False
         nudged_about_repetition = False
         low_exploration_confirmed = False
+        nudged_llm_query = False
         last_code: Optional[str] = None
         passage_touch_turns = 0
         llm_query_calls = 0
         turn_texts: List[str] = [response]
 
-        for _ in range(self.max_turns):
+        for turn_number in range(self.max_turns):
             match = CODE_FENCE_RE.search(response)
             if match is not None:
                 code = match.group(1)
@@ -686,8 +746,18 @@ class RLMKVSession:
             if sandbox.llm_query_calls > pre_call_count:
                 llm_query_calls += sandbox.llm_query_calls - pre_call_count
 
+            if sandbox.done and self.delegation_v2 and llm_query_calls == 0 and not nudged_llm_query:
+                # v2: an answer without any llm_query does not count. Undo it and say so once.
+                nudged_llm_query = True
+                sandbox.done = False
+                sandbox.answer = None
+                kv, next_logits = self._extend_text(kv, LLM_QUERY_NUDGE)
+                kv, response, last_turn_confidence = self._generate_from_primed(kv, next_logits, self.root_max_new_tokens)
+                turn_texts.append(response)
+                continue
+
             if sandbox.done:
-                if passage_touch_turns < 3 and not low_exploration_confirmed:
+                if self.confirm_gate and passage_touch_turns < 3 and not low_exploration_confirmed:
                     low_exploration_confirmed = True
                     tentative_answer = sandbox.answer
                     sandbox.done = False
@@ -711,7 +781,7 @@ class RLMKVSession:
                     answer=sandbox.answer, hit_max_turns=False,
                     llm_query_calls=llm_query_calls, turn_texts=turn_texts,
                     child_texts=child_texts, audit_logs=audit_logs,
-                    confidence=last_turn_confidence, trace=self._trace or [],
+                    confidence=last_turn_confidence, trace=self._trace or [], nudged_llm_query=nudged_llm_query,
                 )
 
             if turn.error:
@@ -785,7 +855,7 @@ class RLMKVSession:
                     "passage directly to see what's actually there, "
                     "instead of re-running the same filter.",
                 )
-            elif (not touched_passages and not nudged_about_grounding
+            elif (not touched_passages and not nudged_about_grounding and not self.delegation_v2
                     and sandbox.llm_query_calls >= 2):
                 nudged_about_grounding = True
                 kv, next_logits = self._extend_text(
@@ -801,10 +871,16 @@ class RLMKVSession:
                     "one you haven't read.",
                 )
 
+            if (self.delegation_v2 and llm_query_calls == 0 and not nudged_llm_query
+                    and turn_number + 1 >= LLM_QUERY_NUDGE_TURN):
+                nudged_llm_query = True
+                kv, next_logits = self._extend_text(kv, LLM_QUERY_NUDGE)
+
             kv, response, last_turn_confidence = self._generate_from_primed(kv, next_logits, self.root_max_new_tokens)
             turn_texts.append(response)
 
         return RLMKVRunResult(
             answer=None, hit_max_turns=True, llm_query_calls=llm_query_calls,
             turn_texts=turn_texts, child_texts=child_texts, audit_logs=audit_logs, trace=self._trace or [],
+            nudged_llm_query=nudged_llm_query,
         )

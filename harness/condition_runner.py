@@ -122,10 +122,11 @@ def run_on_real_harness(params: Dict[str, object], question_ids: Sequence[int], 
         from harness.fanin_runner import load_fanin_data, run_fanin_plan
         context = RunContext(model=model, tokenizer=tokenizer, data=load_fanin_data(), pool_kind=donor_pool_kind())
         return run_fanin_plan(plan, params, question_ids, seed, context)
-    if plan.layout == "delegation":
-        from harness.delegation_runner import run_delegation_plan
+    if plan.layout in ("delegation", "delegation_v2"):
+        from harness.delegation_runner import load_delegation_v2_data, run_delegation_plan
         from harness.fanin_runner import load_fanin_data
-        context = RunContext(model=model, tokenizer=tokenizer, data=load_fanin_data(), pool_kind=donor_pool_kind())
+        data = load_delegation_v2_data() if plan.layout == "delegation_v2" else load_fanin_data()
+        context = RunContext(model=model, tokenizer=tokenizer, data=data, pool_kind=donor_pool_kind())
         return run_delegation_plan(plan, params, question_ids, seed, context)
     context = RunContext(model=model, tokenizer=tokenizer, data=load_data(plan.dataset),
                          pool_kind=donor_pool_kind())

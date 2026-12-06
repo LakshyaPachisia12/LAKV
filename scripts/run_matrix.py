@@ -68,6 +68,8 @@ def select_cells(matrix, machine, max_tier, cell_id):
         cell_machine = matrix["models"][cell["model"]]["machine"]
         if cell_id and cell["id"] != cell_id:
             continue
+        if cell.get("optional") and not cell_id:
+            continue   # an optional cell runs only when it is named with --cell
         if machine and cell_machine != machine:
             continue
         if max_tier and cell["tier"] > max_tier:

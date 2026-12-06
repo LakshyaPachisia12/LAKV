@@ -33,7 +33,7 @@ from lakv.quality import question_blob  # noqa: E402
 from lakv.recursive_pipeline import CHILD_SYSTEM_PROMPT as FANIN_CHILD_PROMPT  # noqa: E402
 from lakv.recursive_pipeline import neutral_aggregator_prompt  # noqa: E402
 from lakv.rlm_repl_kv import CHILD_SYSTEM_PROMPT as DELEGATION_CHILD_PROMPT  # noqa: E402
-from lakv.rlm_repl_kv import rlm_system_prompt  # noqa: E402
+from lakv.rlm_repl_kv import rlm_system_prompt, root_system_prompt  # noqa: E402
 from lakv_v2.pipeline.text_agent import question_only, receiver_user_content  # noqa: E402
 
 PLACEHOLDER_QUESTION = "[QUESTION]"
@@ -139,6 +139,8 @@ def system_prompts(layout, dataset, wording):
                 ("Aggregator", neutral_aggregator_prompt(wording))]
     if layout == "delegation":
         return [("Root", rlm_system_prompt(wording)), ("Sub-call", DELEGATION_CHILD_PROMPT)]
+    if layout == "delegation_v2":
+        return [("Root", root_system_prompt(wording, True)), ("Sub-call", DELEGATION_CHILD_PROMPT)]
     raise ValueError(f"unknown layout {layout!r}")
 
 
