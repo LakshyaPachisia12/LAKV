@@ -67,6 +67,9 @@ cells:
   # questions, rerun these models' cells at the larger budget; otherwise keep 128 and report this control.
   - {id: ctrl512_mistral_hotpot, tier: 2, model: mistral, layout: chain, dataset: hotpotqa, n: 100, arms: [real, real@text], est_hours: 1.0, overrides: {max_new_tokens: 512}}
   - {id: ctrl512_qwen3_8b_hotpot, tier: 2, model: qwen3_8b, layout: chain, dataset: hotpotqa, n: 100, arms: [real, real@text], est_hours: 1.1, overrides: {max_new_tokens: 512}}
+  # Reduced thinking-mode cell (PLAN_JAN4 row 5d): answers the reviewer point "Qwen3 only in non-thinking mode" at about a
+  # fifth of chain_qwen3_8b_hotpot_think's cost. Same first 100 test questions; thinking on, 2048 tokens, real and none.
+  - {id: think_lite_qwen3_8b_hotpot, tier: 2, model: qwen3_8b, layout: chain, dataset: hotpotqa, n: 100, arms: [real, none], est_hours: 4.5, overrides: {thinking: true, max_new_tokens: 2048}}
   - {id: b1_qwen25, tier: 2, model: qwen25, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 3.2, overrides: {content_matched: true}}
   - {id: b1_mistral, tier: 2, model: mistral, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 3.1, overrides: {content_matched: true}}
   - {id: b1_qwen3_8b, tier: 2, model: qwen3_8b, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 3.5, overrides: {content_matched: true}}
