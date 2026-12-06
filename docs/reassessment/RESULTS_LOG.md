@@ -23,7 +23,7 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ## R-013 Fan-in merge screen: the "last child is read" loss is position, and right-aligning the children removes it (Qwen2.5, n=100)
 
-**Run:** cell `p2_fanin_merge_qwen25` (7 Dec 2026), worktree `LAKV_wt\paper2-fanin`, branch `paper2/fanin-merge`
+**Run:** cell `p2_fanin_merge_qwen25` (6 Dec 2026, 15:44-17:26), worktree `LAKV_wt\paper2-fanin`, branch `paper2/fanin-merge`
 (code `0e85ada`, built on `exp/rlm-v2`, protocol v2).
 ```
 python scripts\run_matrix.py --cell p2_fanin_merge_qwen25

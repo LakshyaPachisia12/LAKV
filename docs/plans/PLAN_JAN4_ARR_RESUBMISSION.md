@@ -154,7 +154,7 @@ cd C:\Users\Student5\Projects\LAKV_wt\paper2-fanin
 & $py scripts\run_matrix.py --cell p2_fanin_merge_qwen25
 ```
 
-**Row 3 result (7 Dec): GO** (RESULTS_LOG R-013).
+**Row 3 result (6 Dec): GO** (RESULTS_LOG R-013).
 - The gate passed: concat = real on 100/100 questions.
 - `merge_right_aligned` 53 vs real 38, Holm 0.013, equal to text (53). It is a positions-only fix, with no extra
   tokens.

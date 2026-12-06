@@ -7,7 +7,7 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
-## 2026-12-07: fan-in screen GO; right-aligning the children fixes the fan-in loss (R-013)
+## 2026-12-06 (night): fan-in screen GO; right-aligning the children fixes the fan-in loss (R-013)
 
 - The screen passed its gate: replay and concat are exact.
 - **Right-aligned** positions, with no extra tokens, recover the full 15-point gap to text on Qwen2.5 (n=100,
