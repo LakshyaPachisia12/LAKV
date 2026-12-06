@@ -1,7 +1,9 @@
 # Paper 2: receiver-aware KV communication
 
-Written 2026-12-06. This is **not** the 4 Jan ARR paper (see `docs/plans/PLAN_JAN4_ARR_RESUBMISSION.md`). Nothing
-here goes into that submission.
+Written 2026-12-06. **Updated the same day:** thread 1 (layer selection) is dropped, because KITE (arXiv
+2610.08820) already does receiver-side layer selection. Thread 2 (fan-in merge) moved into the 4 Jan ARR plan as a
+conditional experiment (`docs/plans/PLAN_JAN4_ARR_RESUBMISSION.md` §3 on `feat/mask-relay`). The text below is the
+original design, kept for the record.
 
 Code lives on two branches, because the two code lines this project grew have diverged:
 
