@@ -7,6 +7,27 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-06 (evening): CPU work while the GPU runs
+
+All on `exp/matrix-runner`, CPU-tested:
+- `ctrl512_mistral_hotpot` / `ctrl512_qwen3_8b_hotpot` (`644c2bf`);
+- `think_lite_qwen3_8b_hotpot` (`8928e45`);
+- `ctrl512_mistral_hotpot_audit` (`5052e17`);
+- `scripts/timing_control.py` (`c5e2c08`): interleaved, CUDA-synced timing. Its timed cache arm reproduces the
+  matrix's own answers. Full suite 1965 pass.
+
+Inventory of the 58 older run folders:
+- **Correction.** They are verified in `runs_reports/claims_table_verified.md` and `claims_table_v5.md`, not
+  unlogged as I said earlier.
+- The masking evidence for contribution 2 is already complete: 3 models x 2 datasets, under the older protocol.
+- The second-donor-seed check is already done.
+- **New conflict (R-012):** Mistral wrong < none under the older protocol at 512 tokens, but wrong = none under v2 at
+  128 tokens, on the same questions. Row 1b tests whether the token budget explains it.
+
+Plan updated: `docs/plans/PLAN_JAN4_ARR_RESUBMISSION.md` rows 1b, 5b-5d, 9, §3b.
+
+---
+
 ## 2026-12-06 (latest): paper 2 folded into the ARR plan, partly
 
 **Literature check before deciding** (arXiv abstracts and HTML, read by a fetch agent):

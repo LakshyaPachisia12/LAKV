@@ -21,6 +21,31 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-012 Mistral chain: wrong vs none differs between protocols on the same questions (CPU, from saved rows)
+
+No new GPU run. Questions 0-99 of HotpotQA, hidden chain (receivers see no passages), Mistral-7B-v0.3.
+
+| Source | Protocol, budget | Paired n | Wrong | None | Wrong-only / none-only | Exact p |
+|---|---|---|---|---|---|---|
+| `logs/AUDIT_generated.md` (`exp/rlm-v2`), claims row 20 cells | older protocol, 512 tokens | 89 | 14.6 | 23.6 | 4 / 12 | ≈0.08 |
+| `results/matrix/chain_mistral_hotpot` (v2) | protocol v2, frozen b/128 | 95 | 22.1 | 22.1 | 3 / 3 | 1.0 |
+
+- On Mistral 2Wiki the older protocol also gave wrong below none: 15.4 vs 26.4, 3/13, p≈0.021 (claims row 55).
+- For comparison:
+  - v2 Qwen2.5 on questions 0-99: 22.6 vs 20.4, p=0.63;
+  - v2 Qwen3-8B on questions 0-99: 16.0 vs 21.3, 0/5, p=0.06. Over 300 questions: p=0.021 as scored.
+- Under v2, 45 of the 100 Mistral wrong-arm questions hit the 128-token limit in some agent.
+
+**Interpretation, not yet tested.** The protocol changes and the 4x smaller token budget are confounded. A truncated
+donor chain may carry less misleading reasoning, which would weaken the wrong cache's harm.
+
+`ctrl512_mistral_hotpot_audit` (none and wrong at 512 tokens, v2, the same questions) separates the two. Until it
+runs, "wrong ≈ none in the chain" must be stated as a 128-token, protocol-v2 result.
+
+**Paper status:** a caveat on the chain wrong-vs-none claim, pending row 1b.
+
+---
+
 ## R-011 Content-matched relay: the same answers at 17-22x less receiver prefill (CPU, from the B1 logs)
 
 No new GPU run. Recomputed on 6 Dec from the per-question logs of the B1 cells:

@@ -66,13 +66,14 @@ Tuning is done and frozen for Qwen2.5 (c/448), Mistral (b/128) and Qwen3-8B (b/1
 | 3 | **Fan-in screen** `p2_fanin_merge_qwen25`: 7 merge strategies, n=100, Qwen2.5 | about 1.5 h | **Gate:** `merge_concat` must match `real` on every question, else stop (bug). **Go** if `merge_reencode` (or another strategy) beats `real` with Holm p<0.05 over the six strategies **and** is not worse than `real@text`. **Deadline:** result by about 12 Dec. | **Go:** contribution 3 becomes diagnosis plus fix; the confirmation (row 4) follows. **No-go:** fan-in stays a limitation, citing 2611.29107 and 2611.06397. Either way the paper says which explanation holds: recency (`merge_right_aligned` fixes it) or independent encoding (only re-reading fixes it). |
 | 4 | **Fan-in confirmation** (only if row 3 is go): best strategy, n=300 on Qwen2.5 plus Mistral | about 4 h | Same rule as row 3, at n=300. | Turns a 100-question screen into a reportable result on two models. Mistral checks that the fix does not hurt where there was no gap (28.7 vs 30.7). |
 | 5 | **Zero-key attention mass**: 3 models x {zeroed, masked}, n=20 each | unknown (eager attention; start with one condition, n=20) | None; a mechanism measurement. Expected: masked ≈ 0. Zeroed is large on Qwen2.5 and Mistral and small on Qwen3. | Gives contribution 2 a "why": architecture-dependent attention to zero keys (QK-norm hypothesis). It also explains the split Cheng et al. report without explanation. Without it, "mask, don't zero" is a correction with no mechanism. |
-| 5b | **Controlled timing**: cache vs B1 text vs message text, the same 50 questions, arms interleaved per question, CUDA-synchronised, idle GPU, Qwen2.5 and Mistral | about 1 h, plus a small script (not written) | None; a measurement. | Makes contribution 1 a latency result as well as a token result. R-011's latencies are not controlled (sequential arms, means far from medians), so without this run the paper claims tokens only. |
+| 5b | **Controlled timing**: cache vs B1 text vs message text, the same 50 questions, arms interleaved per question, CUDA-synchronised, idle GPU, Qwen2.5 and Mistral | about 1 h. Script: `scripts/timing_control.py` (matrix-runner `c5e2c08`, CPU-tested, 5 tests) | None; a measurement. | Makes contribution 1 a latency result as well as a token result. R-011's latencies are not controlled (sequential arms, means far from medians), so without this run the paper claims tokens only. |
 | 5c | **Qwen3-4B**: light tuning, then chain HotpotQA (core arms) | about 5 h | None. | Answers the reviewer point "only 7-8B models" directly. Moved up from row 8: this is the only model size change that fits on 24 GB. |
-| 5d | **Reduced thinking cell**: Qwen3-8B, thinking on, n=100, arms real and none | about 4-5 h (thinking is about 6x the decode) | Report as is. | Answers the reviewer point "Qwen3 only in non-thinking mode" at a fifth of the full cell's cost (the full one is 29 h). Needs a new matrix cell (`overrides: {thinking: true, max_new_tokens: 2048}`). |
+| 5d | **Reduced thinking cell**: Qwen3-8B, thinking on, n=100, arms real and none | about 4-5 h (thinking is about 6x the decode) | Report as is. | Answers the reviewer point "Qwen3 only in non-thinking mode" at a fifth of the full cell's cost (the full one is 29 h). Cell `think_lite_qwen3_8b_hotpot` (matrix-runner `8928e45`). |
 | 6 | **chain_qwen3_8b_2wiki** | about 8.6 h | Only after row 1's decision (it may need the larger budget). | Second dataset for the third model. |
 | 7 | **deleg2_qwen25_hotpot**: delegation v2, already built, n=100 | about 4.7 h | Keep delegation in the paper only if real beats none clearly. Otherwise move it to limitations. | Decides whether the paper keeps three topologies or reports two, plus a delegation limitation. The current delegation cell had no power. |
 | 8 | Remaining tier-1 cells: chain_mistral_2wiki, Llama-3.1-8B (tuning first, gated) | 8-17 h | As GPU time allows. | Breadth. Useful, but the paper's claims stand without them. |
-| 9 | Optional: **second donor seed** for the wrong arm, chain_qwen25_hotpot (`seed` changes only the donor draw) | about 2 h | If wrong vs none changes sign or significance, the "wrong ≈ none in the chain" claim gets a robustness caveat. | Shows the chain wrong-cache result does not hang on one donor draw. |
+| 9 | ~~Second donor seed~~ **Already done** under the older protocol: Qwen2.5 hidden chain, wrong arm 19.6 / 19.6 / 20.7% over three seeds (`runs_reports/claims_table_verified.md` row 17). | 0 | Cite it, with the protocol note. | Not needed. |
+| 1b | **512-token wrong vs none, Mistral** (`ctrl512_mistral_hotpot_audit`: none, wrong, n=100) | about 1.5 h | If wrong < none at 512 (as under the old protocol), the chain wrong-vs-none claim depends on the token budget. Report it as such, and treat "wrong ≈ none" as a 128-token result. | Resolves a conflict found on 6 Dec (R-012): on the same questions 0-99, Mistral's wrong vs none was 14.6 vs 23.6 under the old protocol (512 tokens) but 22.1 vs 22.1 under v2 (128 tokens). |
 | 10 | Optional: **reasoning-only relay** confirmation under protocol v2, n=300 | about 3 h, plus harness wiring (`mask_region` exists in the pipeline; matrix arms do not) | Include only if reasoning-only ≥ full relay minus 3 points. | Older n=100 region runs show reasoning-only ≥ passages-only in all four settings (§3b). The reasoning segment is a fraction of the cache, so this would be a second efficiency result. |
 
 Rows 1-5 are the core of the revision, about 11 h plus row 5. Rows 5b-5d answer specific reviewer points, about 11 h.
@@ -80,23 +81,29 @@ Rows 6-10 fill the remaining days.
 
 ### 3b. CPU-only work (no GPU; Claude can do it)
 
-- **Inventory the unlogged runs** in `LAKV_wt\audit_checks\results` (58 folders: `v9_*`, `v13_*`, `v16_*`, `s8_*`,
-  `m7_*`, `mask_p1`, `dose_p1` and others). Several already answer planned questions:
-  - **Need curve**: `v13_s4_*` hide 1 or 2 gold passages. On Qwen3-8B, dropping the relay with both gold hidden falls
-    from 58 to 21.
-  - **Masking on Qwen3**: `v13_s3`, fill15 34 vs masked 36, pad10 52 vs 53. Masking does not help on Qwen3,
-    consistent with R-006.
-  - **Region**: reasoning-only vs passages-only, n=100 each:
+- **Inventory of the older runs: DONE 6 Dec.** The 58 folders in `LAKV_wt\audit_checks\results` are **not unlogged**,
+  correcting an earlier statement here. They are verified in `runs_reports/claims_table_verified.md` and
+  `claims_table_v5.md` (`exp/rlm-v2`), rows 17-59. All of them come from before protocol v2 (`exp/fanin-and-malformed`,
+  16-20 Nov):
+  - 512 tokens, older prompts;
+  - no per-question prompt or seed logging (`logs/AUDIT_generated.md`).
 
-    | Setting | Reasoning only | Passages only |
-    |---|---|---|
-    | Qwen2.5 HotpotQA | 56 | 54 |
-    | Mistral HotpotQA | 51 | 47 |
-    | Qwen2.5 2Wiki | 40 | 31 |
-    | Qwen3 HotpotQA | 63 | 58 |
+  They are valid as **paired, within-run** comparisons, so cite them as supporting evidence with that protocol note.
+  The main tables stay on v2. What they already cover:
 
-  Log what is valid (protocol and items checked) in RESULTS_LOG before spending GPU on the same questions. The older
-  runs predate protocol v2, so each needs a protocol check before it is cited.
+  | Plan question | Existing evidence (older protocol, n=100 each) | Claims rows |
+  |---|---|---|
+  | Contribution 2: does masking remove zero damage, per architecture? | **Complete 3 models x 2 datasets.** pad10 unmasked → masked: Qwen2.5 HotpotQA 22 → 58, Qwen2.5 2Wiki 13 → 47, Mistral HotpotQA 4 → 49, Mistral 2Wiki 1 → 35, Qwen3 HotpotQA 63 → 63, Qwen3 2Wiki 52 → 53. | 29, 35, 42, 46, 47, 50 |
+  | Second donor seed | Done: 19.6 / 19.6 / 20.7 | 17 |
+  | Need curve (hide gold passages) | Qwen2.5 monotonic −3/+8/+18/+32 points; Mistral and Qwen3 in `v13_s4_*` | 21 |
+  | Region (reasoning-only vs passages-only) | Qwen2.5 HotpotQA 56 vs 54, Mistral 51 vs 47, Qwen2.5 2Wiki 40 vs 31, Qwen3 HotpotQA 63 vs 58 | 41 |
+  | Wrong vs none in the hidden chain | 6 cells | 17, 53-59 |
+
+  **Consequences:**
+  - Row 5 (attention mass) only has to supply the **mechanism**. The causal evidence for contribution 2 already
+    exists in 6 settings.
+  - Row 9 is not needed.
+  - The old wrong-vs-none cells **conflict** with v2 for Mistral (R-012). Row 1b resolves it.
 - **Efficiency table for every B1 cell** (R-011 done for two; add `b1_qwen25_2wiki` and `b1_qwen3_8b` when it runs).
 - **Fan-in "which child holds the gold" table for every merge strategy**, after the screen. This shows whether a fix
   recovers child 0's questions without losing child 1's.
@@ -113,6 +120,26 @@ real@text, the same first 100 test questions, every agent at 512 tokens.
 cd C:\Users\Student5\Projects\LAKV_wt\matrix-runner
 & $py scripts\run_matrix.py --cell ctrl512_mistral_hotpot
 & $py scripts\run_matrix.py --cell ctrl512_qwen3_8b_hotpot
+& $py scripts\run_matrix.py --cell ctrl512_mistral_hotpot_audit     # row 1b: none and wrong at 512
+```
+
+**Row 5b** (idle GPU, nothing else running):
+```powershell
+& $py scripts\timing_control.py --model Qwen/Qwen2.5-7B-Instruct --n 50
+& $py scripts\timing_control.py --model mistralai/Mistral-7B-Instruct-v0.3 --n 50
+```
+
+**Row 5c**, Qwen3-4B: tune first, then share the setting as for the other models, then run the cell:
+```powershell
+& $py search\search_optuna.py --model Qwen/Qwen3-4B --relay text  --mode light --inherit Qwen/Qwen2.5-7B-Instruct
+& $py search\search_optuna.py --model Qwen/Qwen3-4B --relay cache --mode light --inherit Qwen/Qwen2.5-7B-Instruct
+# then set text = cache in configs\frozen\Qwen3-4B.json (keep a .before_share.bak), as done for Mistral and Qwen3-8B
+& $py scripts\run_matrix.py --cell chain_qwen3_4b_hotpot
+```
+
+**Row 5d:**
+```powershell
+& $py scripts\run_matrix.py --cell think_lite_qwen3_8b_hotpot
 ```
 
 **Row 2:**
