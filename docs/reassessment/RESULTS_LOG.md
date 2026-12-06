@@ -21,6 +21,179 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-010 Qwen3-8B chain, HotpotQA, protocol v2 matrix cell (n=300)
+
+**Run:** cell `chain_qwen3_8b_hotpot`, 6 Dec 2026 07:59–15:06, machine A,
+worktree `LAKV_wt\matrix-runner` at commit `6d54d12`.
+
+```
+python scripts\run_matrix.py --cell chain_qwen3_8b_hotpot
+```
+
+- Rows: `results\matrix\chain_qwen3_8b_hotpot\<arm>.jsonl`.
+- Per-question logs: `logs\run_condition\Qwen3-8B_a82fd5\hotpotqa_*_b1_tok128_seed0.jsonl`.
+
+**Settings** (frozen, `configs\frozen\Qwen3-8B.json`):
+- template `v2_neutral_b`, `max_new_tokens` 128 for every agent, few-shot 0;
+- non-thinking mode, greedy decoding, seed 0;
+- receivers see no passages (`A_nopass`), so the passages reach them only
+  through the relay;
+- test split = questions 0–299;
+- wrong-arm donors from questions 300–399, length-matched within 5%.
+
+| Arm | Scored | Accuracy as scored [95% CI] | Limit hits counted as wrong | Any-agent limit hits | Hits per agent (Reasoner / Verifier / Finalizer) |
+|---|---|---|---|---|---|
+| real (cache) | 300 | 60.7 [55.0, 66.3] | 33.7 | 139 | 129 / 55 / 0 |
+| real@text | 300 | 54.0 [48.3, 59.7] | 29.0 | 151 | 129 / 56 / 0 |
+| none | 300 | 20.3 [16.0, 25.0] | 9.0 | 200 | 129 / 142 / 0 |
+| wrong | 287 | 15.3 [11.5, 19.5] | 10.1 | 134 | 129 / 10 / 1 |
+| zeroed | 300 | 20.3 [15.7, 25.0] | 9.3 | 177 | 129 / 102 / 0 |
+| random | 300 | 0.0 [0.0, 0.0] | 0.0 | 293 | 129 / 233 / 245 |
+
+**Paired statistics** (`harness/stats.py`):
+- exact McNemar test and paired bootstrap, 10,000 resamples, seed 0;
+- Holm over the 5 arm-vs-real comparisons of each view (the
+  `make_tables.py` convention);
+- wrong vs none is secondary, so it gets no Holm.
+
+| Comparison | View | n | Accuracy | First-only / second-only | Exact p | Holm p | Δ [95% CI] |
+|---|---|---|---|---|---|---|---|
+| real vs real@text | as scored | 300 | 60.7 vs 54.0 | 32 / 12 | 0.0037 | 0.0037 | +6.7 [+2.7, +11.0] |
+| real vs real@text | hits as wrong | 300 | 33.7 vs 29.0 | 23 / 9 | 0.020 | 0.020 | +4.7 [+1.0, +8.3] |
+| real vs real@text | hits excluded | 142 | 64.1 vs 58.5 | 13 / 5 | 0.096 | 0.096 | +5.6 [0.0, +11.3] |
+| real vs none | as scored | 300 | 60.7 vs 20.3 | 129 / 8 | 3e-29 | 9e-29 | +40.3 [+34.0, +46.3] |
+| real vs wrong | as scored | 287 | 60.6 vs 15.3 | 134 / 4 | 9e-35 | 3e-34 | +45.3 [+39.4, +51.6] |
+| real vs zeroed | as scored | 300 | 60.7 vs 20.3 | 130 / 9 | 1e-28 | 3e-28 | +40.3 [+34.0, +46.3] |
+| real vs random | as scored | 300 | 60.7 vs 0.0 | 182 / 0 | 3e-55 | 2e-54 | +60.7 [+55.0, +66.0] |
+| wrong vs none | as scored | 287 | 15.3 vs 18.8 | 3 / 13 | 0.021 | — | −3.5 [−6.3, −1.0] |
+| wrong vs none | hits as wrong | 287 | 10.1 vs 8.7 | 12 / 8 | 0.50 | — | +1.4 [−1.7, +4.5] |
+| wrong vs none | hits excluded | 94 | 20.2 vs 25.5 | 2 / 7 | 0.18 | — | −5.3 [−11.7, 0.0] |
+
+**Integrity checks:**
+- All six arms have 300 rows, from git commit `6d54d12`, with identical
+  params apart from `arm`.
+- Accuracies recomputed from the per-question logs match the matrix files.
+  The logs count the 13 unscored wrong rows as 0, which gives 14.7 instead
+  of 15.3.
+- 13 wrong rows are unscored because no donor was within 5% length: qids
+  7, 13, 27, 44, 92, 99, 178, 199, 222, 239, 251, 276, 285.
+- Garbage scan of final answers (CJK, 5-fold word repeats, runs of 10
+  identical characters):
+  - real, text, none, wrong and zeroed: 0;
+  - random: 44, plus 3 empty. Random outputs are code and punctuation
+    fragments (e.g. "```", "_opcodeopyright ticking…"), so its 0% is real
+    output, not a scoring bug.
+- The Reasoner hits the 128-token limit on the **same 129 questions in
+  every arm**. That is expected, because hop 0 runs before any relay is
+  substituted. But it means **43% of Reasoner outputs are cut off** at the
+  frozen budget. The Finalizer never hits the limit, except in random and
+  once in wrong.
+- **Zeroed vs none:** identical final prediction on 200 of 300 questions;
+  57 right in both, 4 right only in zeroed, 4 right only in none.
+- Zeroed and random replace only the relayed cache, not the receiver's own
+  prompt (code reading, `docs/AUDIT_ARM_REPLACEMENT.md`, branch
+  `exp/rlm-v2`). Audit logs show `mode: zeroed` at agents 1 and 2.
+
+**Interpretation:**
+1. The real relay carries the question's information on Qwen3-8B too:
+   +40 points over none. This replicates Qwen2.5 (56.7 vs 18.3) and
+   Mistral (49.3 vs 21.7) under protocol v2.
+2. **A zeroed cache behaves like no cache on Qwen3-8B** (20.3 vs 20.3,
+   mostly identical predictions). On Qwen2.5 and Mistral zeroed gives 0.0.
+   This is a third, independent confirmation that Qwen3 is insensitive to
+   zero keys (R-006, R-007, Finding 15). It is the cleanest version so
+   far: the zeroed arm leaves the receiver exactly at the no-relay level.
+3. Cache beats the message-style text baseline: +6.7 as scored, Holm
+   0.0037. The gap shrinks to +4.7 with hits counted as wrong and is not
+   significant with hits excluded. On Qwen2.5 and Mistral the same kind of
+   gap vanished in the content-matched (B1) check, so treat this as format
+   until `b1_qwen3_8b` runs.
+4. Wrong vs none depends on the view (p=0.021 as scored, 0.50 with hits as
+   wrong). No stable claim.
+
+**Does not show:**
+- How results change at a larger token budget. With 43% of Reasoner outputs
+  truncated, the 512-token control (PLAN_JAN4 §2) must run before these
+  numbers are final.
+- Thinking mode.
+- Any latency claim.
+
+**Paper status:** ARR resubmission main table (Qwen3-8B row), reported in
+both limit-hit views, pending the 512-token control and `b1_qwen3_8b`.
+
+---
+
+## R-009 Protocol v2 matrix cells, 1–5 Dec 2026 (recomputed 6 Dec from the raw rows)
+
+All cells come from `LAKV_wt\matrix-runner\results\matrix\` (fan-in
+diagnostic: `LAKV_wt\audit_checks\results\matrix\`).
+
+Common settings:
+- n=300 unless noted;
+- receivers see no passages;
+- frozen settings per model: Qwen2.5 c/448; Mistral and Qwen3-8B b/128.
+
+Numbers are **as scored**, with exact McNemar p, **not Holm-adjusted**.
+For per-cell narrative, audits and the hits-as-wrong view, see the Google
+Doc "Causal Audit Results 2".
+
+| Cell | real | real@text (p vs real) | none | wrong (n) | zeroed | random | wrong vs none p |
+|---|---|---|---|---|---|---|---|
+| chain_qwen25_hotpot | 56.7 | 52.7 (0.065) | 18.3 | 16.9 (284) | 0.0 | 0.0 | 0.80 |
+| chain_qwen25_2wiki | 45.0 | 42.7 (0.25) | 21.0 | 24.7 (296) | 1.0* | 0.0 | 0.13 |
+| chain_mistral_hotpot | 49.3 | 41.7 (0.0008) | 21.7 | 20.2 (287) | 0.0 | 0.0 | 0.81 |
+| fanin_qwen25_hotpot | 35.3 | 48.7 (<0.0001) | 19.3 | 13.0 (284) | 0.3 | 0.0 | 0.0125 |
+| fanin_mistral_hotpot | 28.7 | 30.7 (0.46) | 24.0 | 17.0 (283) | 0.0 | 0.0 | 0.0009 |
+
+\* 0.3 with limit hits counted as wrong (the Google Doc's view).
+
+Content-matched (B1) cells. The text arm carries the same stream the cache
+holds:
+
+| Cell | real | real@text | real vs text (only-real / only-text, p) | wrong | wrong@text | wrong vs wrong@text |
+|---|---|---|---|---|---|---|
+| b1_qwen25 | 56.7 | 56.3 | 3 / 2, p=1.0 | 16.8 | 16.8 | 0 discordant |
+| b1_qwen25_2wiki | 45.0 | 45.3 | 0 / 1, p=1.0 | 23.6 | 24.2 | 0 / 2, p=0.5 |
+| b1_mistral | 49.3 | 49.3 | 2 / 2, p=1.0 | 20.4 | 20.4 | 0 discordant |
+
+Other cells:
+- **b5_fanin_iso_qwen25** (n=100): no arm differs from real (all p ≥ 0.22).
+- **fanin_diag_qwen25** (n=100): real 38.0 vs `fanin_text_ids` 49.0,
+  p=0.027.
+- **deleg_qwen25_hotpot:** all arms are at the no-relay level.
+  - As scored: real 16.7, text 21.0 (p=0.041), none 19.3, wrong 16.5,
+    zeroed 14.3.
+  - Hits as wrong: 15.3, 18.3 (p=0.15), 17.7, 15.4, 13.0.
+  - The random arm stopped at 25 rows.
+- **longctx_pilot_qwen25** (n=50): real 74.0 vs none 50.0, p=0.0118. The
+  article-cluster CI for the difference is [0, +50]. The wrong arm has only
+  25 rows.
+
+**Integrity:** every number above was recomputed from the jsonl rows on
+6 Dec and matches the Google Doc, apart from the view noted for 2Wiki
+zeroed. In chain_mistral_hotpot the first two agents hit the 128-token limit
+on 122 of 300 real questions.
+
+**Interpretation:**
+1. When text carries the same material, cache and text are tied on both
+   models and both datasets (B1). The message-style gaps are format, not
+   channel.
+2. In the chain, wrong ≈ none on Qwen2.5 and Mistral.
+3. In fan-in, wrong < none on both models.
+4. The Qwen2.5 fan-in loss comes from merging separate caches
+   (`docs/FANIN_GAP.md`). Mistral shows no significant fan-in gap.
+5. The delegation cell had no power (design problem). Do not report it as a
+   null.
+
+**Does not show:** latency; thinking mode; Holm-adjusted families (run
+`scripts/make_tables.py`); any result at a token budget other than the
+frozen one.
+
+**Paper status:** ARR resubmission main and secondary tables. See
+`docs/plans/PLAN_JAN4_ARR_RESUBMISSION.md`.
+
+---
+
 ## R-008 Findings 7 and 8 re-checked under masking (CPU, from the R-004–R-006 runs)
 
 No new GPU run. Recomputed from the three `results/mask_vs_zero/` runs (same

@@ -7,6 +7,55 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-06: two papers, two plans; Qwen3-8B chain cell logged
+
+**Decision (user): the work splits into two separate papers.**
+- **ARR resubmission, deadline 4 Jan 2027:** the protocol v2 matrix,
+  B1 content-matched checks, the 512-token control, and what to claim.
+  Plan: `docs/plans/PLAN_JAN4_ARR_RESUBMISSION.md`.
+- **Paper 2, not for 4 Jan:** receiver-aware tier scoring, fan-in merge
+  fixes, redesigned RLM delegation. Plan:
+  `docs/plans/PLAN_PAPER2_RECEIVER_AWARE_RELAY.md`.
+- Keep them apart. Paper-2 experiments do not go into the ARR paper.
+- Open: when paper 2 gets GPU time. By default after the 4 Jan queue.
+
+**Results logged:**
+- R-010: Qwen3-8B chain cell, finished 6 Dec 15:06.
+- R-009: all other matrix cells, recomputed from the raw rows.
+
+**Corrections to earlier statements in this session:**
+- **The "zeroed/random may wipe the receiver's prompt" caveat does not
+  apply to this pipeline.**
+  - `docs/AUDIT_ARM_REPLACEMENT.md` (branch `exp/rlm-v2`, code reading)
+    shows they replace only the relayed cache.
+  - Finding 17 is specific to the C2C audit script.
+  - The Google Doc's open caveat on this can be closed.
+- I first said Mistral and Qwen3-8B tuning had not run. That was based on a
+  3 Dec doc; both are done and frozen (b/128 each).
+- A hypothesis that the `/est_bytes_norm` term in the calibration score lets
+  effective rank dominate the tiers was **checked and is false**. On all
+  three HotpotQA profiles, the drop set equals the bottom 30% by A·(1−V).
+
+**Interpretation of the Qwen3-8B cell (R-010):**
+- Zeroed equals none (20.3 vs 20.3, same prediction on 200/300). This is the
+  third independent sign that Qwen3 ignores zero keys.
+- The real vs message-style text gap (+6.7, Holm 0.0037) should be treated
+  as format until `b1_qwen3_8b` runs.
+
+**Truncation risk:**
+- The Reasoner is cut off at 128 tokens on 129/300 questions (Qwen3-8B)
+  and on a similar share for Mistral.
+- The 512-token control is now the first run in the 4 Jan plan, with its
+  decision rule written before the run.
+
+**Relay gate (C1) parked for 4 Jan:**
+- The per-question oracle choosing cache or text gains only +3.3 to +4.0
+  points over the best fixed policy (in-sample upper bound).
+- The pre-registered kill criterion is ≥ 3 points, so a real gate is
+  unlikely to pass.
+
+---
+
 ## 2026-11-26 (later): committed; gate built; Findings 7/8 withdrawn
 
 **Decisions (user: "lets do all this")**
