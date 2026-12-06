@@ -7,6 +7,20 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-07: fan-in screen GO; right-aligning the children fixes the fan-in loss (R-013)
+
+- The screen passed its gate: replay and concat are exact.
+- **Right-aligned** positions, with no extra tokens, recover the full 15-point gap to text on Qwen2.5 (n=100,
+  Holm 0.013). This revises `docs/FANIN_GAP.md`: the loss is position, not cache independence.
+- Re-encoding the conclusions also reaches text level, but does not beat it.
+- Bias over-corrects at +4.
+- **Decision:** run the n=300 confirmation on Qwen2.5 and Mistral (cells added, `bce5ce3`). Primary and Mistral
+  no-harm rules are pre-registered in R-013.
+- **Open for the paper:** why distant blocks are under-read (RoPE decay?). Do 3-4 children make it worse? Cite
+  Parallel Context Windows, APE and 2611.06397 for the position and recency link.
+
+---
+
 ## 2026-12-06 (evening): CPU work while the GPU runs
 
 All on `exp/matrix-runner`, CPU-tested:

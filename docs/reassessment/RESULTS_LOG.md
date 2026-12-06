@@ -21,6 +21,102 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-013 Fan-in merge screen: the "last child is read" loss is position, and right-aligning the children removes it (Qwen2.5, n=100)
+
+**Run:** cell `p2_fanin_merge_qwen25` (7 Dec 2026), worktree `LAKV_wt\paper2-fanin`, branch `paper2/fanin-merge`
+(code `0e85ada`, built on `exp/rlm-v2`, protocol v2).
+```
+python scripts\run_matrix.py --cell p2_fanin_merge_qwen25
+```
+- Rows: `results\matrix\p2_fanin_merge_qwen25\<arm>.jsonl`.
+- Logs: `logs\run_condition\Qwen2.5-7B-Instruct_0311af\hotpotqa_fanin_*_b1_explicit_tok448_seed0.jsonl`.
+- Settings: HotpotQA test questions 0-99, two children (5 passages each), the aggregator sees no passages, frozen
+  c/448.
+- The merge arms reuse the real arm's logged children, with caches rebuilt by exact replay, so only the merge
+  differs between arms.
+
+| Arm | What reaches the aggregator | Accuracy [95% CI] | Refusals | Aggregator prefill tokens | Relayed cache |
+|---|---|---|---|---|---|
+| real | both caches, concatenated, child 1 shifted after child 0 | 38.0 [29, 48] | 19 | 119 | 1,984 |
+| merge_concat (gate) | the same, rebuilt | 38.0 | 19 | 119 | 1,984 |
+| real@text | the children's output texts only, no cache | 53.0 [43, 63] | 5 | 330 | 0 |
+| **merge_right_aligned** | the same caches, each child's keys rotated so its last token sits just before the aggregator (positions overlap) | **53.0 [43, 63]** | 8 | **119** | 1,984 |
+| merge_reencode | the concat cache, plus the outputs re-encoded after it | 53.0 [43, 63] | 5 | 330 | 1,984 |
+| merge_reencode_evidence | prompt caches only, plus the outputs re-encoded | 51.0 [41, 61] | 3 | 330 | 1,785 |
+| merge_bias_b1 | concat, +1 logit on child 0's block | 48.0 | 7 | 119 | 1,984 |
+| merge_bias_b2 | concat, +2 | 51.0 | 2 | 119 | 1,984 |
+| merge_bias_b4 | concat, +4 | 33.0 | 5 | 119 | 1,984 |
+
+**Paired statistics:** exact McNemar, paired bootstrap (10,000 resamples, seed 0), Holm over the six strategies
+against real, as pre-registered in `docs/paper2/FRAMEWORK.md` §5.
+
+| Strategy vs real | Strategy-only / real-only | p | Holm p | Δ [95% CI] |
+|---|---|---|---|---|
+| right_aligned | 19 / 4 | 0.0026 | **0.013** | +15.0 [+6, +24] |
+| reencode | 18 / 3 | 0.0015 | **0.0089** | +15.0 [+7, +24] |
+| reencode_evidence | 18 / 5 | 0.011 | **0.043** | +13.0 [+4, +22] |
+| bias_b1 | 13 / 3 | 0.021 | 0.058 | +10.0 [+3, +18] |
+| bias_b2 | 20 / 7 | 0.019 | 0.058 | +13.0 [+3, +23] |
+| bias_b4 | 18 / 23 | 0.53 | 0.53 | −5.0 [−18, +8] |
+
+Against real@text (unadjusted): right_aligned 7/7, p=1.0; reencode 4/4, p=1.0; reencode_evidence 3/5, p=0.73;
+real 4/19, p=0.0026.
+
+**Accuracy by which child wrote the gold answer.** Groups come from the real arm's child outputs, normalised
+substring match: child 0 only 31, child 1 only 27, both 16, neither 14, yes/no 12.
+
+| Arm | Child 0 only | Child 1 only | Both | Neither | Yes/no |
+|---|---|---|---|---|---|
+| real | **12.9** | 48.1 | 75.0 | 0.0 | 75.0 |
+| real@text | 67.7 | 44.4 | 75.0 | 0.0 | 66.7 |
+| **right_aligned** | **64.5** | 48.1 | 75.0 | 0.0 | 66.7 |
+| reencode | 61.3 | 51.9 | 75.0 | 0.0 | 66.7 |
+| reencode_evidence | 61.3 | 51.9 | 68.8 | 0.0 | 58.3 |
+| bias_b2 | 61.3 | 44.4 | 75.0 | 7.1 | 58.3 |
+| bias_b4 | 48.4 | **11.1** | 50.0 | 7.1 | 50.0 |
+
+**Integrity checks:**
+- **Gate passed.** merge_concat's aggregator generated ids are identical to real's on 100/100 questions, and so are
+  the children's records. The replay is exact.
+- **Reproducible.** The real arm here gives the same predictions as the real arm of the earlier
+  `fanin_qwen25_hotpot` cell (`matrix-runner`) on the same 100 questions, 100/100.
+- Garbage scan of final answers (CJK, repeats, character runs): 0 in every arm.
+- Limit hits: 1 per arm, 2 in bias_b4.
+- Arm order in the cell: real, merge_concat, real@text, then the strategies. About 7 s per question each.
+
+**Interpretation:**
+1. **The fan-in loss is about position.** Right-aligning only changes RoPE positions: no extra tokens, no extra
+   compute. It recovers the whole 15-point gap to text, and on child-0-only questions it lifts accuracy from 12.9 to
+   64.5 without losing child-1-only questions (48.1 = 48.1).
+   - This **revises** the `docs/FANIN_GAP.md` verdict ("mostly a limitation of merging independent caches"). That
+     verdict was built on the order reversal, which moved the problem rather than removing it.
+   - What the aggregator under-reads is the block **far from it in position**. Independence is not needed to explain
+     the loss.
+2. **Cost.**
+   - Right-aligned matches text (53 = 53) while the aggregator prefills 119 tokens instead of 330, and the children's
+     2k-token caches are reused, not recomputed.
+   - Re-encoding the conclusions reaches the same 53 at the text arm's prefill cost. It does not beat text, so at
+     n=100 the relayed evidence adds nothing beyond the conclusions.
+3. **Bias works at moderate strength and over-corrects at +4.** At +4 the child-1-only questions fall from 48.1 to
+   11.1, the mirror image of the original loss. Neither b1 nor b2 survives Holm.
+
+**Does not show:**
+- n=300 (n=100 gives about ±10-point CIs).
+- Any second model. Mistral fan-in showed no cache/text gap at n=300, so it is the test that the fix does no harm.
+- More than two children.
+- Why the model under-reads distant blocks (RoPE long-range decay is the obvious candidate; not measured).
+- Latency.
+
+**Paper status:** the go/no-go rule passed (PLAN_JAN4 row 3). Contribution 3 becomes diagnosis plus fix, pending the
+n=300 confirmation cells `p2_fanin_merge_qwen25_n300` and `p2_fanin_merge_mistral_n300` (`paper2/fanin-merge`
+`bce5ce3`).
+
+**Pre-registered for the confirmation:**
+- Primary: right_aligned vs real on Qwen2.5, Holm over {right_aligned, reencode}.
+- Mistral: right_aligned no worse than real by more than 3 points.
+
+---
+
 ## R-012 Mistral chain: wrong vs none differs between protocols on the same questions (CPU, from saved rows)
 
 No new GPU run. Questions 0-99 of HotpotQA, hidden chain (receivers see no passages), Mistral-7B-v0.3.

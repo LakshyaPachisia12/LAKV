@@ -154,9 +154,21 @@ cd C:\Users\Student5\Projects\LAKV_wt\paper2-fanin
 & $py scripts\run_matrix.py --cell p2_fanin_merge_qwen25
 ```
 
-**Row 4** (only if go): the n=300 and Mistral cells are written after the screen. Mistral's frozen settings exist only
-in the matrix-runner worktree (untracked), so copy `configs\frozen\Mistral-7B-Instruct-v0.3.json` into `paper2-fanin`
-first.
+**Row 3 result (7 Dec): GO** (RESULTS_LOG R-013).
+- The gate passed: concat = real on 100/100 questions.
+- `merge_right_aligned` 53 vs real 38, Holm 0.013, equal to text (53). It is a positions-only fix, with no extra
+  tokens.
+- `merge_reencode` also 53 (Holm 0.0089).
+
+**Row 4** (cells ready, `paper2/fanin-merge` `bce5ce3`; Mistral's frozen file is copied in):
+```powershell
+cd C:\Users\Student5\Projects\LAKV_wt\paper2-fanin
+python scripts\run_matrix.py --cell p2_fanin_merge_qwen25_n300
+python scripts\run_matrix.py --cell p2_fanin_merge_mistral_n300
+```
+About 3 h each. Pre-registered:
+- primary: right_aligned vs real on Qwen2.5, Holm over {right_aligned, reencode};
+- Mistral: right_aligned no worse than real by more than 3 points.
 
 **Row 5.** Six runs: three models x two conditions. Start with one and check the time:
 ```powershell
