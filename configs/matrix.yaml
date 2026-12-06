@@ -66,6 +66,11 @@ cells:
   # tokens. Decision rule (set before the run): if real at 512 differs from real at 128 by >= 5 points on the same
   # questions, rerun these models' cells at the larger budget; otherwise keep 128 and report this control.
   - {id: ctrl512_mistral_hotpot, tier: 2, model: mistral, layout: chain, dataset: hotpotqa, n: 100, arms: [real, real@text], est_hours: 1.0, overrides: {max_new_tokens: 512}}
+  # Same control, none and wrong arms (separate cell so it never interferes with ctrl512_mistral_hotpot). On the same
+  # qids 0-99, Mistral's wrong vs none was 14.6 vs 23.6 under the old protocol at 512 tokens, but 22.1 vs 22.1 under v2 at
+  # 128 tokens (45/100 wrong-arm questions hit the limit). This decides whether "wrong ~ none in the chain" is robust to the
+  # budget or a truncation effect.
+  - {id: ctrl512_mistral_hotpot_audit, tier: 2, model: mistral, layout: chain, dataset: hotpotqa, n: 100, arms: [none, wrong], est_hours: 1.5, overrides: {max_new_tokens: 512}}
   - {id: ctrl512_qwen3_8b_hotpot, tier: 2, model: qwen3_8b, layout: chain, dataset: hotpotqa, n: 100, arms: [real, real@text], est_hours: 1.1, overrides: {max_new_tokens: 512}}
   # Reduced thinking-mode cell (PLAN_JAN4 row 5d): answers the reviewer point "Qwen3 only in non-thinking mode" at about a
   # fifth of chain_qwen3_8b_hotpot_think's cost. Same first 100 test questions; thinking on, 2048 tokens, real and none.
