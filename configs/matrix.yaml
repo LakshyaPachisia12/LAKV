@@ -61,6 +61,12 @@ cells:
   - {id: chain_qwen3_8b_2wiki_think, tier: 1, model: qwen3_8b, layout: chain, dataset: 2wiki, n: 200, arms: *core, est_hours: 29, overrides: {thinking: true, max_new_tokens: 2048}}
 
   # ---------- Tier 2: reviewer controls, fan-in, delegation ----------
+  # Truncation control (docs/plans/PLAN_JAN4_ARR_RESUBMISSION.md section 3, row 1). Frozen b/128 cuts off the Reasoner on
+  # 41-46% of questions for these two models. Same first 100 test questions as the n=300 chain cells, every agent at 512
+  # tokens. Decision rule (set before the run): if real at 512 differs from real at 128 by >= 5 points on the same
+  # questions, rerun these models' cells at the larger budget; otherwise keep 128 and report this control.
+  - {id: ctrl512_mistral_hotpot, tier: 2, model: mistral, layout: chain, dataset: hotpotqa, n: 100, arms: [real, real@text], est_hours: 1.0, overrides: {max_new_tokens: 512}}
+  - {id: ctrl512_qwen3_8b_hotpot, tier: 2, model: qwen3_8b, layout: chain, dataset: hotpotqa, n: 100, arms: [real, real@text], est_hours: 1.1, overrides: {max_new_tokens: 512}}
   - {id: b1_qwen25, tier: 2, model: qwen25, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 3.2, overrides: {content_matched: true}}
   - {id: b1_mistral, tier: 2, model: mistral, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 3.1, overrides: {content_matched: true}}
   - {id: b1_qwen3_8b, tier: 2, model: qwen3_8b, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 3.5, overrides: {content_matched: true}}
