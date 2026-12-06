@@ -67,7 +67,7 @@ def run_fanin_plan(plan: ConditionPlan, params: Dict[str, object], question_ids:
     pipe = RecursiveKVPipeline(context.model, context.tokenizer, config, device=context.device)
     run_info = collect_run_info(context.model, switches, pipe)
 
-    saved_children = load_saved_children(plan, question_ids, seed, context) if plan.fanin.token_stream else None
+    saved_children = load_saved_children(plan, question_ids, seed, context) if plan.fanin.uses_saved_children else None
     log_path = condition_log_path(plan, seed, context.log_root)
     results = []
     for qid in question_ids:
@@ -96,7 +96,7 @@ def load_saved_children(plan: ConditionPlan, question_ids: Sequence[int], seed: 
 
 def run_fanin_question(pipe: RecursiveKVPipeline, plan: ConditionPlan, context: RunContext, qid: int,
                        donor_sources: dict, saved_children: Optional[dict] = None) -> dict:
-    """Run one question and return its log row. saved_children is set only for fanin_text_ids."""
+    """Run one question and return its log row. saved_children is set only for fanin_text_ids and the merge arms."""
     sample = context.data[qid]
     question = sample["question"]
     row = {"qid": qid, "config": plan.config_name, "question_key": question_key(question), "question": question,
@@ -108,6 +108,8 @@ def run_fanin_question(pipe: RecursiveKVPipeline, plan: ConditionPlan, context: 
     try:
         if saved_children is None:
             result = pipe.run(question, sample["passages"])
+        elif saved_children[qid] is not None and plan.fanin.merge is not None:
+            result = pipe.run_merge_from_saved(question, saved_children[qid], plan.fanin.merge, plan.fanin.merge_bias)
         elif saved_children[qid] is not None:
             result = pipe.run_from_stream(question, saved_children[qid])
         else:

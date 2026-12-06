@@ -83,6 +83,11 @@ cells:
   - {id: deleg2_mistral_hotpot, tier: 3, optional: true, model: mistral, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: *deleg2_arms, est_hours: 4.5}
   - {id: deleg_mistral_hotpot, tier: 3, model: mistral, layout: delegation, dataset: hotpotqa, n: 300, arms: *core, est_hours: 14.5}
 
+  # ---------- Tier 4: paper 2 (NOT the ARR resubmission; docs/paper2/FRAMEWORK.md) ----------
+  # Fan-in merge strategies on the real arm's saved children (exact replay). Arm order matters: real first (the merge
+  # arms read its log), merge_concat second (must match real on every question, else stop and debug).
+  - {id: p2_fanin_merge_qwen25, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 100, arms: [real, merge_concat, real@text, merge_right_aligned, merge_reencode, merge_reencode_evidence, merge_bias_b1, merge_bias_b2, merge_bias_b4], est_hours: 1.5}
+
 # Grid sweeps live in configs/grids/ (C1 dose curve, C2 graded need).
 grids:
   - {file: configs/grids/c1_dose_qwen25.yaml, machine: A, tier: 3, est_hours: 4.7}

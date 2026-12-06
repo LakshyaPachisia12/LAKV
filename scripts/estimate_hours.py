@@ -104,6 +104,14 @@ FANIN_ARM_KINDS = {
     "shift_control": "real",
     "reverse_merge": "real",
     "fanin_text_ids": "real",
+    # paper 2 merge arms: no child is generated again (exact replay), so "real" over-estimates them (conservative).
+    "merge_concat": "real",
+    "merge_right_aligned": "real",
+    "merge_reencode": "real",
+    "merge_reencode_evidence": "real",
+    "merge_bias_b1": "real",
+    "merge_bias_b2": "real",
+    "merge_bias_b4": "real",
 }
 CACHE_KINDS = ("real", "none", "wrong", "zeroed", "random")
 

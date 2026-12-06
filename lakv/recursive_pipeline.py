@@ -137,6 +137,46 @@ def neutral_aggregator_prompt(wording: str) -> str:
     return NEUTRAL_AGGREGATOR_PROMPTS[wording]
 
 
+# paper 2 (docs/paper2/FRAMEWORK.md): how the children's caches reach the aggregator.
+#   concat             the real arm's merge (child 0 at 0.., child 1 shifted after it). Must reproduce the real arm.
+#   right_aligned      same slots, but each child's keys are rotated so its LAST token sits right before the
+#                      aggregator: every child is equally recent (positions overlap across children, as in
+#                      Parallel Context Windows). Tests whether the "last child is read" effect is recency.
+#   reencode           concat cache, plus the children's output texts written into the aggregator's message (the
+#                      text arm's format). Those tokens are encoded after the cache, so they attend to BOTH children:
+#                      a short re-read that a stream of independently built caches never gets.
+#   reencode_evidence  as reencode, but each child's cache is cut to its prompt (system, passages, question): the
+#                      evidence is relayed as KV, the conclusions as re-encoded text.
+#   block_bias         concat, with `bias` added to the attention logits of every child block except the last
+#                      (lakv/span_mask.py, all layers): a direct correction of the recency weighting.
+MERGE_STRATEGIES = ("concat", "right_aligned", "reencode", "reencode_evidence", "block_bias")
+
+
+def right_aligned_extra_shifts(lengths: List[int]) -> List[int]:
+    """extra_shifts for merge_child_kv that put child c at positions T-L_c .. T-1 (T = sum of lengths).
+
+    merge_child_kv shifts child c by cumulative_c (0 for child 0) plus extra_c, so extra_c = T - L_c - cumulative_c."""
+    total = sum(lengths)
+    shifts, cumulative = [], 0
+    for length in lengths:
+        shifts.append(total - length - cumulative)
+        cumulative += length
+    return shifts
+
+
+def slice_kv(kv: tuple, end: int) -> tuple:
+    """The first `end` slots of every layer's K and V."""
+    return tuple((k[:, :, :end, :], v[:, :, :end, :]) for (k, v) in kv)
+
+
+def block_bias_spans(lengths: List[int], bias: float, n_layers: int) -> Dict[int, tuple]:
+    """relay_span_mask spec: `bias` on the key slots of every child block but the last, in every layer."""
+    end = sum(lengths[:-1])
+    if end == 0 or bias == 0.0:
+        return {}
+    return {layer: (0, end, float(bias)) for layer in range(n_layers)}
+
+
 def format_passage(title: str, sentences: List[str]) -> str:
     return f"[{title}] " + " ".join(sentences)
 
@@ -872,6 +912,73 @@ class RecursiveKVPipeline:
                                          self.config.aggregator_max_new_tokens))
         return RecursiveRunResult(answer=answer, child_texts=[child["output"] for child in children],
                                   hop_stats=[], confidence=confidence, agents=agents)
+
+    # ── paper 2: merge strategies on the real arm's saved children ────────────
+    #
+    # docs/paper2/FRAMEWORK.md. Each strategy changes ONLY how the children's caches reach the aggregator. The
+    # children are not generated again: their caches are rebuilt from the real arm's logged ids by replaying the exact
+    # forward calls that built them (child_forward_calls + rebuild_cache, the same replay the on-demand donor pool
+    # checksums), so every strategy sees bit-identical child content and "concat" must reproduce the real arm.
+
+    def rebuild_child_kv(self, child: dict) -> tuple:
+        """A child's relayed cache, rebuilt from its logged prompt_ids and gen_ids by replaying its forward calls."""
+        from lakv.donor_traces import rebuild_cache
+        turn = ChildTurn(kv=None, text=child.get("output", ""), prompt_ids=list(child["prompt_ids"]),
+                         gen_ids=list(child["gen_ids"]))
+        return rebuild_cache(self.model, self.child_forward_calls(turn), self.device)
+
+    def run_merge_from_saved(self, question: str, children: List[dict], strategy: str,
+                             bias: float = 0.0) -> RecursiveRunResult:
+        """The aggregator's turn after merging the saved children's caches with `strategy` (MERGE_STRATEGIES)."""
+        if strategy not in MERGE_STRATEGIES:
+            raise ValueError(f"unknown merge strategy {strategy!r} (have {MERGE_STRATEGIES})")
+        switches = self.config.switches
+        if not (switches.fix_d3 and switches.fix_d1_hop0):
+            raise ValueError("merge strategies replay the children's caches, which needs fix_d3 and fix_d1_hop0")
+        if self.config.aggregator_sees_passages:
+            raise ValueError("merge strategies are defined for an aggregator that sees no passages")
+        kvs = [self.rebuild_child_kv(child) for child in children]
+        if strategy == "reencode_evidence":
+            kvs = [slice_kv(kv, len(child["prompt_ids"])) for kv, child in zip(kvs, children)]
+        lengths = [int(kv[0][0].shape[2]) for kv in kvs]
+        extra = right_aligned_extra_shifts(lengths) if strategy == "right_aligned" else None
+        merged = self.merge_child_kv(kvs, rope_theta=self._get_rope_theta(), extra_shifts=extra)
+
+        findings = None
+        if strategy in ("reencode", "reencode_evidence"):
+            findings = [child.get("output", "") for child in children]
+        layer_spans = None
+        if strategy == "block_bias":
+            layer_spans = block_bias_spans(lengths, bias, self.model.config.num_hidden_layers)
+
+        from lakv.span_mask import relay_span_mask
+        with relay_span_mask(self.model, layer_spans):
+            decoded, prompt_ids = self._aggregate_with_findings(question, merged, findings)
+        answer = self.tokenizer.decode(decoded.gen_ids, skip_special_tokens=True)
+        confidence = stats_from_logits(decoded.scores) if self.config.capture_confidence else None
+        agents = [dict(child) for child in children]
+        agents.append(self._agent_record(len(children), "aggregator", prompt_ids[0].tolist(), decoded.gen_ids,
+                                         answer, sum(lengths), self.config.aggregator_max_new_tokens))
+        merge_log = {"mode": "merge", "strategy": strategy, "bias": bias if strategy == "block_bias" else None,
+                     "child_cache_lens": lengths, "extra_shifts": extra,
+                     "reencoded_findings": findings is not None}
+        return RecursiveRunResult(answer=answer, child_texts=[child.get("output", "") for child in children],
+                                  hop_stats=[], audit_logs=[merge_log], confidence=confidence, agents=agents)
+
+    def _aggregate_with_findings(self, question: str, merged_kv: tuple, findings: Optional[List[str]]
+                                 ) -> Tuple[Decoded, torch.Tensor]:
+        """The kv-arm aggregator turn (as _aggregate_v2 builds it after a cache), optionally with the children's texts
+        written into its message the way the text arm writes them. With findings, those tokens are encoded fresh
+        AFTER the merged cache, so they attend to every child's cache."""
+        if findings is None:
+            user_content = f"Question: {question}"
+        else:
+            listed = "\n\n".join(f"Sub-agent {i}: {self._relayed_text(t)}" for i, t in enumerate(findings))
+            user_content = f"{listed}\n\nQuestion: {question}"
+        input_ids = self._build_prompt_ids(self._aggregator_system_prompt(), user_content)
+        input_ids = self._without_leading_bos(input_ids)
+        return (self._decode_primed(input_ids, merged_kv, self.config.aggregator_max_new_tokens,
+                                    self.config.capture_confidence), input_ids)
 
     def _agent_record(self, index: int, role: str, prompt_ids: List[int], gen_ids: List[int], output: str,
                       relayed_cache_len: int, max_new_tokens: int) -> dict:

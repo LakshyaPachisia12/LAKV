@@ -7,7 +7,7 @@ The fan-in has two children (children 0 and 1) and one aggregator. An arm change
 """
 
 from dataclasses import dataclass
-from typing import Union
+from typing import Optional, Union
 
 # Arms that substitute a donor child cache, so they need the donor pool.
 DONOR_MODES = ("length_matched", "shift_control")
@@ -20,6 +20,13 @@ class FaninArm:
     child_idx: Union[int, str] = "all"  # which children the audit touches: "all", or one index (-1 is the last child)
     reverse_merge: bool = False         # merge the children's caches in reverse order
     token_stream: bool = False          # no cache: the aggregator gets the children's whole streams as input ids
+    merge: Optional[str] = None         # paper 2: a MERGE_STRATEGIES name, applied to the real arm's saved children
+    merge_bias: float = 0.0             # block_bias only: the bias on every child block but the last
+
+    @property
+    def uses_saved_children(self) -> bool:
+        """The arm reuses the children the real arm of the same cell logged (so the real arm must run first)."""
+        return self.token_stream or self.merge is not None
 
     @property
     def needs_donor_pool(self) -> bool:
@@ -44,7 +51,19 @@ KV_ARMS = {
 # "fanin_text_ids" (diagnostic): the aggregator gets the SAME token stream the merged cache would hold (child 0's prompt and
 # output, child 1's, then its own prompt) as ordinary input ids. It reuses the children that the real arm of the same cell
 # logged (harness/fanin_runner.py::load_saved_children), so the real arm must run first.
-ALL_ARMS = tuple(KV_ARMS) + ("reverse_merge", "fanin_text_ids")
+# Paper 2 merge arms (docs/paper2/FRAMEWORK.md; lakv/recursive_pipeline.py MERGE_STRATEGIES). Like fanin_text_ids they
+# reuse the real arm's logged children, rebuilt by exact replay, so only the merge differs from the real arm.
+# merge_concat is the correctness gate: it must give the real arm's answer on every question.
+MERGE_ARMS = {
+    "merge_concat": ("concat", 0.0),
+    "merge_right_aligned": ("right_aligned", 0.0),
+    "merge_reencode": ("reencode", 0.0),
+    "merge_reencode_evidence": ("reencode_evidence", 0.0),
+    "merge_bias_b1": ("block_bias", 1.0),
+    "merge_bias_b2": ("block_bias", 2.0),
+    "merge_bias_b4": ("block_bias", 4.0),
+}
+ALL_ARMS = tuple(KV_ARMS) + ("reverse_merge", "fanin_text_ids") + tuple(MERGE_ARMS)
 
 
 def fanin_arm(arm: str, relay: str) -> FaninArm:
@@ -57,6 +76,9 @@ def fanin_arm(arm: str, relay: str) -> FaninArm:
         return FaninArm(return_channel="kv", audit_mode="none", token_stream=True)
     if arm == "reverse_merge":
         return FaninArm(return_channel="kv", audit_mode="none", reverse_merge=True)
+    if arm in MERGE_ARMS:
+        strategy, bias = MERGE_ARMS[arm]
+        return FaninArm(return_channel="kv", audit_mode="none", merge=strategy, merge_bias=bias)
     if arm not in KV_ARMS:
         raise NotImplementedError(f"fan-in arm {arm!r} does not exist (have: {sorted(ALL_ARMS)})")
     audit_mode, child_idx = KV_ARMS[arm]

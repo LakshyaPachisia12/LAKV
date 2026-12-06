@@ -49,7 +49,11 @@ FACTS_KEY = {"real": "real", "none": "none", "wrong": "wrong", "zeroed": "zeroed
              "real@text": "text_real", "wrong@text": "text_wrong",
              "one_child_wrong_c0": "wrong", "one_child_wrong_c1": "wrong",
              "one_child_none_c0": "none", "one_child_none_c1": "none",
-             "shift_control": "wrong", "reverse_merge": "real", "fanin_text_ids": "real"}
+             "shift_control": "wrong", "reverse_merge": "real", "fanin_text_ids": "real",
+             # paper 2 merge arms: both children's real content reaches the aggregator in every one of them.
+             "merge_concat": "real", "merge_right_aligned": "real", "merge_reencode": "real",
+             "merge_reencode_evidence": "real", "merge_bias_b1": "real", "merge_bias_b2": "real",
+             "merge_bias_b4": "real"}
 
 # What the relay puts in front of a receiver, by arm. Chain wording; the layouts adapt it in relay_text().
 CACHE_RELAY = {
@@ -212,6 +216,13 @@ FANIN_RELAY = {
     "shift_control": "both children's caches replaced by donor caches that keep the real positions",
     "reverse_merge": "both children's real caches, merged in reverse order",
     "fanin_text_ids": "no cache: both children's whole streams (prompt, output, stop token) as input ids, then the aggregator prompt",
+    "merge_concat": "both children's real caches (replayed), merged as in the real arm",
+    "merge_right_aligned": "both children's real caches (replayed), each rotated so its last token sits right before the aggregator",
+    "merge_reencode": "both children's real caches (replayed), merged; the children's texts are also written into the aggregator's message",
+    "merge_reencode_evidence": "both children's prompt caches only (system, passages, question); the children's texts are written into the aggregator's message",
+    "merge_bias_b1": "both children's real caches (replayed), merged; attention to every child but the last raised by +1 logit",
+    "merge_bias_b2": "both children's real caches (replayed), merged; attention to every child but the last raised by +2 logits",
+    "merge_bias_b4": "both children's real caches (replayed), merged; attention to every child but the last raised by +4 logits",
 }
 
 
