@@ -192,6 +192,7 @@ def run_cell(cell, model_name, smoke, dry_run):
 
 
 def main():
+    global SMOKE_N
     parser = argparse.ArgumentParser()
     parser.add_argument("--matrix", default="configs/matrix.yaml")
     parser.add_argument("--machine", choices=["A", "B"])
@@ -203,7 +204,6 @@ def main():
     parser.add_argument("--smoke_n", type=int, default=SMOKE_N, help="questions per arm with --smoke")
     parser.add_argument("--dry_run", action="store_true")
     args = parser.parse_args()
-    global SMOKE_N
     SMOKE_N = args.smoke_n
 
     matrix = load_matrix(args.matrix)
