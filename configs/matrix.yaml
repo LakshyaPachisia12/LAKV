@@ -73,6 +73,10 @@ cells:
   # Delegation v2 (docs/rlm_v2_plan.md): sub-agent reads the gold passages, 20 turns, no gate, llm_query forced. No random arm.
   # est_hours come from scripts/estimate_hours.py's pre-v2 delegation cost model; v2 allows 20 turns, so measure it in a smoke run.
   - {id: deleg2_qwen25_hotpot, tier: 2, model: qwen25, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: &deleg2_arms [real, real@text, none, wrong, zeroed], est_hours: 4.7}
+  # X4 (docs/plans/THESIS_DECISION_DEC7.md): why the cache arm loses 17 points to text (RESULTS_LOG R-020). real_prefix
+  # splices the sub-call's whole cache (value error fixed by its context?); real_bare@text gives the answer as bare tokens
+  # framed like the splice (is the [stdout] label the difference?). Pair against deleg2_qwen25_hotpot's real / real@text.
+  - {id: deleg2_x4_qwen25_hotpot, tier: 2, model: qwen25, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: [real_prefix, real_bare@text], est_hours: 0.8}
   - {id: longctx_pilot_qwen25, tier: 2, model: qwen25, layout: chain, dataset: longctx, n: 50, arms: [real, none, wrong], est_hours: 0.8}
 
   # ---------- Tier 3: long context, GSM8K control, second delegation model ----------
@@ -81,6 +85,10 @@ cells:
   - {id: longctx_qwen3_8b, tier: 3, model: qwen3_8b, layout: chain, dataset: longctx, n: 300, arms: *core, est_hours: 10.3}
   - {id: gsm8k_qwen25, tier: 3, model: qwen25, layout: chain, dataset: gsm8k, n: 100, arms: [real, none, wrong], est_hours: 1}
   - {id: deleg2_mistral_hotpot, tier: 3, optional: true, model: mistral, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: *deleg2_arms, est_hours: 4.5}
+  # RLM block for the 9 Dec presentation (added 7 Dec): X4 on Mistral, and the whole delegation audit plus X4 on Qwen3-8B
+  # (QK-norm: the zero-fill account predicts zeroed ~ none there, RESULTS_LOG R-023/R-024).
+  - {id: deleg2_x4_mistral_hotpot, tier: 3, model: mistral, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: [real_prefix, real_bare@text], est_hours: 0.7}
+  - {id: deleg2_qwen3_8b_hotpot, tier: 3, model: qwen3_8b, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: [real, real@text, none, wrong, zeroed, real_prefix, real_bare@text], est_hours: 2.5}
   - {id: deleg_mistral_hotpot, tier: 3, model: mistral, layout: delegation, dataset: hotpotqa, n: 300, arms: *core, est_hours: 14.5}
 
   # ---------- Tier 4: paper 2 (NOT the ARR resubmission; docs/paper2/FRAMEWORK.md) ----------
@@ -91,6 +99,13 @@ cells:
   # the fix does not hurt where there is nothing to fix. merge_concat stays as the correctness gate.
   - {id: p2_fanin_merge_qwen25_n300, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 300, arms: [real, merge_concat, merge_right_aligned, merge_reencode, real@text], est_hours: 3.0}
   - {id: p2_fanin_merge_mistral_n300, tier: 4, model: mistral, layout: fanin, dataset: hotpotqa, n: 300, arms: [real, merge_concat, merge_right_aligned, merge_reencode, real@text], est_hours: 3.0}
+  # F3 (docs/plans/EXPERIMENT_LIST_DEC7.md): the fix on a third model. Same pre-registered rules as Mistral (no harm: right_aligned
+  # not worse than real by more than 3 points). Report it either way: Qwen3 may have no gap to fix.
+  - {id: p2_fanin_merge_qwen3_8b_n300, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 300, arms: [real, merge_concat, merge_right_aligned, merge_reencode, real@text], est_hours: 3.5}
+  # X3 (docs/plans/THESIS_DECISION_DEC7.md): shared start vs shared end, and distance with both children equally recent.
+  # No real arm here: the merge arms replay the children logged by p2_fanin_merge_qwen25_n300's real arm (same model and
+  # settings, so the same log). Pair against that cell's real / merge_right_aligned / real@text rows.
+  - {id: p2_fanin_x3_qwen25_n300, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 300, arms: [merge_left_aligned, merge_right_gap500, merge_right_gap1000], est_hours: 1.8}
   - {id: p2_fanin_merge_qwen25, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 100, arms: [real, merge_concat, real@text, merge_right_aligned, merge_reencode, merge_reencode_evidence, merge_bias_b1, merge_bias_b2, merge_bias_b4], est_hours: 1.5}
 
 # Grid sweeps live in configs/grids/ (C1 dose curve, C2 graded need).

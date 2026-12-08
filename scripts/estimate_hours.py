@@ -112,6 +112,11 @@ FANIN_ARM_KINDS = {
     "merge_bias_b1": "real",
     "merge_bias_b2": "real",
     "merge_bias_b4": "real",
+    "merge_left_aligned": "real",
+    "merge_right_gap500": "real",
+    "merge_right_gap1000": "real",
+    # X4 delegation arm: a real session, the splice is longer (the child's prompt too)
+    "real_prefix": "real",
 }
 CACHE_KINDS = ("real", "none", "wrong", "zeroed", "random")
 

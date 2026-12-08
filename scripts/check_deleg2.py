@@ -27,8 +27,11 @@ from harness.stats import compare_arms  # noqa: E402
 RUNNER = r"C:\Users\Student5\Projects\LAKV_wt\matrix-runner"
 # arm name in the matrix -> (file stem in results/matrix/<cell>, channel and arm in the log file name)
 ARMS = {"real": ("real", "cache_real"), "real@text": ("real_text", "text_real"), "none": ("none", "cache_none"),
-        "wrong": ("wrong", "cache_wrong"), "zeroed": ("zeroed", "cache_zeroed")}
-PAIRS = [("real", "none"), ("real", "real@text")]
+        "wrong": ("wrong", "cache_wrong"), "zeroed": ("zeroed", "cache_zeroed"),
+        # X4 (cell deleg2_x4_<model>_hotpot; pass it with --also_cells)
+        "real_prefix": ("real_prefix", "cache_real_prefix"), "real_bare@text": ("real_bare_text", "text_real_bare")}
+PAIRS = [("real", "none"), ("real", "real@text"), ("real_prefix", "real"), ("real_prefix", "real@text"),
+         ("real_bare@text", "real@text"), ("real_bare@text", "real")]
 
 
 def read_jsonl(path):
@@ -36,11 +39,17 @@ def read_jsonl(path):
         return [json.loads(line) for line in handle if line.strip()]
 
 
-def load_arm(results_root, log_root, cell, arm):
-    """{qid: {correct, hit_max_turns, llm_query_calls, nudged}} for the questions in the arm's matrix file."""
+def load_arm(results_root, log_root, cell, arm, also_cells=(), model_dir="Qwen2.5-7B-Instruct_*"):
+    """{qid: {correct, hit_max_turns, llm_query_calls, nudged}} for the questions in the arm's matrix file (looked up in
+    `cell`, then in each of also_cells)."""
     stem, log_stem = ARMS[arm]
-    matrix = read_jsonl(os.path.join(results_root, cell, stem + ".jsonl"))
-    pattern = os.path.join(log_root, "*", f"hotpotqa_delegation_v2_{log_stem}_*_seed0.jsonl")
+    candidates = [os.path.join(results_root, c, stem + ".jsonl") for c in (cell, *also_cells)]
+    found = [path for path in candidates if os.path.exists(path)]
+    if not found:
+        raise FileNotFoundError(f"no {stem}.jsonl in {[cell, *also_cells]}")
+    matrix = read_jsonl(found[0])
+    # "_b1" right after the stem keeps cache_real from also matching cache_real_prefix; model_dir keeps models apart
+    pattern = os.path.join(log_root, model_dir, f"hotpotqa_delegation_v2_{log_stem}_b1*_seed0.jsonl")
     paths = glob.glob(pattern)
     if len(paths) != 1:
         raise FileNotFoundError(f"expected one log file for {pattern}, found {len(paths)}")
@@ -86,12 +95,14 @@ def main():
     parser.add_argument("--cell", default="deleg2_qwen25_hotpot")
     parser.add_argument("--results_root", default=os.path.join(RUNNER, "results", "matrix"))
     parser.add_argument("--log_root", default=os.path.join(RUNNER, "logs", "run_condition"))
+    parser.add_argument("--also_cells", nargs="*", default=[], help="more cells to look for arm files in (X4)")
+    parser.add_argument("--model_dir", default="Qwen2.5-7B-Instruct_*", help="the model's log folder (glob)")
     args = parser.parse_args()
 
     arms = {}
     for arm in ARMS:
         try:
-            arms[arm] = load_arm(args.results_root, args.log_root, args.cell, arm)
+            arms[arm] = load_arm(args.results_root, args.log_root, args.cell, arm, args.also_cells, args.model_dir)
         except FileNotFoundError as error:
             print(f"  {arm}: not available ({error})")
     print(f"\n{args.cell}")

@@ -1,0 +1,16 @@
+{
+    "text":  {
+                 "prompt_template":  "v2_neutral_b",
+                 "max_new_tokens":  128,
+                 "few_shot":  0,
+                 "_study":  "tune_Qwen3-8B_hotpotqa_chain_cache_full",
+                 "_dev_accuracy":  0.65
+             },
+    "cache":  {
+                  "prompt_template":  "v2_neutral_b",
+                  "max_new_tokens":  128,
+                  "few_shot":  0,
+                  "_study":  "tune_Qwen3-8B_hotpotqa_chain_cache_full",
+                  "_dev_accuracy":  0.65
+              }
+}

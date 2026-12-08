@@ -222,8 +222,17 @@ class RLMKVSession:
                  fix_d11: bool = False,
                  prompt_wording: Optional[str] = None,
                  record_trace: bool = False,
-                 delegation_v2: bool = False):
-        """fix_d10 (D10): in the kv channel llm_query returns KV_CHANNEL_PLACEHOLDER instead of the child's decoded text
+                 delegation_v2: bool = False,
+                 splice_prefix: bool = False,
+                 text_bare: bool = False):
+        """splice_prefix (X4, kv channel, real only): splice each sub-call's WHOLE cache (its prompt, the gold passages
+        it read and its answer) instead of the answer region, so the answer's keys and values sit after the context they
+        were computed in. text_bare (X4, text channel): after a turn that called llm_query, append only the sub-calls'
+        answer texts and then the bare turn marker the kv splice uses, with no "[stdout]" label. Together with the
+        existing arms they separate the cache arm's loss into value error (answer K/V detached from its context) and
+        framing (label vs bare). docs/plans/THESIS_DECISION_DEC7.md X4.
+
+        fix_d10 (D10): in the kv channel llm_query returns KV_CHANNEL_PLACEHOLDER instead of the child's decoded text
         (child_texts still keeps the text, for inspection). No effect on the text channel.
 
         fix_d11 (D11): the random arm's noise is seeded per (audit_donor_seed, question), so a rerun gives the same noise.
@@ -329,6 +338,12 @@ class RLMKVSession:
         self.record_trace = record_trace
         self.delegation_v2 = delegation_v2
         self.confirm_gate = not delegation_v2   # the confirmation turn is part of the old layout only
+        if splice_prefix and (return_channel != "kv" or causal_audit_mode != "none"):
+            raise ValueError("splice_prefix is defined for the kv channel's real arm (causal_audit_mode 'none') only")
+        if text_bare and return_channel != "text":
+            raise ValueError("text_bare is defined for the text channel only")
+        self.splice_prefix = splice_prefix
+        self.text_bare = text_bare
         if cue_variant == "legacy":
             self.kv_decision_cue = True
         self.record_audit_pool = record_audit_pool
@@ -742,6 +757,7 @@ class RLMKVSession:
 
             pending_child_kv["kv"] = None
             pre_call_count = sandbox.llm_query_calls
+            pre_child_texts = len(child_texts)
             turn = sandbox.execute(code)
             if sandbox.llm_query_calls > pre_call_count:
                 llm_query_calls += sandbox.llm_query_calls - pre_call_count
@@ -801,7 +817,7 @@ class RLMKVSession:
                     audit_logs.append(audit_log)
                     kv = self.splice_child_kv(
                         kv, child_kv_to_splice, self._get_rope_theta(),
-                        answer_only_from=pending_child_kv["prompt_len"],
+                        answer_only_from=0 if self.splice_prefix else pending_child_kv["prompt_len"],
                     )
                 else:
                     # "dropped": a real child KV exists but is never
@@ -841,6 +857,12 @@ class RLMKVSession:
                         "to answer the question, call final_answer(...) "
                         "instead of checking more passages.",
                     )
+            elif self.text_bare and len(child_texts) > pre_child_texts:
+                # X4: the sub-calls' answers as plain tokens, then the bare turn marker, framed like the kv splice
+                kv, next_logits = self._extend_text(kv, "\n".join(child_texts[pre_child_texts:]))
+                marker_ids = self._turn_marker_ids()
+                self._record({"kind": "turn_marker", "ids": marker_ids[0].tolist()})
+                kv, next_logits = self._extend(kv, marker_ids)
             else:
                 kv, next_logits = self._extend_text(kv, f"[stdout]\n{turn.stdout}")
 

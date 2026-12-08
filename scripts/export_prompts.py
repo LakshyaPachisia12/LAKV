@@ -53,7 +53,10 @@ FACTS_KEY = {"real": "real", "none": "none", "wrong": "wrong", "zeroed": "zeroed
              # paper 2 merge arms: both children's real content reaches the aggregator in every one of them.
              "merge_concat": "real", "merge_right_aligned": "real", "merge_reencode": "real",
              "merge_reencode_evidence": "real", "merge_bias_b1": "real", "merge_bias_b2": "real",
-             "merge_bias_b4": "real"}
+             "merge_bias_b4": "real", "merge_left_aligned": "real", "merge_right_gap500": "real",
+             "merge_right_gap1000": "real",
+             # X4 delegation arms: the real sub-call's content reaches the root in both
+             "real_prefix": "real", "real_bare@text": "text_real"}
 
 # What the relay puts in front of a receiver, by arm. Chain wording; the layouts adapt it in relay_text().
 CACHE_RELAY = {
@@ -223,6 +226,9 @@ FANIN_RELAY = {
     "merge_bias_b1": "both children's real caches (replayed), merged; attention to every child but the last raised by +1 logit",
     "merge_bias_b2": "both children's real caches (replayed), merged; attention to every child but the last raised by +2 logits",
     "merge_bias_b4": "both children's real caches (replayed), merged; attention to every child but the last raised by +4 logits",
+    "merge_left_aligned": "both children's real caches (replayed), each rotated to start at the same position, the longest ending right before the aggregator",
+    "merge_right_gap500": "both children's real caches (replayed), right-aligned, then both moved 500 positions further from the aggregator",
+    "merge_right_gap1000": "both children's real caches (replayed), right-aligned, then both moved 1000 positions further from the aggregator",
 }
 
 
@@ -233,10 +239,13 @@ def fanin_relay_text(name, relay):
 
 
 def delegation_relay_text(name, relay):
+    if relay == "text" and name == "real_bare":
+        return "the sub-call's answer is appended to the root's context as bare tokens, then a turn marker (no label)"
     if relay == "text":
         return "the sub-call's answer is appended to the root's context as text ('[llm_query result] ...')"
     return ("after the sub-call the root's cache gets, " + {
         "real": "the sub-call's own cache (RoPE-shifted), then a turn marker",
+        "real_prefix": "the sub-call's whole cache, its prompt and the gold passages included (RoPE-shifted), then a turn marker",
         "none": "only the turn marker (the sub-call's cache is not spliced)",
         "wrong": "a donor sub-call's answer region, then a turn marker",
         "zeroed": "zeros of the real splice's shape, then a turn marker",

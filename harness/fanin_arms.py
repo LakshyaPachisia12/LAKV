@@ -62,6 +62,11 @@ MERGE_ARMS = {
     "merge_bias_b1": ("block_bias", 1.0),
     "merge_bias_b2": ("block_bias", 2.0),
     "merge_bias_b4": ("block_bias", 4.0),
+    # X3 (docs/plans/THESIS_DECISION_DEC7.md): shared start vs shared end, and distance with no competition.
+    # For right_gap the second value is the gap in tokens, not a bias.
+    "merge_left_aligned": ("left_aligned", 0.0),
+    "merge_right_gap500": ("right_gap", 500.0),
+    "merge_right_gap1000": ("right_gap", 1000.0),
 }
 ALL_ARMS = tuple(KV_ARMS) + ("reverse_merge", "fanin_text_ids") + tuple(MERGE_ARMS)
 

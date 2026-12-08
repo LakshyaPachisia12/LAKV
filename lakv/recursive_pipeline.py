@@ -149,7 +149,15 @@ def neutral_aggregator_prompt(wording: str) -> str:
 #                      evidence is relayed as KV, the conclusions as re-encoded text.
 #   block_bias         concat, with `bias` added to the attention logits of every child block except the last
 #                      (lakv/span_mask.py, all layers): a direct correction of the recency weighting.
-MERGE_STRATEGIES = ("concat", "right_aligned", "reencode", "reencode_evidence", "block_bias")
+#   left_aligned       every child STARTS at the same position s = T - max(L), so the longest child ends right before
+#                      the aggregator (the geometry of Parallel-Synthesis, arXiv 2606.14672, and APE's position reuse).
+#                      Shorter children end max(L) - L_c tokens earlier than under right_aligned.
+#   right_gap          right_aligned, then every child moved `bias` positions further from the aggregator (the merge's
+#                      bias field holds the gap in tokens). Both children stay equally recent, but far. Separates
+#                      "absolute distance to the query" (accuracy falls with the gap for both children) from "the nearer
+#                      block wins the competition" (accuracy stays at right_aligned) (docs/plans/THESIS_DECISION_DEC7.md X3).
+MERGE_STRATEGIES = ("concat", "right_aligned", "reencode", "reencode_evidence", "block_bias", "left_aligned",
+                    "right_gap")
 
 
 def right_aligned_extra_shifts(lengths: List[int]) -> List[int]:
@@ -162,6 +170,37 @@ def right_aligned_extra_shifts(lengths: List[int]) -> List[int]:
         shifts.append(total - length - cumulative)
         cumulative += length
     return shifts
+
+
+def left_aligned_extra_shifts(lengths: List[int]) -> List[int]:
+    """extra_shifts that put every child at positions s .. s+L_c-1 with s = T - max(L) (a shared start)."""
+    start = sum(lengths) - max(lengths)
+    shifts, cumulative = [], 0
+    for length in lengths:
+        shifts.append(start - cumulative)
+        cumulative += length
+    return shifts
+
+
+def right_gap_extra_shifts(lengths: List[int], gap: int) -> List[int]:
+    """right_aligned, with every child moved `gap` positions earlier: child c at T-L_c-gap .. T-1-gap.
+
+    Positions may go below 0 for a large gap; RoPE scores depend only on the query-key distance, so that is harmless
+    for unscaled RoPE (the only kind _get_rope_theta accepts)."""
+    if gap < 0:
+        raise ValueError(f"gap must be >= 0, got {gap}")
+    return [shift - gap for shift in right_aligned_extra_shifts(lengths)]
+
+
+def merge_extra_shifts(strategy: str, lengths: List[int], bias: float = 0.0) -> Optional[List[int]]:
+    """The extra_shifts of one merge strategy (None: plain concatenation)."""
+    if strategy == "right_aligned":
+        return right_aligned_extra_shifts(lengths)
+    if strategy == "left_aligned":
+        return left_aligned_extra_shifts(lengths)
+    if strategy == "right_gap":
+        return right_gap_extra_shifts(lengths, int(bias))
+    return None
 
 
 def slice_kv(kv: tuple, end: int) -> tuple:
@@ -941,7 +980,7 @@ class RecursiveKVPipeline:
         if strategy == "reencode_evidence":
             kvs = [slice_kv(kv, len(child["prompt_ids"])) for kv, child in zip(kvs, children)]
         lengths = [int(kv[0][0].shape[2]) for kv in kvs]
-        extra = right_aligned_extra_shifts(lengths) if strategy == "right_aligned" else None
+        extra = merge_extra_shifts(strategy, lengths, bias)
         merged = self.merge_child_kv(kvs, rope_theta=self._get_rope_theta(), extra_shifts=extra)
 
         findings = None
@@ -960,6 +999,7 @@ class RecursiveKVPipeline:
         agents.append(self._agent_record(len(children), "aggregator", prompt_ids[0].tolist(), decoded.gen_ids,
                                          answer, sum(lengths), self.config.aggregator_max_new_tokens))
         merge_log = {"mode": "merge", "strategy": strategy, "bias": bias if strategy == "block_bias" else None,
+                     "gap": int(bias) if strategy == "right_gap" else None,
                      "child_cache_lens": lengths, "extra_shifts": extra,
                      "reencoded_findings": findings is not None}
         return RecursiveRunResult(answer=answer, child_texts=[child.get("output", "") for child in children],

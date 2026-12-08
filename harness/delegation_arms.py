@@ -11,6 +11,9 @@ from dataclasses import dataclass
 class DelegationArm:
     return_channel: str   # "kv": the sub-call's cache is spliced into the root's; "text": its answer is appended as text
     audit_mode: str       # RLMKVSession.causal_audit_mode
+    # X4 (docs/plans/THESIS_DECISION_DEC7.md): is the cache arm's loss a value error or framing?
+    splice_prefix: bool = False   # kv: splice the sub-call's WHOLE cache (its prompt, gold passages and answer), not the answer region
+    text_bare: bool = False       # text: append only the answer tokens and the bare turn marker, as the kv splice frames it
 
     @property
     def needs_donor_pool(self) -> bool:
@@ -34,10 +37,15 @@ KV_ARMS_V2 = {name: mode for name, mode in KV_ARMS.items() if name != "random"}
 def delegation_arm(arm: str, relay: str, layout: str = "delegation") -> DelegationArm:
     """The session settings of one delegation arm. Raises NotImplementedError for an arm that does not exist."""
     kv_arms = KV_ARMS_V2 if layout == "delegation_v2" else KV_ARMS
+    v2 = layout == "delegation_v2"
     if relay == "text":
+        if v2 and arm == "real_bare":
+            return DelegationArm(return_channel="text", audit_mode="none", text_bare=True)
         if arm != "real":
-            raise NotImplementedError(f"delegation arm {arm!r} with relay=text: only the real arm exists as text")
+            raise NotImplementedError(f"delegation arm {arm!r} with relay=text: only real (and real_bare in v2) exist as text")
         return DelegationArm(return_channel="text", audit_mode="none")
+    if v2 and arm == "real_prefix":
+        return DelegationArm(return_channel="kv", audit_mode="none", splice_prefix=True)
     if arm not in kv_arms:
         raise NotImplementedError(f"{layout} arm {arm!r} does not exist (have: {sorted(kv_arms)})")
     return DelegationArm(return_channel="kv", audit_mode=kv_arms[arm])

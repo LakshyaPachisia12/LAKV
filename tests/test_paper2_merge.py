@@ -25,7 +25,10 @@ from lakv.recursive_pipeline import (  # noqa: E402
     MERGE_STRATEGIES,
     RecursiveKVPipeline,
     block_bias_spans,
+    left_aligned_extra_shifts,
+    merge_extra_shifts,
     right_aligned_extra_shifts,
+    right_gap_extra_shifts,
     slice_kv,
 )
 from test_fanin_v2 import make_pipe, passages, question  # noqa: E402
@@ -49,6 +52,47 @@ def test_right_aligned_shifts_put_every_child_last_token_right_before_the_aggreg
     for c, length in enumerate(lengths):
         start = cumulative[c] + extra[c]               # where merge_child_kv puts child c's local position 0
         assert start == total - length and start + length - 1 == total - 1
+
+
+def test_left_aligned_shifts_give_every_child_the_same_start_and_end_the_longest_before_the_aggregator():
+    lengths = [3, 5, 2]
+    total = sum(lengths)
+    extra = left_aligned_extra_shifts(lengths)
+    cumulative = [0, 3, 8]
+    starts = [cumulative[c] + extra[c] for c in range(3)]
+    assert len(set(starts)) == 1 and starts[0] == total - max(lengths)
+    assert max(starts[c] + lengths[c] - 1 for c in range(3)) == total - 1
+
+
+def test_right_gap_moves_every_right_aligned_child_the_same_distance_further_away():
+    lengths = [4, 6]
+    aligned = right_aligned_extra_shifts(lengths)
+    assert right_gap_extra_shifts(lengths, 0) == aligned
+    assert right_gap_extra_shifts(lengths, 7) == [s - 7 for s in aligned]
+    with pytest.raises(ValueError):
+        right_gap_extra_shifts(lengths, -1)
+
+
+def test_merge_extra_shifts_by_strategy():
+    lengths = [4, 6]
+    assert merge_extra_shifts("concat", lengths) is None
+    assert merge_extra_shifts("block_bias", lengths, 2.0) is None
+    assert merge_extra_shifts("right_aligned", lengths) == right_aligned_extra_shifts(lengths)
+    assert merge_extra_shifts("left_aligned", lengths) == left_aligned_extra_shifts(lengths)
+    assert merge_extra_shifts("right_gap", lengths, 500.0) == right_gap_extra_shifts(lengths, 500)
+
+
+def test_right_gap_keeps_query_key_scores_of_right_aligned_up_to_the_gap():
+    """RoPE scores depend only on distance: right_gap(g) keys equal right_aligned keys rotated back by g."""
+    lengths = [4, 6]
+    kvs = random_kv(lengths)
+    theta = 1e6
+    aligned = RecursiveKVPipeline.merge_child_kv(kvs, rope_theta=theta, extra_shifts=right_aligned_extra_shifts(lengths))
+    gapped = RecursiveKVPipeline.merge_child_kv(kvs, rope_theta=theta, extra_shifts=right_gap_extra_shifts(lengths, 5))
+    for layer in range(2):
+        assert torch.allclose(gapped[layer][0], AnchorTable._rope_shift_k(aligned[layer][0], shift=-5, theta=theta),
+                              atol=1e-4)
+        assert torch.equal(gapped[layer][1], aligned[layer][1])
 
 
 def test_right_aligned_merge_equals_rotating_each_child_by_total_minus_its_length():
