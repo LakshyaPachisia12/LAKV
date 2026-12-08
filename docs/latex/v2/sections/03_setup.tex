@@ -1,0 +1,70 @@
+% Draft 7 Dec 2026. Sources: docs/PROTOCOL_V2.md (exp/rlm-v2), PLAN_JAN4 §7, RESULTS_LOG R-009/R-013/R-020.
+\section{Setup}
+\label{sec:setup}
+
+\paragraph{Relay.} An agent's KV cache holds, for every token it has read or written, one key and one value per layer
+and attention head. In \emph{KV relay} the next agent receives this cache and continues from it: its own prompt is
+appended after the relayed tokens, at the positions that follow them, and it attends over both. In \emph{text relay}
+the next agent instead receives the previous agent's output as text and must encode it itself (prefill). All agents in a
+pipeline are the same model, so a relayed cache is one the receiver could in principle have computed.
+
+\paragraph{Topologies.} We study three (Figure~\ref{fig:overview}).
+\textbf{Chain:} a Reasoner reads the question and its passages, a Verifier checks the Reasoner's work and a Finalizer
+writes the answer; each receives the whole cache of the agents before it.
+\textbf{Fan-in:} two children each read half of the passages (assigned round-robin) and an aggregator receives both
+children's caches, merged into one.
+\textbf{Delegation:} a root agent sees only the question and must call a sub-agent, which reads the gold passages and
+answers; the sub-agent's answer is returned to the root.
+In every topology the receivers never see the passages, so whatever they know about the evidence reaches them through
+the relay.
+
+\paragraph{Arms.} At each relay point we substitute what the receiver gets, keeping everything else fixed
+(Table~\ref{tab:arms}).
+\textbf{real}: the true cache.
+\textbf{none}: no relayed cache; the receiver starts from its own prompt.
+\textbf{wrong}: the cache of a different question at the same hop, drawn from held-out questions and length-matched to
+within 5\% of the real cache, so no padding or truncation is needed.
+\textbf{zeroed}: a cache of the real one's shape with every key and value set to zero.
+\textbf{masked}: the same slots as \textbf{zeroed}, hidden from attention by the attention mask.
+\textbf{text}: the previous agent's output as text (``message text'').
+\textbf{same-content text}: the receiver re-reads, as ordinary input tokens, exactly the token stream the cache holds
+(the earlier agents' prompts, passages and outputs). This last arm is the control for the comparison reviewers of
+relay papers most often question: whether a cache and a text message carry the same information.
+
+\paragraph{Protocol.} Every arm of a cell runs on the same questions with greedy decoding (repetition penalty 1.05,
+deterministic kernels), and every agent's prompt is checked to be true in every arm: no prompt asserts content that a
+substituted arm does not deliver. Prompt template and per-agent token budget were tuned once per model on 100 held-out
+development questions by an exhaustive grid of 14 settings, with the real arm only, and then frozen: Qwen2.5 uses a
+448-token budget, Mistral and Qwen3-8B 128 tokens (Appendix~\ref{app:tuning}). Text and cache arms share one setting per
+model. We report exact match (EM) and token F1; when an agent reaches its token budget we report both the scored value
+and a view counting such questions as wrong.
+
+\paragraph{Models and data.} Qwen2.5-7B-Instruct~\citep{qwen2p5_2024}, Mistral-7B-Instruct-v0.3~\citep{mistral7b2023}
+and Qwen3-8B~\citep{qwen3_2025} (non-thinking mode unless stated; \S\ref{sec:relay}) run every topology; the
+mechanism study in \S\ref{sec:zero} adds \pending{12} models from 1.2B to 8B parameters. Questions come from the
+HotpotQA distractor setting~\citep{hotpotqa2018} (validation questions 0--299), 2WikiMultihopQA~\citep{twowiki2020} and,
+as a harder check, MuSiQue~\citep{musique2022}.
+
+\paragraph{Statistics.} All comparisons are paired over questions: exact two-sided McNemar tests, paired bootstrap 95\%
+intervals (10{,}000 resamples), and Holm correction within each pre-declared family. Equivalence uses two one-sided tests
+with a $\pm$5-point margin and 90\% intervals. Predictions for the experiments marked \emph{pre-registered} were recorded
+before those runs.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Arm & What the receiver gets \\
+\midrule
+real & the true relayed cache \\
+none & nothing (its own prompt only) \\
+wrong & another question's cache, length-matched \\
+zeroed & cache of the same shape, all zeros \\
+masked & zeroed slots hidden by the attention mask \\
+text & the previous agent's output as text \\
+same-content text & the cache's exact token stream as text \\
+\bottomrule
+\end{tabular}
+\caption{Relay arms. Every arm keeps the receiver's own prompt and decoding identical.}
+\label{tab:arms}
+\end{table}

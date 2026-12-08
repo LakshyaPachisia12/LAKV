@@ -1,0 +1,21 @@
+% Draft 7 Dec 2026: appendix plan; fill from RESULTS_LOG.
+\section{Hyperparameter tuning}
+\label{app:tuning}
+\todo{Optuna GridSampler, 14 settings (2 templates $\times$ 7 token budgets), few-shot 0, HotpotQA dev (100 questions,
+never test or donor questions), real arm only, once for text and once for cache; shared setting per model (PLAN\_JAN4 §7).}
+
+\section{Token budget control}
+\label{app:budget}
+\todo{R-014: 512-token control, Mistral and Qwen3-8B, n=100; limit-hit views (R-019 A4).}
+
+\section{Timing}
+\label{app:timing}
+\todo{R-018: interleaved, CUDA-synchronised timing, medians only; the slow path in long same-content inputs (E1/E2).}
+
+\section{Full tables and prompts}
+\todo{Per-cell tables with Holm-adjusted p-values (make\_tables.py); every agent prompt (export\_prompts.py) and the
+prompt-truth check; per-layer attention plots; MuSiQue, GSM8K, template robustness.}
+
+\section{Corrections to an earlier version}
+\todo{The withdrawn ``wrong is worse than none'' result: zero-padded donors (Phase 0 analysis), and how it led to
+\S\ref{sec:zero}.}

@@ -1,0 +1,43 @@
+% Draft 7 Dec 2026. Sources: RESULTS_LOG R-013 (screen, n=100), R-016 (n=300 Qwen2.5 + Mistral), R-019 obs. 2
+% (abstention), X3 (p2_fanin_x3_qwen25_n300 + scripts/fanin_attention.py, pending), F3 (Qwen3-8B fan-in, pending).
+\section{Fan-in: The Far Block Is Under-Read}
+\label{sec:fanin}
+
+\paragraph{The loss.} When two children's caches are concatenated for the aggregator, Qwen2.5 scores 35.3\% against
+48.7\% when the children's outputs are relayed as text ($p<10^{-6}$, $n=300$). The same token stream given to the
+aggregator as plain input scores 49.0\%, so the loss lies in merging separately built caches, not in the content.
+Mistral shows no significant gap (28.7\% vs 30.7\%).
+
+\paragraph{Which block, and how it fails.} Splitting questions by which child's output contains the gold answer (screen,
+$n=100$), the aggregator answers 48.1\% of questions answerable only from the child placed \emph{last}, but 12.9\% of those
+answerable only from the child placed first, which sits roughly 1{,}000 positions further from the aggregator; text
+relay answers 67.7\% of the latter. The failures are mostly abstentions: under concatenation 47 of 300 Qwen2.5 answers
+claim the information is missing (15 after the fix, 19 for text), and 17 of the 51 questions the fix recovers were such
+abstentions. The aggregator does not misread the far child; it does not find it.
+
+\paragraph{Fixing allocation, not content.} Two interventions that change only where the aggregator's attention can go
+recover the loss without recomputing anything. \textbf{Right-aligning} the children, re-rotating each child's keys so
+that its last token sits immediately before the aggregator, gives 48.7\% (vs 35.3\%; 51 vs 11 discordant, Holm
+$p=2.8\times10^{-7}$), equal to text (20/20 discordant) at the cache's prefill cost (119 tokens, vs 330 for text). A
+\textbf{logit bias} of +1 or +2 on the first child's block helps similarly in the screen (+10, +13 points; not
+Holm-significant at $n=100$), and +4 overshoots: the near child becomes the under-read one (48.1\% $\to$ 11.1\%). On
+Mistral, right-alignment does no harm (+5.3 [+1.0, +9.7], Holm $p=0.059$). Re-encoding the children's conclusions after
+the merged cache also recovers the loss (49.0\%) but at text's prefill cost.
+
+\paragraph{Relative recency, not distance.} We pre-registered two tests that separate distance to the reader from
+competition between the children ($n=300$). Both of our distance-based predictions failed. Moving both right-aligned
+children 500 or 1{,}000 positions further from the aggregator costs nothing (47.7\% and 49.3\% vs 48.7\%; $p=0.61$,
+$0.83$), in either child's questions. Aligning the children's \emph{starts} instead of their ends, the geometry of
+Parallel-Synthesis~\citep{parallelsynthesis2026}, loses 8 points (40.7\%; 5 vs 29 discordant, $p=4\times10^{-5}$). With
+shared starts the shorter child ends earlier, by 204 positions on average, and the loss grows with that gap: 55\% vs 56\%
+when the children differ by under 91 tokens, 31\% vs 47\% when they differ by more than 227. The aggregator therefore
+under-reads whichever block ends \emph{earlier relative to the other}, however far both are from the query. An attention
+probe agrees for concatenation (mass 0.22 on the earlier block vs 0.31 on the later one) and right alignment (0.29 vs
+0.28). The mean over heads does not show the shared-start imbalance, so the accuracy split is our evidence for it.
+\pending{Qwen3-8B fan-in.}
+
+\paragraph{Relation to parallel encoding.} Position reuse for independently encoded contexts is established~\citep{pcw2023,ape2025}; Parallel-Synthesis aligns agents' caches at a shared start and then needs a trained mapper. Our
+contribution here is the diagnosis in agent fan-in with generated reasoning (which block is lost, that the loss is
+abstention, and that relative recency rather than distance drives it), and that aligning the children's \emph{ends}
+suffices without training, while aligning their starts leaves a loss proportional to their length difference. That may
+explain why shared-start alignment alone was insufficient for Parallel-Synthesis, though their setting differs.

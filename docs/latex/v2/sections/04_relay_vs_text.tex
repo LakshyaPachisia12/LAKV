@@ -1,0 +1,52 @@
+% Draft 7 Dec 2026. Sources: RESULTS_LOG R-009 (chain cells), R-011/R-015 (content-matched), R-019 A2/A3 (TOST, Pareto),
+% R-014 (512-token control), R-021 (thinking). All n=300 unless stated.
+\section{Relayed Caches Carry the Content}
+\label{sec:relay}
+
+\paragraph{The receiver uses the relayed content.} In the chain, the real cache lifts accuracy far above no cache on
+every model: 56.7\% vs 18.3\% (Qwen2.5), 49.3\% vs 21.7\% (Mistral) and 60.7\% vs 20.3\% (Qwen3-8B) on HotpotQA, and
+45.0\% vs 21.0\% on 2WikiMultihopQA (Qwen2.5). A length-matched cache from another question does no better than no cache
+(16.9\% and 20.2\% on Qwen2.5 and Mistral; wrong vs none $p=0.80, 0.81$). So the gain comes from the specific relayed
+content, not from having a cache of the right shape.\footnote{An earlier version of this work reported a wrong cache
+\emph{below} no cache. That gap came from zero-padding donor caches to the target length, the effect analysed in
+\S\ref{sec:zero}; with length-matched donors it disappears.}
+
+\paragraph{Cache and text are equivalent when they carry the same content.} Against the same-content text arm, the
+cache is equivalent within the $\pm$5-point margin on all four settings, and every 90\% interval lies inside $\pm$2
+points (Table~\ref{tab:equiv}). A wrong cache and the same wrong content as text are likewise indistinguishable. The
+receiver gives the same final answer in about 96\% of questions, while re-reading 13--22$\times$ fewer tokens
+(Figure~\ref{fig:pareto}): with the cache, the receiver's prefill is its own prompt (177--228 tokens); with the same
+content as text it is the whole stream (3{,}043--3{,}963 tokens). \todo{equivalence margin fixed after these four cells;
+the two 2Wiki cells (Mistral, Qwen3) are the pre-registered test: \pending{results}.}
+
+\paragraph{The usual text baseline drops evidence.} The common comparison relays the previous agent's \emph{message}.
+That arm trails the cache by 2.3--7.6 points (52.7 vs 56.7, Qwen2.5; 41.7 vs 49.3, Mistral; 54.0 vs 60.7, Qwen3-8B), but
+the same-content arm closes the gap entirely, so the difference is missing evidence (the passages the cache carries), not
+the channel. This also accounts for reports of latent relay beating text when the text branch carries only the
+agents' messages~\citep{latentagentslie2026}. In wall-clock time the cache is about 1\,s faster than same-content text but
+about 0.7\,s slower than message text on our hardware, because decoding dominates at these lengths
+(Appendix~\ref{app:timing}); we make no latency claim beyond receiver prefill.
+
+\paragraph{Robustness.} With a 512-token budget instead of 128, Mistral's and Qwen3-8B's cache--text comparisons are
+unchanged (Appendix~\ref{app:budget}). With Qwen3-8B's thinking mode on, the real cache's gain over no cache is
+39 points (67\% vs 28\%, $n=100$), against 44 points with thinking off on the same questions. On MuSiQue, a harder
+benchmark, the cache still beats no cache (\pending{n=300}).
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Setting & Cache & Same-content text & Diff.\ [90\% CI] \\
+\midrule
+Qwen2.5 HotpotQA & 56.7 & 56.3 & $+0.3$ [$-0.7$, $+1.3$] \\
+Qwen2.5 2Wiki & 45.0 & 45.3 & $-0.3$ [$-0.7$, $0.0$] \\
+Mistral HotpotQA & 49.3 & 49.3 & $0.0$ [$-0.7$, $+1.0$] \\
+Qwen3-8B HotpotQA & 60.7 & 60.0 & $+0.7$ [$0.0$, $+1.7$] \\
+\pending{Mistral 2Wiki} & & & \\
+\pending{Qwen3-8B 2Wiki} & & & \\
+\bottomrule
+\end{tabular}
+\caption{Exact match (\%), $n=300$, chain. Two one-sided tests with a $\pm$5-point margin: equivalent in every row.}
+\label{tab:equiv}
+\end{table}

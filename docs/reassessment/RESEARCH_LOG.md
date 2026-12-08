@@ -7,6 +7,300 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-07 (21:00): RLM block added for the 9 Dec presentation; queue reordered
+
+- **User:** "add some tests on rlm … before the presentation on wednesday".
+- **New cells (paper2-fanin):**
+  - `deleg2_x4_mistral_hotpot` (real_prefix, real_bare@text; about 40 min).
+  - `deleg2_qwen3_8b_hotpot` (all 7 arms; about 2.5 h). It is the QK-norm model, so the zero-fill account predicts
+    zeroed ≈ none there.
+  - Both dry-run clean. Qwen3 thinking is off in the root, the child and the turn marker.
+- **Queue 2 new order after step 48 (Mistral delegation):**
+  - R1, R2;
+  - then the paper-critical runs: dose grids (3), b1 2Wiki (2, the pre-registered equivalence), Qwen3 fan-in;
+  - then breadth.
+  - Takes effect through `handover_queue.ps1 -WaitStep 'END 48. deleg2_mistral_hotpot'`.
+- Expected: RLM results by about 01:30 on 8 Dec; paper-critical runs by about the evening of 8 Dec.
+
+---
+
+## 2026-12-07 (20:50): X3 (R-025) and X4 (R-026) analysed; draft updated; Mistral delegation half done
+
+- **X3, fan-in:** both distance predictions refuted, and the pre-registered alternative ("competition") supported.
+  - Both children 1,000 positions further from the aggregator: no loss (49.3 vs 48.7).
+  - Shared start: −8 (p = 4e-5), growing with the children's length gap (55 vs 56 for small gaps, 31 vs 47 for large).
+  - The loss is relative recency between sources. Fix rule changed to "align the ends".
+  - Shared start is Parallel-Synthesis's geometry, so this is a possible explanation of why they needed training
+    (hypothesis only).
+- **X4, delegation:** both predictions confirmed.
+  - Splicing the sub-agent's context gives 64 = text (+17 over answer-only, p = 0.0005).
+  - Bare text without `[stdout]`: 61 (vs 64, ns).
+  - Value error confirmed. Caveat: the fix sends about 1,000 tokens of context for a 20-token answer.
+- **Mistral delegation (interim, wrong/zeroed still running):** real 34, text 42, none 17. Real vs none p = 0.005; real vs
+  text −8, p = 0.13. Same direction as Qwen2.5.
+- **Draft updated:** §6, §7, §8 rule 2 ("align the ends"), abstract, intro.
+- Possible follow-up: X4 on Mistral (real_prefix, about 30 min), so the value-error fix is on 2 models.
+
+---
+
+## 2026-12-07 (16:50): X2 analysed (R-024): pre-registered thresholds refuted (6/8), mechanism and logit predictor hold on 15/15
+
+- **Misses:** Falcon3-7B (no QK-norm) at 1.43x (needed > 1.5); OLMoE-1B-7B (QK-norm) at 1.33x (needed < 1.0).
+- **What held:**
+  - The layer-0 identity is exact on all 15 models.
+  - The intact-logit prediction tracks the measured zero attention: ρ = 0.989 (15 models), 0.929 (8 new).
+  - The groups separate perfectly at about 1.4x (post hoc, p = 0.0003).
+- **Decision for the paper:**
+  - Drop "QK-norm models ignore zeros".
+  - Claim "zero-fill damage is predictable from the intact model's logits; QK-norm is strongly associated with low
+    capture".
+  - State the pre-registered failure in §5 (done in the draft, the abstract and the intro).
+- All 8 models were deleted from the HF cache as planned; 46.9 GB free.
+- **Next in the queue:** X3 (fan-in, step 45) started at 16:47.
+
+---
+
+## 2026-12-07 (15:20): X1 analysed (R-023); paper draft v2 started (`docs/latex/v2/`)
+
+- **X1 passed both pre-registered checks.**
+  - The layer-0 prediction from intact logits equals the zeroed-run measurement (≤ 6e-4) on 7/7 models.
+  - The predicted capture, and the share of heads where zeros win, rank the models exactly by measured effect.
+- **Corrected within the hour:** the mean margin log Z − log m is not a valid summary (Qwen2.5-3B: +7.3 mean, yet 34% of
+  heads lost). Report the share of heads.
+- **Dropped:** "zeros act as replacement sinks per head" (correlation −0.13 to 0.42, no consistent sign).
+- **Draft v2:** a new folder with `main.tex`, ten section files and an extended bib (new entries marked UNVERIFIED where
+  authors are unchecked).
+  - Written: setup, related work, §4 relay vs text, §5 zero-fill (with X1), §6 fan-in, §7 delegation, §8 protocol,
+    limitations, abstract and intro skeleton, appendix plan.
+  - Pending numbers are marked `\pending{}`. No LaTeX on this machine; compile on Overleaf.
+- X2 is running (steps 21–44, about 1.5–2 h).
+
+---
+
+## 2026-12-07 (15:10): handover done; KVComm code checked; Cheng et al. Table 1 (summary only)
+
+- **Handover (`scripts/handover_queue.ps1`).**
+  - The MuSiQue check finished at 15:03: real 11/50, real@text 8/50, none 3/50. Real vs none 10/2, p = 0.039; real vs
+    text 3/0, p = 0.25.
+  - The old queue had started `c1_dose_qwen25` (model loading, no rows written). It was stopped and runs later.
+  - New watchdog `watchdog_20261207_1506.log`, queue `queue2_20261207_1506`, 50 steps left, starting with X1.
+- **KVComm (2510.03346, github.com/Zephyroam/KVComm, read not run): it does NOT zero-fill.**
+  - `models.py::prepare_key_cache` keeps the full cache for shared layers and only the first token (the attention sink)
+    for the others.
+  - `forward_shift_back_llama` gives the short layers their own causal mask and positions.
+  - So there is no KVComm intervention for "mask, don't zero".
+  - Framing consequence: zero-filling is common as an audit **control** (Cheng et al., 2605.30574, our own first paper,
+    interpretability), not inside careful relay methods. Sell the result as a correction to how KV sharing is audited.
+- **Cheng et al. Table 1 (calibrated regime; read through a model summary, PDF not parsed).**
+  - Zero arm (correct of 500, three seeds): Qwen3-4B 20/17/18, 8B 8/11/8, 14B 47/43/50; Mistral-Nemo-12B 0/0/0;
+    phi-4 0/0/0.
+  - Natural regime: Qwen3 zero ≈ no-relay (e.g. 4B GSM8K 92.0 vs 92.4); Nemo zero 0–2%.
+  - Consistent with our account: QK-norm zeroed ≈ absent; no QK-norm collapses.
+  - **Verify against the PDF before citing.**
+
+---
+
+## 2026-12-07 (15:00): MuSiQue check (n=50, Qwen2.5), raw answers read (none arm added at 15:10 above)
+
+- **The pipeline is correct:**
+  - The gold answer string is in the Reasoner's passages on 50/50 questions.
+  - Aliases score correctly (qid 0 "18th century", qid 9 "MediaNews Group").
+  - 1 limit hit, no garbage, no empty answers.
+- **The task is hard for a 7B model:** real 22% EM / 25.6 F1; text 16% / 25.2.
+  - The bottleneck is the Reasoner: it states the gold answer on only 16/50 questions (Verifier 14, final 11).
+  - 40% of real-arm answers are refusals ("Not specified").
+  - Of the 5 questions lost after the Reasoner, about 3 are format: "3rd" for "third-largest", "theoretical physics" for
+    "physic", "early 1980s" for "1981".
+- **Consequence for the full cell (`chain_qwen25_musique`, n=300):** fine for real vs none if none is near floor; real vs
+  text will be underpowered at this accuracy. Keep it as a harder-dataset robustness check, report F1 alongside EM, and do
+  not expect a cache-text difference.
+
+---
+
+## 2026-12-07 (night, later): X1–X4 built and queued (user: "make the additions of these experiments in the queue")
+
+- **X1:** `attention_mass.py --logits` captures pre-softmax logits (wraps `F.softmax` during the eager forward) and
+  records per head log Z, log Z_kept, the predicted zero capture and slot-0 (sink) mass. A CPU test confirms that the
+  layer-0 prediction from the intact run equals the zeroed run's measured mass.
+- **X2:** 8 open models (4 without QK-norm, 4 with, status read from the transformers source). Each is deleted from the
+  HF cache after its runs (`scripts/hf_cache_delete.py`, allowlist only), because disk is 43 GB free.
+- **X3:** merge strategies `left_aligned` (shared start, Parallel-Synthesis geometry) and `right_gap` (500 / 1000), cell
+  `p2_fanin_x3_qwen25_n300`. Fan-in attention probe `scripts/fanin_attention.py` (paper2-fanin).
+- **X4:** delegation arms `real_prefix` and `real_bare@text`, cell `deleg2_x4_qwen25_hotpot`; plus `deleg2_mistral_hotpot`.
+- Predictions pre-registered in RESULTS_LOG R-022 before any run.
+- The queue needs one restart to pick up the new steps (the running pass keeps its old list).
+
+---
+
+## 2026-12-07 (night): thesis test, `docs/plans/THESIS_DECISION_DEC7.md`
+
+- **Prefix consistency is refuted by our own data.** Right-aligned (duplicate positions) and logit bias +1/+2 both fix
+  the fan-in loss while making the cache less like any computable prefix (R-013). Do not use it as the thesis.
+- **Recommended instead:** an allocation vs value decomposition of relay error.
+  - Zero-fill and fan-in are allocation errors, fixable at the softmax.
+  - Delegation is probably a value error, which needs context or recomputation (untested; X4).
+- **Zero-fill closed form.** `zero_kv` zeroes K and V, so a zeroed head's output = masked output × Z/(Z+m).
+  - The algebra is known (softmax-off-by-one, `add_zero_attn`).
+  - New: the per-head log Z measurement, the QK-norm split, and the reconciliation of 2605.30574 (zeroing collapses
+    Qwen3: information loss, not damping) and of Cheng et al.'s Nemo / phi-4 split.
+- **Literature read today:**
+  - Parallel-Synthesis uses a shared *start* position and needs training. Shared-end vs shared-start (X3) is our
+    opportunity.
+  - When Latent Agents Lie's text arm carries commitments only (our message arm); its gap is not significant
+    (p = 0.14).
+- Llama-3.1 attention steps failed (gated). The prospective test (X2) needs open models, pre-registered.
+- **Pending the user's decision:** thesis B (decomposition) vs C (absent ≠ zero); runs X1-X5, about 9 GPU-h.
+
+---
+
+## 2026-12-07 (evening): critical review of the whole project (`docs/plans/CRITICAL_REVIEW_DEC7.md`)
+
+- **Literature risks found today (snippets only, to read):**
+  - Parallel-Synthesis (2606.14672) seems to already re-encode parallel caches to a shared start position, i.e. our
+    fan-in fix.
+  - When Latent Agents Lie (2606.28958) reports latent > text "with the same content", which conflicts with our tie
+    unless their text arm drops evidence.
+  - ValueDiff (2609.23314): QK-norm models have weak attention sinks, which supports our QK-norm split.
+- **Proposed thesis (not yet decided by the user):** a relayed cache works when it is prefix-consistent, i.e. states the
+  receiver could have computed itself. Chain = consistent = ties text. Zeros, the concatenated fan-in and the
+  answer-only delegation splice are each a violation, and each fix restores consistency.
+- **Proposed new experiments:**
+  - E1 consistency diagnostic;
+  - E2 zero keys as surrogate sinks, plus a mean-fill arm;
+  - E3 delegation prefix-kept and bare-text arms;
+  - E4 timing crossover with context length;
+  - E6 14B AWQ.
+- The current LaTeX draft is obsolete (its headline claim is withdrawn); recommended to start the rewrite this week.
+- **Decisions pending:** thesis, queue insertion of E2/E3, rewrite start date.
+
+---
+
+## 2026-12-07 (13:00): queue 1 finished; delegation v2 (R-020) and thinking mode (R-021) logged; queue 2 started
+
+- **Delegation v2 (row 7):** the keep rule is met. Real beats none by +26 [+15, +37], and wrong and zeroed by 30-32 points,
+  so delegation stays in the paper as a third topology.
+  - **New problem:** text beats the cache by 17 EM points (64 vs 47, p = 2e-4) and 15 F1 points. The child's output is
+    identical in both arms, so the root reads the same answer worse from the cache.
+  - Half the cache-only errors are shortened spans; 8 contradict the child (yes→no, 1999→1993).
+  - The arms are not content-matched: the cache is an answer-only splice whose K/V were computed against passages the root
+    never sees, with no `[stdout]` label. Likely cause: non-prefix reuse, the same family as the fan-in finding.
+  - **Open decision for the user:** report as is ("delegation's answer-only splice costs 17 points vs text"), or build
+    a content-matched text arm / a full-prefix splice to say which factor causes it (about 1 h GPU each at n=100).
+- **Thinking mode (row 5d):** the relay gap is +39 with thinking vs +44 without, on the same 100 questions. Real accuracy is
+  67 in both. Closes the "non-thinking only" reviewer point; budget (2048 vs 128) is confounded with thinking.
+- **Queue logs:** every queue 1 step had exit code 0. The "FAILED (exit code …)" labels came from console output captured
+  into the exit-code value in the old `run_queue.ps1`. `run_queue2.ps1` already pipes through `Out-Host` and logs `OK`
+  correctly (step 1 confirmed).
+- **Queue 2:** the watchdog (started 11:36) saw queue 1 end at 13:06 and started pass 1 with 30 steps. M1 (steps 1-3)
+  finished by 13:12. Real content in the damaged slots gets 0.13-0.14 attention on all three models. Zeroed gets 4.4x that
+  on Mistral and 3.6x on Qwen2.5, but 0.11x on Qwen3-8B. The R-017 baseline gap is closed (R-017 update).
+
+---
+
+## 2026-12-07 (late morning): attention mass (R-017), controlled timing (R-018), Mistral fan-in final (R-016)
+
+- **Attention mass:** zero keys take 0.59 (Mistral), 0.48 (Qwen2.5) and 0.016 (Qwen3-8B) of the receiver's attention while
+  being 19% of the keys. Masking makes it 0. The order matches the zero-fill accuracy cost (+27 / +19 / -2, R-007).
+  Contribution 2 now has a mechanism.
+  - Gap: no undamaged baseline on the same slots yet.
+  - QK-norm is still only a hypothesis. Qwen3-4B and Llama-3.1 would test it.
+- **Timing:**
+  - Cache vs content-matched text: about 1 s faster (median), about 20x less receiver prefill, the same answers on 48-50
+    of 50 questions.
+  - Cache vs message-style text: about 0.7 s *slower* (median).
+  - The b1 arm has an unexplained slow path on long inputs (up to 44-60 s for one hop). It inflates the mean gap, so only
+    medians are citable until it is profiled.
+  - `timing_control.py` summary bug: the per-arm block is overwritten.
+- **Mistral fan-in, final:**
+  - Real 28.7, text 30.7: no gap.
+  - Right-aligned 34.0 (+5.3, Holm 0.059).
+  - No harm (rule met); the gain is suggestive.
+- **Decision:** the paper claims the cache is cheaper than *the same content* as text, not cheaper than any text relay.
+- Loophole review done. The full experiment list with priorities, reviewer mapping and GPU order is in
+  `docs/plans/EXPERIMENT_LIST_DEC7.md` (P0 about 70 GPU-h, P1 about 25 GPU-h).
+- Found while writing it: the C1 dose and C2 graded-need grids already exist (`configs/grids/`) but have never been run.
+  MuSiQue is already in the HF cache. The wrong arm's missing donors are enriched for the longest caches (corrected in
+  R-019: not "always the longest").
+
+---
+
+## 2026-12-07 (afternoon): CPU work for the experiment list done (R-019)
+
+Built, all in `LAKV_wt\matrix-runner`, uncommitted, with tests:
+- `attention_mass.py --condition intact`: the baseline for M1.
+- `timing_control.py`:
+  - logs generated tokens per agent (via a new `gen_tokens` field in `condition_runner.agent_entries`);
+  - the summary bug is fixed (`arms_run`).
+- `scripts/profile_slow_hop.py` for E1: forward-call counter, torch profiler, deterministic mode on/off.
+- MuSiQue:
+  - `run.py load_musique` and `musique_items`. The order is shuffled once with a fixed seed: the raw split is sorted by hop
+    count, so the first 300 would be all 2-hop. The test split is 148 / 101 / 51 for 2 / 3 / 4 hops.
+  - Scored with `answer_aliases`: `score_sample` takes aliases, and HotpotQA and 2Wiki are unchanged.
+  - Wired into the prompts, `DATASET_NAMES`, `SPLITS` and `POOL_SIZE`.
+- New cells:
+  - `musique_check_qwen25`, `chain_qwen25_musique`, `chain_mistral_musique`;
+  - `b1_mistral_2wiki`, `b1_qwen3_8b_2wiki`;
+  - `tplb_qwen25_hotpot`, `tplc_mistral_hotpot`. Qwen2.5's frozen template is already c, so its robustness cell uses b;
+  - `gsm8k_mistral` and `gsm8k_qwen3_8b` at 512 tokens;
+  - grids `c1_dose_mistral` and `c1_dose_qwen3_8b`;
+  - `p2_fanin_merge_qwen3_8b_n300` in paper2-fanin, with the Qwen3-8B frozen settings copied there.
+- `scripts/paper_analyses.py` (A1-A6) → R-019.
+
+**Decision (A2):** the equivalence margin is ±5 points on a 90% CI. It was set after the four existing content-matched cells
+were known; it is pre-registered for the D4 cells.
+
+**What R-019 changes:**
+- The efficiency claim is now a Pareto claim.
+- Qwen3 treats a zeroed cache as no cache (200 / 300 identical answers).
+- The fan-in loss is partly abstention.
+
+**Queue 2 and watchdog:**
+- `scripts/run_queue2.ps1` has 30 steps (EXPERIMENT_LIST_DEC7 P0/P1, about 85 GPU-h).
+- `scripts/queue_watchdog.ps1`:
+  - waits for queue 1 to exit;
+  - runs queue 2 up to 3 passes, rerunning failed or unfinished steps;
+  - kills a step only when its console log has been silent for 180 min and the GPU was under 10% at 3 checks;
+  - logs to `LAKV_backup\watchdog_<stamp>.log`.
+- Both scripts pass their dry runs.
+
+**Still CPU-blocked (needs a build first):**
+- F1 (fan-in attention probe);
+- F2 (3 children);
+- F4 (fan-in 2Wiki loader);
+- S2 (train-split donor pool);
+- X2 (per-layer damage).
+
+---
+
+## 2026-12-07 (morning): queue results in: fan-in confirmed at n=300 (R-016), Qwen3-8B content-matched control (R-015)
+
+- **Fan-in, Qwen2.5, n=300:** right-aligned 48.7 vs real 35.3 (Holm p=2.8e-07, +13.3 [+8.3, +18.0]). Equal to text (48.7).
+  Re-encoding (49.0) adds nothing. The pre-registered primary passed. Contribution 3 stays in.
+- **Fan-in, Mistral, n=300 (interim):** right-aligned 34.0 vs real 28.7 (+5.3, p=0.029 unadjusted, Holm 0.059). The no-harm
+  rule is met. Text arm still running; redo the entry when it ends.
+- **b1_qwen3_8b:** content-matched text 60.0 vs cache 60.7 (3 / 1, p=0.63). The +6.7 over message-style text (54.0) is
+  gone, as on Qwen2.5 and Mistral. Contribution 1 now covers three models.
+- **Queue bug (found, fixed):** the queue log printed `FAILED` for steps 4 and 5 although every arm had 300/300 rows and the
+  exit code was 0. `Invoke-Step` returned the console lines together with the exit code, so the caller compared an array.
+  Fixed with `Out-Host` and an int cast (matrix-runner, not committed). It only affects the label, not what runs; the
+  running queue still has the old code in memory, so steps 6 onward will also say FAILED. Check the qid line instead.
+- Next in the queue: Mistral fan-in text arm, then attention mass, timing, thinking mode, delegation v2.
+
+---
+
+## 2026-12-06 (late night): 512-token controls analysed (R-014)
+
+- The budget control for Mistral and Qwen3-8B is done. With 512 tokens nobody hits the limit, and real and text land
+  within 4 points of each other (53 vs 49, 66 vs 62; neither significant). The cache result does not depend on
+  the 128-token cut.
+- Text gains a little from the larger budget; real does not move.
+- Mistral wrong-vs-none at 512 finished (wrong 100/100): 22.1 vs 22.1, 4/4, p=1.0 on 95 pairs, the same as at 128.
+  The older protocol's gap does not come back, so the cause is the protocol, not the token budget (closes R-012).
+- **Decision still open:** run the remaining tier-1 cells at 128 or 512.
+- Note: the new `run_queue.ps1` has not started; the cells are being run by hand from the earlier list.
+
+---
+
 ## 2026-12-06 (night): fan-in screen GO; right-aligning the children fixes the fan-in loss (R-013)
 
 - The screen passed its gate: replay and concat are exact.
@@ -340,3 +634,57 @@ match KVComm exactly. It is not built: it would need a tiny extra payload
 - No novelty claims without a direct literature comparison.
 - Keep this log and `RESULTS_LOG.md` updated after every result or
   decision.
+
+### 7 Dec 2026, 22:35 - Mistral delegation landed (R-027); poster updated
+
+- Step 48 finished OK at 21:52; the handover started the new watchdog at 21:53 and R1 (`deleg2_x4_mistral_hotpot`) is running.
+- R-027: Mistral delegation v2 matches Qwen's shape: cache 34 > none 17 / wrong 14 / zeroed 20 (all p <= 0.02), text 42 (-8, p = 0.13, ns). Raw generations not yet read.
+- Poster (`docs/poster/`) refreshed with X1-X4: 15-model zero-capture figure (ratio bars + predicted-vs-measured scatter), fan-in with starts/ends-aligned arms, delegation with the context arm, the two-failure-types / three-rules box, and pre-registration noted. Removed stale items (Llama QK-norm test, "fix the delegation splice", 2.3-4.4x). PDF re-rendered, 1 A3 page.
+- 22:40: R1 landed (R-028): Mistral real_prefix 43 vs text 42 (p = 1.0), vs answer-only 34 (+9, p = 0.012). The value-error account replicates on a second model. Poster delegation caption updated. R2 (Qwen3-8B delegation, 7 arms) started 22:35.
+
+### 8 Dec 2026, morning - R2 (Qwen3 delegation) and C1 dose (Qwen2.5) analysed
+
+- R-029: Qwen3 delegation. Cache 64 vs none 19 (+45). Context splice 69 = bare text 69. Zeroed 18 = none 19. The `[stdout]` text arm (2%, 98/100 turn-limit) is a format failure: Qwen3 closes the open code fence with an empty block and loops on `[stdout]`. It is excluded, and real_bare@text is used as the text comparison on Qwen3. Decision: in the paper, report the text arm per model and footnote this failure; consider making real_bare@text the main text arm for delegation, since it works on all three models (Qwen2.5 61, Mistral 42, Qwen3 69).
+- R-030: C1 dose, Qwen2.5. Zeroed 57/34/17/11/5 vs masked 57/62/55/50/36 at 0/5/10/20/40%. 10% zeroed is at the no-cache level; masking costs nothing up to 20%. This is the first accuracy evidence that the zero-fill penalty is an allocation error, not information loss. Raw output checked (zeroed 40%: 39/100 garbage; masked: fluent).
+- Queue: step 52 (c1_dose_mistral) running since 06:22; then c1_dose_qwen3_8b, which is the QK-norm prediction test (expect zeroed ≈ masked).
+
+### 8 Dec 2026, midday - queue hang; new experiments from the walkthrough
+
+- Queue hung after step 52 (Mistral dose, results complete at 09:08; R-031). handover -> watchdog -> run_queue2 all share one console; no log line from any of them since 06:51 (queue) / 21:53 (watchdog), GPU idle, no python process. Most likely cause: the console was put in QuickEdit "Select" mode, which blocks every write to it (the watchdog's own hang check also writes to that console, so it could not fire). User asked to press Esc or restart the watchdog; recommend disabling QuickEdit in that window.
+- Added experiment list section 8 (N1-N7): 3-4-child fan-in (and whether end-aligned cache beats concatenated text there), long-relay timing curve, alternative fills (mean, sink copy, anti-key, renormalisation) predicted first on CPU, adaptive fan-in alignment, the X4 confound control (prefix without the answer), cheaper delegation repairs, and the predictor-to-accuracy link.
+- Flagged a confound in R-026 / R-028 / R-029: real_prefix gives the root the gold passages, so "context fixes the value error" is not separated from "the root now has the evidence". N5a must run before that claim is final.
+
+### 8 Dec 2026, afternoon - queue restarted; CPU checks; literature check of the prediction
+
+- Queue restarted by the user at 12:07 (new watchdog, `queue2_20261208_1207`); step 53 (c1_dose_qwen3_8b) running. The old frozen run_queue2 (PID 44072, no children) was stopped to avoid a duplicate step 53.
+- **CPU check 1 (synthetic, one head, d = 64):**
+  - o_zeroed = Z/(Z+m) * o_masked holds to 1.6e-7.
+  - Renormalising the zeroed output by (Z+m)/Z equals masking to 1.8e-7.
+  - An anti-key fill drives capture from 0.098 (logit 0) to 0.0006 (logit -5).
+- **CPU check 2 (sink-copy fill, existing intact-logit runs, 15 models, n = 20, last receiver token):**
+  - Each copy's logit is s0 = log(mass_slot0) + log Z_all, so the predicted capture is sigmoid(log m + s0 - log Z_kept).
+  - Predicted sink-copy capture is far above zero-fill on 14/15 models, for example Qwen3-8B 0.857 vs 0.014 and Mistral 0.955 vs 0.647.
+  - Exception: Qwen2.5-7B 0.011, whose slot-0 mass is tiny. Qwen has no BOS, so its sink may sit elsewhere; not investigated.
+  - Conclusion: copying the sink is not a safe fill. Dropped from N3.
+- **CPU check 3 (dose-curve raw outputs):**
+  - Mistral zeroed 10-40% fails by rambling and repetition ("The Hork-Bajir Hork-Bajir the Hork-Bajir"; 55-66/100 answers over 100 chars), not by non-ASCII junk like Qwen2.5.
+  - Exact match overstates Mistral's 10% collapse: EM 5 but gold contained in 30/100 (masked: 49 / 60). At 20%: EM 0, contained 10, F1 0.03 vs masked 0.48.
+  - Qwen2.5 10%: EM 17, contained 25 (masked 55 / 59).
+  - The zero-vs-mask gap is large on every metric. Report F1 / contained next to EM in the paper.
+- **Literature check of the zero-capture prediction:**
+  - The algebra is known: softmax off by one (Miller 2023), attention sinks (StreamingLLM; Gu et al. ICLR 2025), engineering reports that zero K/V rows dilute the softmax (NVIDIA kvpress PR #296 and others).
+  - Zero ablation is known to be off-distribution in interpretability (Heimersheim & Nanda 2404.15255; Li & Janson 2409.09951).
+  - No paper found that predicts per-head zero capture from an intact run, or that tests it against accuracy.
+  - Cheng et al. (2608.04893) keep zeroed slots in the normalisation and read the arm as content removal (per the search summary; verify against the PDF). 2606.13594 uses zeroing of non-selected KV groups as a baseline.
+  - Paper change: a "What is known and what is new" paragraph in `05_zero_fill.tex` that claims only the predictive use, its validation and its consequence for audits.
+  - Added bib entries li2024optimalablation and densecomm2026 (the latter UNVERIFIED).
+- 8 Dec: poster updated. The dose curve (R-030/R-031) replaces the causal-audit chart, the takeaway is now '10% zeros = no cache', and the authors are Shylaja (guide), Pragathi, Lakshya, Laxman, Manit, with photo placeholders. One A3 page.
+- 8 Dec, afternoon: poster readability pass, following the user's 10-point brief. One masking claim (28-39 points, Qwen2.5); plain wording; 'This phase' line under the title; headline in Results; three rule boxes; chart text at least 8 pt (15-model chart split into two panels with predicted dots); QR code to the GitHub repo and references (KVCOMM, DroidSpeak NSDI 2026, KIVI). Exported as PDF and 300 dpi PNG.
+- 8 Dec, later: removed the QR/references footer at the user's request. Replaced the hand-drawn SVG architecture diagrams with figures redrawn in the report's figure style (docs/poster/make_arch.py: arch_relay, arch_slots, arch_layouts). The report's own fig1_overview/fig2_topologies were NOT reused: they show the October design (receivers see passages, old numbers) and would contradict the current results.
+
+### 8 Dec 2026, 16:00 (automatic check) - Qwen3 dose curve landed (R-032): the QK-norm prediction holds
+
+- Zeroed = masked at every dose on Qwen3-8B: 61/61, 58/57, 53/53, 43/43. At most 1 discordant question, all p = 1, and 88-96/100 identical predictions.
+- With Qwen2.5 (R-030) and Mistral (R-031), the three dose curves order exactly as the logit probe predicted (zeros win 73% / 53% / 0% of heads; gap at 10% 44 / 38 / -1 points).
+- This is the accuracy-level test of the zero-fill account, and it passed. The poster dose chart and the 05_zero_fill.tex dose paragraph now include Qwen3.
+- Queue: step 54 (b1_mistral_2wiki) started 15:43; GPU at 100%.

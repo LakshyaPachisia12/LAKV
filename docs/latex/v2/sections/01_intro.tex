@@ -1,0 +1,30 @@
+% Draft 7 Dec 2026 (skeleton). Write the final intro LAST, after all results.
+\section{Introduction}
+\label{sec:intro}
+
+Agents built from large language models increasingly hand each other internal state instead of text: a receiving agent
+continues from the sender's key--value (KV) cache rather than re-reading its output
+\citep{kvcomm2025,shikvcomm2025,latentmas2026,c2c2026}. This saves the receiver from re-encoding what the sender already
+processed. But it is unclear whether a receiver actually reads a relayed cache, and recent audits disagree on how relays
+fail: substituting a zeroed cache collapses some models and leaves others untouched~\citep{latentcommpay2026}, latent
+relay is reported to beat text~\citep{latentagentslie2026}, and merged caches from parallel agents lose
+accuracy~\citep{huang2026encoding,parallelsynthesis2026}.
+
+\todo{paragraph: our setup in one sentence; why a content-matched control and a masked control are needed.}
+
+\todo{paragraph: findings, one sentence each, mirroring the contributions.}
+
+\paragraph{Contributions.}
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item A causal audit with a \textbf{content-matched text control}: relayed caches carry the specific content and match
+        text that carries the same content, at 13--22$\times$ less receiver prefill (\S\ref{sec:relay}).
+  \item \textbf{Absent is not zero}: zero-filling damps attention by an exact factor set by each head's log-partition;
+        the damage is predictable from the intact model's logits on all 15 models we test (8 of them unseen when we made
+        a pre-registered prediction, whose fixed QK-norm thresholds failed on 2), explains published audit results, and
+        makes masking the correct fix and control (\S\ref{sec:zero}).
+  \item A diagnosis of \textbf{fan-in} loss as relative recency between sources (not distance), repaired by
+        training-free end alignment (\S\ref{sec:fanin}), and of \textbf{delegation} loss as context-detached values,
+        repaired by relaying the context (\S\ref{sec:delegation}).
+  \item A split of relay failures into \textbf{allocation and value errors}, and three rules for reliable relay
+        (\S\ref{sec:protocol}).
+\end{enumerate}

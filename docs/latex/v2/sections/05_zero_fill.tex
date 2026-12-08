@@ -1,0 +1,124 @@
+% Draft 7 Dec 2026. Sources: RESULTS_LOG R-017 (attention mass + intact baseline), R-019 obs. 1 (Qwen3 zeroed = none),
+% R-004..R-007 (masking recovers; CHECK which protocol before quoting), X1/X2 (scripts/analyze_zero_capture.py,
+% results/attention_mass/zero_capture_analysis.json), pre-registration R-022.
+\section{Absent Is Not Zero}
+\label{sec:zero}
+
+Zero-filling is the usual way to represent missing cache entries: audits use an all-zero cache as the ``no
+information'' control~\citep{latentcommpay2026,probingpromptkv2026}, and layer-dropping relays have reconstructed the
+dropped layers with zeros. In our chain, a zeroed cache gives 0.0\% on Qwen2.5 and Mistral, far \emph{below} no cache
+(18.3\% and 21.7\%), with long garbled answers; on Qwen3-8B the zeroed and no-cache arms are indistinguishable (20.3\% vs
+20.3\%, identical answers on 200 of 300 questions). Removing information cannot explain a result below no information.
+This section shows what zeroing does instead, predicts which models it harms, and gives the fix.
+
+\paragraph{Zero-filling damps attention.} Consider one head of the receiver attending from a query $q$ over real keys
+$k_i$ with logits $\ell_i = q^\top k_i/\sqrt{d}$, and $m$ cache slots whose key and value are both zero. A zero key has
+logit $0$ at every position (rotary embeddings leave the zero vector unchanged), and a zero value contributes nothing.
+With $Z = \sum_i e^{\ell_i}$ over the real keys,
+\begin{equation}
+  w_{\text{zero}} = \frac{m}{m + Z}, \qquad
+  o_{\text{zeroed}} = \frac{Z}{Z+m}\; o_{\text{masked}},
+  \label{eq:damping}
+\end{equation}
+where $o_{\text{masked}}$ is the head's output with the zero slots removed. This is the ``softmax off by
+one''~\citep{miller2023offbyone} with $m$ extra slots: zeroing does not redirect attention to wrong content, it scales the
+head's output down by $Z/(Z+m)$. Whether that matters depends on one quantity per head, $\log Z - \log m$: where $0$ falls
+relative to the head's real logits. Masking corresponds to $m = 0$ and is exact.
+
+\paragraph{What is known and what is new.} The algebra is not ours: a zero logit still enters the softmax denominator,
+the observation behind softmax-off-by-one~\citep{miller2023offbyone} and attention sinks~\citep{streamingllm2024,gu2025sink},
+and interpretability work warns that zero ablation moves a model off its activation
+distribution~\citep{heimersheim2024patching,li2024optimalablation}. What has not been done, to our knowledge, is to use
+it as a \emph{prediction}: Eq.~\ref{eq:damping} evaluated on an intact run, before anything is zeroed, says how much
+attention the zero slots will take in each head. We test that prediction exactly where it must hold (layer 0), across
+15 models including 8 predicted before measurement, and against accuracy (dose curves below). The consequence is for
+audits. Latent-communication audits keep zeroed slots in the softmax and read the zero arm as ``content
+removed''~\citep{latentcommpay2026,densecomm2026}; Eq.~\ref{eq:damping} shows that arm also rescales every head by
+$Z/(Z+m)$, so its score mixes information loss with damping in a model-dependent proportion.
+\todo{verify both papers' exact wording of the zero arm against their PDFs before quoting; search once more for a prior
+closed-form zero-slot prediction (KV eviction, padding) before submission.}
+
+\paragraph{The prediction holds exactly where it should.} At the first layer the receiver's query does not depend on
+the cache, so Eq.~\ref{eq:damping} computed from the \emph{intact} run's logits must equal the attention measured in the
+\emph{zeroed} run. It does, to within $6\times10^{-4}$ on every head of every model
+(Table~\ref{tab:zero}; bf16 arithmetic). At deeper layers, damping in earlier layers changes the query, and the
+intact-based prediction becomes an approximation: it still tracks the measured value across layers (Spearman
+$\rho=0.99$ on \pending{6 of 7} models; $0.50$ on Mistral, where damage is largest) and overestimates the mean
+by at most \pending{0.06}.
+
+\paragraph{Where 0 sits depends on the architecture.} Damaging the last 20\% of the sender's cache, the same slots
+receive 0.13--0.14 of the receiver's attention with their real content on every model. Zeroed, they receive 3.6$\times$
+that on Qwen2.5-7B and 4.4$\times$ on Mistral, but only 0.11--0.25$\times$ on Qwen3 (Table~\ref{tab:zero}). The logits
+explain the split. Counting the heads in which zeros would win ($\log Z < \log m$, i.e.\ predicted zero attention above
+one half) from the intact run alone: 73\% (Mistral), 53\% (Qwen2.5-7B) and 34\% (Qwen2.5-3B) without QK-norm, against 6\%
+(OLMo-2-7B) and at most 1\% (Qwen3 1.7B--8B) with it. This share, like the predicted attention itself, ranks the seven
+models exactly in the order of their measured zero attention: what zeroing will do can be read off the intact model, and
+QK-norm is the architectural reason the share is small. (The \emph{mean} margin is not a reliable summary: a minority of
+heads with very large margins dominates it, e.g.\ $+7.3$ on Qwen2.5-3B.) QK-norm fixes the norms
+of queries and keys and lets the model learn large logit scales~\citep{dehghani2023vit22b,wortsman2024proxies}; in every
+QK-norm model we measured, real keys sit far above $0$, so zero slots are ignored. Some non-QK-norm layers are almost
+entirely switched off: on Qwen2.5, layers 4--5 give 0.99 of their attention to the zero slots.
+
+\paragraph{A pre-registered test on unseen models.} Before running them, we predicted from the architecture alone that
+zeroed slots would receive more than 1.5$\times$ their intact attention in four models without QK-norm (Phi-4-mini,
+SmolLM3-3B, Falcon3-7B, Granite-3.3-8B) and less than 1$\times$ in four with it (EXAONE-4.0-1.2B, OLMo-2-1B, OLMoE-1B-7B,
+Apertus-8B). Six of eight landed on the predicted side; by our pre-registered rule (two misses refute it) the fixed
+thresholds failed. Falcon3-7B gave the zero slots 1.43$\times$ their intact attention and OLMoE-1B-7B, which has
+QK-norm, 1.33$\times$. Three results nevertheless held on all fifteen models, eight of them unseen when the prediction
+was made (Table~\ref{tab:zero}, Figure~\ref{fig:zero}). (i) The layer-0 identity is exact on every model (largest gap
+$6.5\times10^{-4}$). (ii) The attention predicted from the intact model's own logits tracks the measured zero attention
+across models (Spearman $\rho=0.99$ over all fifteen, $0.93$ over the eight unseen ones). (iii) The two architectural
+groups do not overlap: every model without QK-norm gives zeros 1.43--10.3$\times$ their intact attention and every model
+with it 0.05--1.33$\times$ (exact Mann--Whitney $p=0.0003$, a test we did not pre-register). QK-norm is therefore a strong
+but not a sufficient indicator; the reliable predictor is the model's own logits, which can be read before anything is
+zeroed.
+
+\paragraph{Consequences.} (1) A zeroed cache is not a ``no information'' control on models without QK-norm: it damps
+the receiver and produces scores below no cache. On QK-norm models it approximates removal, which reconciles Cheng et
+al.'s collapse of Mistral-Nemo and phi-4 (no QK-norm) with Qwen3's resilience~\citep{latentcommpay2026}, and Bannihatti
+Kumar et al.'s finding that zeroing hurts more than neutral filler~\citep{probingpromptkv2026}. \todo{verify Cheng et al.
+Table 1 rows against the PDF before citing numbers.} (2) Masking is the correct way to represent absent slots, and the
+correct null in an audit. Replacing zero-fill with masking for dropped layers recovers \pending{+19 (Qwen2.5) and +27
+(Mistral) points} and leaves Qwen3 unchanged (\pending{63 vs 63}), as Eq.~\ref{eq:damping} predicts. (3) The penalty
+is not proportional to what is removed. Damaging the last 5, 10, 20 and 40\% of every relayed cache on Qwen2.5 ($n=100$)
+costs nothing when the slots are masked (62, 55, 50 vs 57 intact; ns up to 20\%, $-21$ at 40\%), but zero-filling the
+same slots gives 34, 17, 11 and 5: 23 points lost at 5\%, and the no-cache level (18) at 10\%. Masking beats zeroing by
+28--39 points at every dose (all $p<2\times10^{-6}$). The zeros themselves, not the missing content, do the damage.
+Mistral, where zeros win more heads (73\% vs 53\%), falls faster: 37, 5, 0 and 0 zeroed against 50, 49, 38 and 36
+masked. On Qwen3-8B, where zeros win no heads, zeroing and masking are indistinguishable at every dose (61/61, 58/57,
+53/53, 43/43; at most one discordant question, $p=1$; 88--96 of 100 answers identical). The three models order exactly
+as the intact-run prediction says, which turns Eq.~\ref{eq:damping} from an attention measurement into an accuracy
+prediction.
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Model & QK & Intact & Zeroed & Ratio & Zeros win & L0 err \\
+\midrule
+Mistral-7B & -- & 0.135 & 0.587 & 4.35$\times$ & 73\% & 1e-4 \\
+Qwen2.5-7B & -- & 0.132 & 0.479 & 3.63$\times$ & 53\% & 2e-4 \\
+Qwen2.5-3B & -- & 0.146 & 0.332 & 2.27$\times$ & 34\% & 5e-5 \\
+OLMo-2-7B & \checkmark & 0.182 & 0.153 & 0.84$\times$ & 6\% & 6e-4 \\
+Qwen3-1.7B & \checkmark & 0.140 & 0.035 & 0.25$\times$ & 1\% & 7e-5 \\
+Qwen3-4B & \checkmark & 0.140 & 0.022 & 0.16$\times$ & 1\% & 4e-4 \\
+Qwen3-8B & \checkmark & 0.141 & 0.016 & 0.11$\times$ & 0\% & 8e-5 \\
+\midrule
+\multicolumn{7}{@{}l}{\emph{Pre-registered, unseen when predicted}} \\
+Phi-4-mini & -- & 0.065 & 0.671 & 10.29$\times$ & 77\% & 6e-4 \\
+Granite-3.3-8B & -- & 0.114 & 0.642 & 5.65$\times$ & 76\% & 3e-4 \\
+SmolLM3-3B & -- & 0.149 & 0.658 & 4.41$\times$ & 77\% & 2e-4 \\
+Falcon3-7B & -- & 0.175 & 0.251 & 1.43$\times$\rlap{$^\dagger$} & 23\% & 5e-4 \\
+OLMoE-1B-7B & \checkmark & 0.153 & 0.203 & 1.33$\times$\rlap{$^\dagger$} & 11\% & 5e-4 \\
+OLMo-2-1B & \checkmark & 0.189 & 0.150 & 0.79$\times$ & 7\% & 5e-4 \\
+Apertus-8B & \checkmark & 0.121 & 0.011 & 0.09$\times$ & 0\% & 7e-4 \\
+EXAONE-4.0-1.2B & \checkmark & 0.242 & 0.013 & 0.05$\times$ & 0\% & 1e-4 \\
+\bottomrule
+\end{tabular}
+\caption{Attention on the last 20\% of the relayed cache (mean over layers and heads, $n=20$): with real content
+(Intact) and zero-filled (Zeroed). Zeros win: share of heads whose intact logits predict more than half their attention
+on the zero slots ($\log Z_{\text{kept}} < \log m$). L0 err: largest gap between predicted (Eq.~\ref{eq:damping}) and measured zero attention at layer 0. $^\dagger$Outside
+the pre-registered threshold ($>$1.5$\times$ without QK-norm, $<$1$\times$ with it).}
+\label{tab:zero}
+\end{table}

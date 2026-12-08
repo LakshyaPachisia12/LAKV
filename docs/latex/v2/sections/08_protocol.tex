@@ -1,0 +1,25 @@
+% Draft 7 Dec 2026. Finalise after X3/X4.
+\section{Two Failure Types and a Relay Protocol}
+\label{sec:protocol}
+
+For one attention head, the output error of a relayed cache relative to the same content read as text splits exactly
+into an \emph{allocation} term and a \emph{value} term,
+\begin{equation}
+  o' - o \;=\; \sum_i (p'_i - p_i)\, v_i \;+\; \sum_i p'_i\,(v'_i - v_i),
+\end{equation}
+where $p$ are attention weights and $v$ values. The failures above separate along this line. Zero-filling and fan-in
+concatenation are allocation errors: attention moves to empty slots, or toward the block that ends later. Both are
+repaired at the softmax, by masking or by re-positioning, with no recomputation. Delegation's detached answer is a value
+error: attention can find it, but what it reads there was computed in another context, and only the missing context
+(64\% $=$ text) or text repairs it.
+
+This gives three training-free rules for relaying caches between agents:
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{Absent is not zero.} Mask every slot or layer that is not sent; never fill it. Audit relays against a
+        masked (or dropped) control, not a zeroed one.
+  \item \textbf{Align the ends.} When several caches arrive, re-position them so that they end at the same position;
+        how far that is from the receiver matters little, but a block that ends earlier than another is under-read.
+  \item \textbf{Send context or send text.} A span relayed without the context it was computed in should carry that
+        context, or, if it is short, be relayed as text.
+\end{enumerate}
+\pending{Table: naive relay vs these rules vs text, per topology.}

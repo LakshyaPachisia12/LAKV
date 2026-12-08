@@ -1,0 +1,34 @@
+% Draft 7 Dec 2026. Literature notes: docs/plans/THESIS_DECISION_DEC7.md §4-5.
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Relaying state between agents.} Several systems pass caches or hidden states between LLM agents instead of
+text. KVCOMM~\citep{kvcomm2025} reuses caches across agents by estimating position-dependent offsets; KVComm~\citep{shikvcomm2025}
+shares a selected subset of layers; LatentMAS~\citep{latentmas2026} collaborates through latent states; C2C~\citep{c2c2026}
+projects one model's cache into another's. These works report accuracy and efficiency; they do not isolate whether, and through
+which mechanism, the receiver reads what is relayed.
+
+\paragraph{Auditing relay.} Cheng et al.~\citep{latentcommpay2026} and Zhang and Emu~\citep{zhangemu2026} audit latent
+relay by substituting mismatched, zeroed and random caches. Cheng et al.\ find that a zeroed relay collapses some
+receivers (Mistral-Nemo, phi-4) but not others (Qwen3), and leave the difference unexplained; Bannihatti Kumar et
+al.~\citep{probingpromptkv2026} likewise find that zeroed prompt caches are far more harmful than neutral filler.
+Brito and Baquero~\citep{latentagentslie2026} report latent collaboration outperforming text, against a text branch that
+carries the specialists' messages but not their evidence. We add a content-matched text control, explain the zero-arm
+split, and show that a zeroed cache is not a valid ``no information'' control on many models.
+
+\paragraph{Zero ablation, sinks and logit scale.} Interpretability practice already treats zero ablation as off
+distribution and prefers mean or resample ablation~\citep{zhangnanda2024,heimersheim2024patching}; attention knockout
+removes positions by setting their logits to $-\infty$~\citep{geva2023dissecting}, which is what masking does. Adding a
+zero key and zero value to softmax attention is the ``softmax off by one'' construction~\citep{miller2023offbyone}, and
+attention sinks act as key biases that absorb attention without contributing values~\citep{streamingllm2024,gu2025sink}.
+QK-norm bounds attention logits~\citep{dehghani2023vit22b,wortsman2024proxies}, and models with QK-norm or gated
+attention show weaker sinks~\citep{valuediff2026,gatedattn2025}. We connect these: a zero slot is an unintended sink
+whose weight depends on each head's log-partition, which is why the zero arm's effect splits by architecture.
+
+\paragraph{Combining independently encoded caches.} Parallel Context Windows~\citep{pcw2023} and APE~\citep{ape2025}
+encode contexts separately and reuse position ranges; APE corrects attention misalignment with a shared prefix,
+temperature and scaling. Parallel-Synthesis~\citep{parallelsynthesis2026} re-rotates parallel agents' caches to a shared
+start position and trains a mapper. CacheBlend~\citep{cacheblend2025} and Peng et al.~\citep{peng2026repair} recompute
+part of a non-prefix cache; Huang et al.~\citep{huang2026encoding} show that blocking cross-worker attention during
+encoding loses quality. We study agent fan-in with generated reasoning, identify which block the aggregator under-reads,
+and test a training-free shared-end alignment against shared-start alignment and against distance.

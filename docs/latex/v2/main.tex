@@ -1,0 +1,49 @@
+% ARR resubmission draft v2 (started 7 Dec 2026). Outline: docs/plans/PAPER_OUTLINE_V2.md.
+% Compile on Overleaf (no LaTeX on the lab machine). \pending{...} marks numbers that depend on queue 2 (RESULTS_LOG R-022).
+\documentclass[11pt]{article}
+
+\usepackage[review]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage{colortbl}
+
+\definecolor{pendingred}{HTML}{C0392B}
+\newcommand{\pending}[1]{\textcolor{pendingred}{[#1]}}   % remove every \pending before submission
+\newcommand{\todo}[1]{\textcolor{pendingred}{\textbf{TODO:} #1}}
+
+\title{Absent Is Not Zero: How Relayed KV Caches Fail Between LLM Agents, and Training-Free Fixes}
+\author{Anonymous ACL submission}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\input{sections/00_abstract}
+\end{abstract}
+
+\input{sections/01_intro}
+\input{sections/02_related}
+\input{sections/03_setup}
+\input{sections/04_relay_vs_text}
+\input{sections/05_zero_fill}
+\input{sections/06_fanin}
+\input{sections/07_delegation}
+\input{sections/08_protocol}
+\input{sections/09_limitations}
+
+\bibliography{references}
+
+\appendix
+\input{sections/A_appendix}
+
+\end{document}

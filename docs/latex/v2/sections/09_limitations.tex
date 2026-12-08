@@ -1,0 +1,14 @@
+% Draft 7 Dec 2026.
+\section*{Limitations}
+
+\textbf{Scale and models.} Pipelines use 7--8B models, and the mechanism study goes down to 1.2B; we do not test larger
+models. All agents in a pipeline share weights; relay between different fine-tunes or families is not studied.
+\textbf{Tasks.} Multi-hop QA (HotpotQA, 2WikiMultihopQA, MuSiQue) with short answers; exact match penalises correct but
+reformatted answers, so we report F1 alongside it. \textbf{Causality of QK-norm.} The architecture split is predicted and
+explained by Eq.~\ref{eq:damping}, but we cannot remove QK-norm from a trained model, so we claim association plus
+mechanism, not that QK-norm alone causes robustness. \textbf{Statistics.} One greedy decode per question; the
+equivalence margin was fixed after four of the six content-matched cells had run, and the remaining two serve as the
+confirmatory test. \textbf{Token budgets.} At the frozen 128-token budget, Mistral's and Qwen3-8B's first two agents reach
+the limit on 41--46\% of questions; a 512-token control leaves the comparisons unchanged, and we report both views.
+\textbf{Systems.} Single GPU, single process; caches are passed in memory, so we report receiver prefill, not
+transfer cost, and make no end-to-end latency claim.

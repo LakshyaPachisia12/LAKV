@@ -21,6 +21,975 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-032 C1 dose curve (Qwen3-8B, QK-norm): zeroed = masked at every dose, as predicted
+
+**Run:** grid `c1_dose_qwen3_8b` (queue step 53, 8 Dec 12:07–15:43, 216 min), same design as R-030 and R-031, Qwen3-8B
+(thinking off), frozen settings, n = 100 per cell, 100/100 scored. Results: `results/grids/c1_dose_qwen3_8b.jsonl`. Paired
+exact McNemar; 5,000 paired bootstrap resamples, seed 0.
+
+| Damaged | 0 | 5% | 10% | 20% | 40% |
+|---|---|---|---|---|---|
+| Zeroed | 67 | 61 | 58 | 53 | 43 |
+| Masked | 67 | 61 | 57 | 53 | 43 |
+| Masked − zeroed (b / c, p) | — | 0 / 0, 1.0 | 0 / 1, 1.0 | 1 / 1, 1.0 | 1 / 1, 1.0 |
+| Identical predictions | — | 96/100 | 96/100 | 93/100 | 88/100 |
+| Masked vs intact (b / c, p) | — | 3 / 9, 0.15 | 5 / 15, 0.041 | 7 / 21, 0.013 | 7 / 31, 0.0001 |
+
+**Integrity:**
+- Zeroed and masked answers are word-for-word the same on 88–96 of 100 questions.
+- F1 zeroed vs masked: 0.746 / 0.739 (5%), 0.720 / 0.703, 0.655 / 0.660, 0.534 / 0.535.
+- There is no garbage: 3/100 non-ASCII answers in every cell, no long rambling answers.
+
+**Interpretation:**
+- **The pre-stated prediction holds.** On a QK-norm model, where zeros win 0% of heads (R-023, predicted zero capture
+  0.014), zero-filling is indistinguishable from masking at every dose.
+- Together with R-030 and R-031, the three models line up in the order the probe predicted:
+
+  | Model | Heads where zeros win | Masked − zeroed at 10% |
+  |---|---|---|
+  | Mistral | 73% | 44 points |
+  | Qwen2.5 | 53% | 38 points |
+  | Qwen3 | 0% | −1 point |
+
+- Qwen3's decline with dose (67 → 43, significant from 10%) is the same in both arms. It is the cost of removing the
+  content, not damping.
+- This is the accuracy-level confirmation that the zero-fill damage is architecture-dependent and predictable.
+
+**Does not show:** more than 3 models at the accuracy level (N6b); damage away from the end of the cache (N7).
+
+---
+
+## R-031 C1 dose curve (Mistral): steeper than Qwen2.5, as the zero-capture ranking predicts
+
+**Run:** grid `c1_dose_mistral` (queue step 52, 8 Dec 06:22–09:08; all 10 cells written, 100/100 each), same design as
+R-030, Mistral-7B, frozen settings (v2_neutral_b, 128 tokens). Results: `results/grids/c1_dose_mistral.jsonl`.
+
+| Damaged | 0 | 5% | 10% | 20% | 40% |
+|---|---|---|---|---|---|
+| Zeroed | 52 | 37 | **5** | **0** | 0 |
+| Masked | 52 | 50 | 49 | 38 | 36 |
+| Masked vs zeroed (b / c, p) | — | 17 / 4, 0.007 | 45 / 1, 1e-12 | 38 / 0, 7e-12 | 36 / 0, 3e-11 |
+
+**Interpretation:** the same shape as Qwen2.5, but steeper. At 10% Mistral is at 5 against Qwen2.5's 17, and at 20% at 0
+against 11. That is the order the zero-capture probe predicts: zeros win 73% of heads on Mistral and 53% on Qwen2.5
+(R-023). Masked damage stays small to 10% (−3) and grows at 20–40% (−14 to −16).
+
+**Integrity (raw outputs read 8 Dec):**
+- Masked answers are short and fluent.
+- Zeroed answers at 10–40% ramble and repeat: 55–66/100 are over 100 characters, for example "The Hork-Bajir Hork-Bajir
+  the Hork-Bajir". Mistral does not produce the non-ASCII junk Qwen2.5 does.
+- **EM overstates the 10% collapse.** EM is 5, but the gold answer is contained in 30/100 answers (masked: EM 49,
+  contained 60; F1 0.14 vs 0.62).
+- At 20%, EM is 0, contained 10, F1 0.03 (masked F1 0.48).
+- The gap is large on every metric. Report contained / F1 next to EM.
+
+The queue hung after this step: the console pipeline stalled, so no END line was written. The results are complete
+regardless.
+
+**Does not show:** Qwen3 (step 53, the QK-norm test).
+
+---
+
+## R-030 C1 dose curve (Qwen2.5): zero-filling 5% of the cache costs 23 points, masking the same 5% costs nothing; 10% zeroed = no cache
+
+**Run:** grid `c1_dose_qwen25` (queue step 51, 8 Dec 02:12–06:22, 250.5 min), `LAKV_wt\matrix-runner`, Qwen2.5-7B,
+HotpotQA chain, cache relay, real arm, test qids 0–99, greedy. The damaged slots are the last `frac` of the relayed cache
+at every hop; "zeroed" fills them with zeros (K = V = 0), "masked" removes them from attention. Results:
+`results/grids/c1_dose_qwen25.jsonl`; per-question logs `logs/run_condition/Qwen2.5-7B-Instruct_0311af/hotpotqa_A_nopass_audit_real_fill*`.
+Paired exact McNemar; 5,000 paired bootstrap resamples, seed 0.
+
+| Damaged fraction | Zeroed | Masked | Masked − zeroed | Masked vs intact (57) |
+|---|---|---|---|---|
+| 0 | 57 | 57 | — | — |
+| 5% | **34** | 62 | +28 [+18, +39], 32 / 4, p = 2e-6 | +5, p = 0.23 |
+| 10% | **17** | 55 | +38 [+28, +48], 39 / 1, p = 8e-11 | −2, p = 0.82 |
+| 20% | 11 | 50 | +39 [+30, +49], 39 / 0, p = 4e-12 | −7, p = 0.23 |
+| 40% | 5 | 36 | +31 [+21, +41], 32 / 1, p = 8e-9 | −21 [−32, −10], p = 0.0005 |
+
+For reference, no cache at all is 18.3 (R-009, n = 300).
+
+**Integrity:** 100/100 scored in every cell; the two frac-0 cells read the same log (identical, as they must be).
+Raw predictions:
+- Zeroed 40%: 39/100 predictions contain non-ASCII junk (for example `"tleby B. 寡转移C. …"`).
+- Masked 40%: 4/100, and the answers stay fluent ("No. The context does not mention …").
+- At 5%, both arms are clean text; the zeroed arm's errors are wrong answers ("not provided"), not garbage.
+
+**Interpretation:**
+- **The zero-fill penalty is not proportional to the information removed.** Masking shows what is lost by removing the
+  content: nothing up to 20% (within noise), −21 at 40%.
+- Zero-filling the same slots costs 23 points at 5% and reaches the no-cache level at 10%.
+- The difference (masked − zeroed, 28–39 points) is the cost of the zeros themselves: an allocation error, exactly as
+  Eq. damping predicts for a model where zeros win 53% of heads (R-023).
+- This is the accuracy link the attention probe lacked, on one model: a little zero mass does a lot of harm on a
+  no-QK-norm model.
+
+**Does not show:**
+- Mistral and Qwen3 (steps 52–53; Qwen3, with QK-norm, is the prediction test: zeroed ≈ masked).
+- Damage placed anywhere other than the end of the cache.
+- n = 100, one seed (greedy).
+
+---
+
+## R-029 R2: Qwen3-8B delegation: the cache is read (+45 over none), the context splice equals text (69 = 69), and the [stdout] text arm is invalid on Qwen3
+
+**Run:** cell `deleg2_qwen3_8b_hotpot` (queue step 50, 7 Dec 22:35 – 8 Dec 02:12, 216.8 min), `LAKV_wt\paper2-fanin`,
+Qwen3-8B (thinking off), n = 100, 7 arms, 100/100 rows each. Checker:
+`python scripts\check_deleg2.py --cell deleg2_qwen3_8b_hotpot --results_root results\matrix --log_root logs\run_condition --model_dir "Qwen3-8B*"`;
+other pairs from the `correct` fields (exact McNemar, 5,000 paired bootstrap resamples, seed 0).
+
+| Arm | Accuracy | Turn limit | Paired comparison |
+|---|---|---|---|
+| real (cache, answer only) | **64.0** | 0 | vs none +45 [+35, +55], 46 / 1, p < 1e-12 |
+| real_prefix (cache + context) | **69.0** | 0 | vs real +5 [−1, +11], p = 0.23; vs bare text 0 [−4, +4], 2 / 2, p = 1.0 |
+| real_bare@text (answer as text + turn marker) | **69.0** | 0 | vs real +5 [−1, +12], 8 / 3, p = 0.23 |
+| real@text (`[stdout]` format) | 2.0 | **98** | **invalid, see below** |
+| none | 19.0 | 0 | |
+| wrong | 15.6 (96 scored) | 0 | real vs wrong +49, 47 / 0, p < 1e-12 |
+| zeroed | 18.0 | 0 | real vs zeroed +46, 46 / 0; zeroed vs none −1, 0 / 1, p = 1.0 |
+
+**The `[stdout]` text arm is a format failure on Qwen3, not a result.** Raw turns (qid 0):
+- The root writes ```` ```python\nllm_query(...)\n ```` and stops.
+- The harness appends `[stdout]\n…'Yes, both … were American.'\n` with no turn marker.
+- Qwen3 then emits ```` ```\n``` ````, closing the fence with an empty code block. That block prints `[stdout]\n`, and the
+  cycle repeats until the turn limit.
+
+98/100 rows hit the turn limit this way, although the sub-agent's answer was correct. On Qwen2.5 and Mistral the same arm
+worked (64, 42). Do not cite 2%. The valid text comparison on Qwen3 is `real_bare@text`, which reads the same answer
+string followed by a turn marker (child answers identical across arms, 100/100).
+
+**Integrity:**
+- Every arm delegated on 100/100 questions (no "no llm_query" rows, no nudges), unlike Qwen2.5 and Mistral (10 each).
+- The answer-only arm's errors include the known misread: qid 0, where the child says "Yes, … American" and the root
+  answers "no".
+- real_prefix and real_bare@text agree on 96/100 scores (88/100 identical strings). That is two different channels, not
+  a copy.
+
+**Interpretation:**
+- **Delegation now holds on 3 models.** The relayed answer cache is read: +45 over none, and wrong and zeroed are at the
+  none level.
+- The answer-only gap to text is −5 (ns) on Qwen3, against −8 (ns) on Mistral and −17 (significant) on Qwen2.5.
+- With its context the cache equals text on all three: 64 = 64, 43 ≈ 42, 69 = 69.
+- **Zeroed = none (18 vs 19, 0 / 1 discordant) on a QK-norm model**, as the zero-fill account predicts. It is also
+  equal on Mistral, so in delegation the small zeroed region weakens this as a test. Cite it as consistent, not as
+  confirmation.
+
+**Does not show:** why the `[stdout]` continuation breaks Qwen3 specifically, beyond the observed fence loop.
+
+---
+
+## R-028 R1: the context splice closes Mistral's delegation gap too (43 vs text 42)
+
+**Run:** cell `deleg2_x4_mistral_hotpot` (queue step 49, 7 Dec 21:53–22:35, 42.1 min), `LAKV_wt\paper2-fanin`,
+Mistral-7B-v0.3, n = 100, both arms 100/100. Paired against R-027 (same qids). Exact McNemar; 5,000 paired bootstrap
+resamples, seed 0.
+
+| Arm | Accuracy | vs real (answer only, 34.0) | vs real@text (42.0) |
+|---|---|---|---|
+| real_prefix (whole sub-agent cache) | **43.0** | +9.0 [+3, +15], 10 / 1, p = 0.012 | +1.0 [−7, +9], 8 / 7, p = 1.0 |
+| real_bare@text | 42.0 | +8.0 [−1, +17], 14 / 6, p = 0.12 | 0.0 [−7, +7], 6 / 6, p = 1.0 |
+
+**Interpretation:** the same as Qwen (R-026). Sending the context makes the cache equal to text, and dropping the
+`[stdout]` label changes nothing. The value-error account now holds on 2 models. Same caveat: `real_prefix` also sends the
+gold passages.
+
+**Integrity:** row counts checked; raw generations not yet read.
+
+---
+
+## R-027 X4b: Mistral delegation v2 replicates the Qwen pattern (cache used, below text, not significantly)
+
+**Run:** cell `deleg2_mistral_hotpot` (queue 2 step 48, 7 Dec 18:59–21:52, 173.5 min), `LAKV_wt\paper2-fanin`,
+Mistral-7B-v0.3, n = 100, all 5 arms 100/100 rows. Summary:
+`python scripts\check_deleg2.py --cell deleg2_mistral_hotpot --results_root results\matrix --log_root logs\run_condition --model_dir "Mistral-7B-Instruct-v0.3*"`;
+wrong/zeroed pairs computed from the `correct` fields (exact McNemar, 5,000 paired bootstrap resamples, seed 0).
+
+| Arm | Accuracy | Turn limit | No llm_query |
+|---|---|---|---|
+| real (cache, answer only) | 34.0 | 12 | 10 |
+| real@text | 42.0 | 17 | 10 |
+| none | 17.0 | 29 | 10 |
+| wrong | 14.1 (99 scored) | 10 | 10 |
+| zeroed | 20.0 | 14 | 10 |
+
+- real vs none: +17.0 [+6, +28], 25 / 8, p = 0.0046.
+- real vs wrong: +20.2 [+11, +30], 25 / 5, p = 0.0003.
+- real vs zeroed: +14.0 [+4, +25], 23 / 9, p = 0.020.
+- real vs real@text: −8.0 [−17, +1], 7 / 15, p = 0.13 (Qwen: −17, p significant).
+- zeroed vs none: +3.0 [−2, +8], p = 0.45. wrong vs none: −3.0, p = 0.58.
+
+**Interpretation:** the root uses the relayed answer cache (beats none, wrong and zeroed), and the answer-only splice
+trails text by 8 points on Mistral, the same direction as Qwen's 17 but not significant at n = 100. Zeroed ≈ none here:
+in delegation only the short answer region is replaced, so there is little zero mass to damp attention with.
+
+**Integrity:** row counts and the turn-limit / no-llm_query counts checked; raw generations **not yet read** (the
+matrix rows carry no text; read the run logs before citing).
+
+**Does not show:** whether the context splice closes the Mistral gap (R1, `deleg2_x4_mistral_hotpot`, running since
+21:53).
+
+---
+
+## R-026 X4 (pre-registered): delegation's loss is a value error; splicing the sub-agent's context closes the whole 17-point gap
+
+**Run:** cell `deleg2_x4_qwen25_hotpot` (queue 2 step 47, finished 7 Dec 18:59, 10.5 min), `LAKV_wt\paper2-fanin`,
+Qwen2.5, n = 100. Paired against `deleg2_qwen25_hotpot` (R-020). Summary:
+`python scripts\check_deleg2.py --results_root results\matrix --log_root logs\run_condition --also_cells deleg2_x4_qwen25_hotpot`.
+That script's log matching was fixed the same day: it now uses `_b1` after the stem plus a model folder, so `cache_real`
+no longer also matches `cache_real_prefix` or the Mistral logs.
+
+| Arm | Accuracy | vs real (cache, answer only, 47.0) | vs real@text (64.0) |
+|---|---|---|---|
+| **real_prefix** (sub-agent's whole cache: prompt, gold passages, answer) | **64.0** | +17.0 [+8, +26], 20 / 3, p = 0.0005 | 0.0 [−8, +8], 8 / 8, p = 1.0 |
+| **real_bare@text** (answer as bare tokens + turn marker, no `[stdout]`) | 61.0 | +14.0 [+5, +23], 19 / 5, p = 0.0066 | −3.0 [−10, +4], 5 / 8, p = 0.58 |
+
+**Pre-registered verdict (R-022): both predictions confirmed.**
+- `real_prefix` ≥ text − 5 and ≥ real + 8: it is 64.0, equal to text and +17 over real.
+- `real_bare@text` is within 5 points of `real@text`: −3, not significant. The `[stdout]` label is not the cause.
+
+**Integrity:**
+- The sub-agent's first output is identical to the cache-real arm on 100/100 questions.
+- real_prefix: 2 empty answers, 2 turn-limit hits; answers are short (median 11 characters).
+- The questions it fixes are the earlier misreads: qid 0 "no" → "yes", qid 9 "no" → "yes", qid 12 "1993" → "1999",
+  qid 11 "David Leslie Johnson" → "David Weissman", qid 10 "KU斗歌" → "Kansas Song".
+
+**Interpretation:**
+- The answer-only splice fails because its keys and values were computed against context the root does not have (a value
+  error).
+- Restoring that context in the cache gives the root the same accuracy as text. Removing the text label costs nothing
+  significant, so framing is not the issue.
+
+**Caveat (must be in the paper):**
+- `real_prefix` also hands the root the gold passages, inside the cache. It fixes the value error by sending more
+  content, not for free.
+- The honest design rule: send a span with its context, or send it as text. For short answers text is cheaper (the
+  sub-agent's answer is about 20 tokens; its context is about 1,000).
+
+**Does not show:** other models (Mistral delegation, X4b, is running), or which part of the context matters (the passages
+vs the sub-agent's prompt).
+
+---
+
+## R-025 X3 (pre-registered): fan-in loss is relative recency between the children, not distance to the aggregator; shared-start alignment loses 8 points to shared-end
+
+**Run:** cell `p2_fanin_x3_qwen25_n300` (queue 2 step 45, 7 Dec, finished before 18:49) and
+`scripts/fanin_attention.py` (step 46, n = 50), `LAKV_wt\paper2-fanin`, Qwen2.5, n = 300. Paired against
+`p2_fanin_merge_qwen25_n300` (R-016). The merge arms replay the same children (exact), so only positions differ.
+
+| Arm | Accuracy | vs right_aligned (48.7) | Child-0-only (n = 92) | Child-1-only (n = 75) | Both (55) |
+|---|---|---|---|---|---|
+| real (concat) | 35.3 | | 10.9 | 50.7 | 76.4 |
+| right_aligned (shared end) | 48.7 | | 55.4 | 49.3 | 74.5 |
+| text | 48.7 | | 55.4 | 50.7 | 80.0 |
+| **left_aligned** (shared start, Parallel-Synthesis geometry) | **40.7** | −8.0 [−11.7, −4.3], 5 / 29, p = 4e-5 | 44.6 | 37.3 | 67.3 |
+| right_gap500 (both ends 500 positions back) | 47.7 | −1.0 [−3.7, +1.3], p = 0.61 | 53.3 | 46.7 | 76.4 |
+| right_gap1000 (both ends 1,000 back) | 49.3 | +0.7 [−2.3, +3.7], p = 0.83 | 57.6 | 46.7 | 76.4 |
+
+- right_gap1000 vs concat: +14.0 [+9, +19], 54 / 12, p = 1.7e-7.
+- left_aligned vs text: −8.0, p = 0.0012.
+
+**Pre-registered verdict (R-022): both predictions refuted, and the alternative is supported.**
+- Predicted left ≈ right within 3: refuted (−8).
+- Predicted gap1000 < right_aligned, spread over both children: refuted (+0.7, ns; both child groups unchanged).
+- The pre-registered alternative, "competition only: the nearer block wins and absolute distance does not matter",
+  predicted both gap arms ≈ right_aligned. That is what happened.
+
+**Why shared-start loses: the length gap between the children.**
+- Under left alignment the shorter child ends |L1 − L0| positions before the other: mean 204, median 145, max 2,472, over
+  child caches of about 990 tokens.
+- Split by that gap into terciles:
+
+  | Length gap (tokens) | left_aligned | right_aligned |
+  |---|---|---|
+  | 2–91 | 55.0 | 56.0 |
+  | 91–223 | 36.0 | 43.0 |
+  | 227–2,472 | 31.0 | 47.0 |
+
+- With aligned ends (right, gap500, gap1000) nothing is lost, even 1,000 positions away from the aggregator.
+- Refusals: left 17, right 9.
+
+**Attention probe (n = 50, mean over layers and heads at the aggregator's last prompt token):**
+
+| Merge | Mass on child 0 | Mass on child 1 |
+|---|---|---|
+| concat | 0.223 | 0.314 |
+| right_aligned | 0.287 | 0.284 |
+| right_gap500 | 0.272 | 0.270 |
+| right_gap1000 | 0.262 | 0.263 |
+| left_aligned | 0.276 | 0.279 |
+| block_bias +2 | 0.509 | 0.128 |
+
+- Concat skews attention toward the later block, and aligned ends equalise it.
+- Caveat: left_aligned's *mean* mass is balanced even though accuracy drops. The mean over all heads does not capture the
+  length-gap effect; the accuracy split by gap does. Do not use the probe to explain left_aligned.
+
+**Interpretation:**
+- The aggregator under-reads whichever child's block ends *earlier relative to the other*: relative recency between
+  sources, not absolute distance to the query. That is an allocation effect.
+- Aligning the ends fixes it with no training.
+- Aligning the starts, as Parallel-Synthesis does before its learned mapper, leaves a loss proportional to the length gap.
+  That is a candidate explanation of why shared-start alignment alone is insufficient there; their setting differs, so
+  frame it as a hypothesis.
+
+**Does not show:** more than two children, other models (Qwen3-8B fan-in is queued, step 58), or the head-level mechanism
+of relative recency.
+
+---
+
+## R-024 X2 (pre-registered): the fixed QK-norm thresholds failed on 2 of 8 models, but QK-norm separates the two groups perfectly and the logit-based prediction holds on all 15 models
+
+**Run:** queue 2 steps 21–44 (7 Dec 2026, 15:18–16:47), all OK. 8 models never measured before, each run intact with
+`--logits` and zeroed, n = 20, then deleted from the HF cache (101 GB downloaded in total; 46.9 GB free afterwards).
+**Analysis:** `scripts/analyze_zero_capture.py`, written to `results/attention_mass/zero_capture_analysis.json`.
+
+| Model (new = pre-registered) | QK-norm | Intact | Zeroed | Zeroed ÷ intact | Heads where zeros win | Predicted (intact logits) | Layer-0 max \|pred − meas\| | Pre-registered side? |
+|---|---|---|---|---|---|---|---|---|
+| Phi-4-mini (new) | no | 0.065 | 0.671 | 10.29x | 77% | 0.682 | 5.5e-4 | yes (> 1.5) |
+| Granite-3.3-8B (new) | no | 0.114 | 0.642 | 5.65x | 76% | 0.722 | 3.2e-4 | yes |
+| SmolLM3-3B (new) | no | 0.149 | 0.658 | 4.41x | 77% | 0.672 | 2.4e-4 | yes |
+| **Falcon3-7B (new)** | no | 0.175 | 0.251 | **1.43x** | 23% | 0.297 | 5.4e-4 | **no** (needed > 1.5) |
+| **OLMoE-1B-7B (new)** | yes | 0.153 | 0.203 | **1.33x** | 11% | 0.202 | 5.3e-4 | **no** (needed < 1.0) |
+| OLMo-2-1B (new) | yes | 0.189 | 0.150 | 0.79x | 7% | 0.149 | 5.1e-4 | yes |
+| Apertus-8B (new) | yes | 0.121 | 0.011 | 0.09x | 0% | 0.010 | 6.5e-4 | yes |
+| EXAONE-4.0-1.2B (new) | yes | 0.242 | 0.013 | 0.05x | 0% | 0.012 | 9.8e-5 | yes |
+
+The earlier 7 models are in R-023.
+
+**Pre-registered verdict (R-022): REFUTED as stated.**
+- 6 of 8 landed on the predicted side. The rule said 2 or more misses means refuted.
+- Falcon3-7B (no QK-norm) gave zero slots 1.43x their intact attention, under the 1.5x threshold.
+- OLMoE-1B-7B (QK-norm) gave 1.33x, above the 1.0x threshold.
+- Report this as is. Do not re-draw the thresholds and call it a pass.
+
+**What did hold, all on 15 models (the 7 from R-023 plus these 8):**
+- **The layer-0 identity is exact on every model** (≤ 6.5e-4). The mechanism, Eq. damping, is confirmed on 15/15,
+  including 8 architectures never seen before (Phi3, Granite, SmolLM3, Llama/Falcon, OLMoE, OLMo-2, Apertus, EXAONE-4).
+- **The logit-based prediction from the intact run tracks the measured zero attention across models.**
+  - Spearman 0.989 over 15 models; 0.929 over the 8 new ones alone. Largest absolute gap 0.081 (Granite).
+  - The share of heads where zeros win correlates 0.993 (Spearman) with the measured ratio.
+- **QK-norm separates the two groups perfectly, but the boundary sits at about 1.4x, not at the pre-registered 1.0 / 1.5.**
+  - Every model without QK-norm: 1.43–10.3x. Every model with QK-norm: 0.05–1.33x.
+  - Exact Mann–Whitney U = 56/56, two-sided p = 0.0003. This test is **post hoc**; say so.
+
+**Interpretation:**
+- **The binary claim "QK-norm models ignore zeros" is too strong.** OLMoE (QK-norm) gives zeros somewhat more attention
+  than real content (1.33x), and Falcon3 (no QK-norm) only 1.43x.
+- **What is general:** zero-fill acts through Eq. damping on every model tested, and how much attention zeros will take
+  is predictable from the intact model's own logits before anything is zeroed.
+- **What is a tendency:** QK-norm is strongly associated with low zero capture.
+- **Paper wording:**
+  - "predictable from the intact model's logits (15/15)";
+  - "QK-norm models capture less, with no overlap between the groups";
+  - "our pre-registered fixed thresholds failed on 2 of 8".
+  - Not: "QK-norm models ignore zeros".
+
+**Does not show:**
+- Accuracy for the 8 new models. Whether 1.3–1.4x attention on zeros measurably hurts answers is untested.
+- n = 20 questions per model; one damage level (20%).
+
+---
+
+## R-023 X1: the zero-capture formula predicts the zeroed run from the intact run's logits (exact at layer 0, 7/7 models); the share of heads where zeros win ranks the models
+
+**Run:** queue 2 steps 14–20 (7 Dec 2026, 15:06–15:20), `scripts/attention_mass.py --condition intact --logits`, n = 20
+HotpotQA questions, last 20% of the sender cache, `LAKV_wt\matrix-runner` (uncommitted).
+**Analysis:** `scripts/analyze_zero_capture.py`, written to `results/attention_mass/zero_capture_analysis.json`. It pairs
+each model's intact-logit run with its earlier zeroed run (R-017, M2).
+
+| Model | QK-norm | Layer-0 max \|pred − meas\| | Predicted (all layers) | Measured zeroed | Intact | Zeroed ÷ intact | Mean log Z_kept − log m | Heads where zeros win | ρ over layers |
+|---|---|---|---|---|---|---|---|---|---|
+| Mistral-7B-v0.3 | no | 1.4e-4 | 0.647 | 0.587 | 0.135 | 4.35x | −0.77 | 73% | 0.50 |
+| Qwen2.5-7B | no | 2.0e-4 | 0.501 | 0.479 | 0.132 | 3.63x | −2.07 | 53% | 0.99 |
+| Qwen2.5-3B | no | 4.6e-5 | 0.332 | 0.332 | 0.146 | 2.27x | **+7.32** | 34% | 0.99 |
+| OLMo-2-7B | yes | 5.8e-4 | 0.149 | 0.153 | 0.182 | 0.84x | +2.18 | 6% | 0.98 |
+| Qwen3-1.7B | yes | 6.7e-5 | 0.032 | 0.035 | 0.140 | 0.25x | +7.63 | 1% | 0.99 |
+| Qwen3-4B | yes | 3.6e-4 | 0.021 | 0.022 | 0.140 | 0.16x | +7.73 | 1% | 0.99 |
+| Qwen3-8B | yes | 7.7e-5 | 0.014 | 0.016 | 0.141 | 0.11x | +7.92 | 0% | 0.99 |
+
+**Pre-registered checks (R-022, X1):**
+- **Layer-0 identity: passed.** The largest gap over all heads is ≤ 5.8e-4 on all 7 models. That is bf16 rounding; the
+  rule said a gap above 0.01 would mean a bug.
+- **Class at all layers: passed.** The predicted mean sits on the same side of the intact share as the measured one on
+  all 7 models.
+
+**Other findings:**
+- **The predicted capture, or the share of heads where zeros win, ranks the 7 models exactly in the order of their
+  measured ratios.**
+  - Shares: Mistral 73%, Qwen2.5-7B 53%, Qwen2.5-3B 34%, OLMo-2 6%, Qwen3 1/1/0%.
+  - Predicted means: 0.647, 0.501, 0.332, 0.149, 0.032, 0.021, 0.014.
+  - So what zeroing will do is predictable from the intact run alone.
+- **Correction, made the same afternoon:** an earlier version of this entry said the *mean* margin log Z_kept − log m
+  ranks the models. Qwen2.5-3B breaks that: mean margin +7.32 (as high as Qwen3) but ratio 2.27x, with 34% of heads lost
+  to zeros. The mean is dominated by a minority of heads with very large margins. Use the share of heads, or the
+  predicted capture; report the mean margin only as a descriptive column.
+- **The prediction is close at every layer but slightly high on the most-damaged models** (Mistral 0.647 vs 0.587;
+  Qwen2.5 0.501 vs 0.479). Damping in early layers changes later queries and partly offsets the damage. On Mistral the
+  layer-wise correlation drops to 0.50.
+- **Not supported: zero slots acting as replacement attention sinks per head.** Spearman correlation over heads between
+  intact slot-0 (sink) mass and zero capture is −0.13 to 0.42, with no consistent sign. Do not claim it.
+
+**Does not show:**
+- Accuracy. This is attention at the receiver's last prompt token, n = 20.
+- Anything about unseen models (X2, running next).
+
+**Paper status:** §5's "the prediction holds exactly where it should" and the margin column of Table `tab:zero`
+(`docs/latex/v2/sections/05_zero_fill.tex`).
+
+---
+
+## R-022 PRE-REGISTRATION (written 7 Dec 2026, 14:40, before any of these runs): X1–X4 predictions
+
+Design: `docs/plans/THESIS_DECISION_DEC7.md` §6. The queue steps were added to `run_queue2.ps1` on 7 Dec. No result of
+X1–X4 existed when this entry was written. Do not edit this entry after results arrive; report against it.
+
+**X1 (logit probe, 7 models already measured, n = 20, intact run with `--logits`):**
+- At layer 0, the attention on zeroed slots predicted from the intact run's logits, m / (m + Z_kept), equals the
+  measured zeroed-run value. Exact up to float error (the CPU test checks the identity). A mismatch above 0.01 means a
+  bug, not a finding.
+- Averaged over all layers, the predicted value is in the same class as the measured one: above the intact share on
+  Qwen2.5-7B, Qwen2.5-3B and Mistral; below it on Qwen3-8B/4B/1.7B and OLMo-2-7B.
+
+**X2 (prospective architecture test).** For each new model: zeroed and intact runs, n = 20, 20% of the sender cache.
+QK-norm status was read from the installed transformers source (`self.q_norm`/`k_norm` defined).
+
+| Model | QK-norm | Prediction: zeroed ÷ intact mass on the damaged slots |
+|---|---|---|
+| microsoft/Phi-4-mini-instruct (Phi3) | no | > 1.5 |
+| HuggingFaceTB/SmolLM3-3B | no | > 1.5 |
+| tiiuae/Falcon3-7B-Instruct (Llama arch) | no | > 1.5 |
+| ibm-granite/granite-3.3-8b-instruct | no | > 1.5 |
+| LGAI-EXAONE/EXAONE-4.0-1.2B | yes | < 1.0 |
+| allenai/OLMo-2-0425-1B-Instruct | yes | < 1.0 |
+| allenai/OLMoE-1B-7B-0125-Instruct | yes | < 1.0 |
+| swiss-ai/Apertus-8B-Instruct-2509 | yes | < 1.0 |
+
+- **Supported** if at least 7 of the 8 models land on the predicted side.
+- **Refuted** if 2 or more land on the wrong side.
+- A model whose run fails (download, template, attention implementation) is reported as not run, not as a miss.
+
+**X3 (fan-in, Qwen2.5, n = 300, paired against `p2_fanin_merge_qwen25_n300`).**
+- The allocation-by-distance account predicts:
+  - `merge_left_aligned` ≈ `merge_right_aligned` (the children are close in length, so their geometry is similar):
+    within 3 points.
+  - `merge_right_gap1000` < `merge_right_aligned`, with the loss spread over **both** children's gold groups, not
+    concentrated on one.
+  - `merge_right_gap500` lies between the two.
+- The alternative, "competition only" (the nearer block wins; absolute distance does not matter), predicts both gap
+  arms ≈ right_aligned.
+- Attention probe (n = 50): under concat, the far block (child 0) gets less mass than child 1, and right_aligned
+  equalises them.
+
+**X4 (delegation, Qwen2.5, n = 100, paired against `deleg2_qwen25_hotpot`).**
+- The value-error account predicts:
+  - `real_prefix` closes most of the cache-text gap: at least text − 5 and above `real` by 8 or more points.
+  - `real_bare@text` is within 5 points of `real@text`: the label is not the cause.
+- If `real_bare@text` falls to about `real`, framing is the cause and the value-error account is wrong for delegation.
+
+---
+
+## R-021 Thinking mode (Qwen3-8B, n=100): the relay effect is the same with thinking on as off
+
+**Run:** `scripts/run_matrix.py --cell think_lite_qwen3_8b_hotpot` (queue 1 step 15, 7 Dec 2026 08:25-12:28, 244 min),
+`LAKV_wt\matrix-runner`, code `73ccb16`. Qwen3-8B, chain, HotpotQA qids 0-99, template v2_neutral_b, `thinking: true`,
+`max_new_tokens: 2048`. Arms real and none. Rows: `results/matrix/think_lite_qwen3_8b_hotpot/`. Logs:
+`logs/run_condition/Qwen3-8B_a82fd5/hotpotqa_A_nopass[_audit_dropped]_b1_tok2048_think_seed0.jsonl`.
+
+| Arm | EM | F1 | Limit hits (agent 0/1/2) | Non-thinking cell, same 100 qids (EM) |
+|---|---|---|---|---|
+| real | 67.0 | 80.8 | 1 / 0 / 0 | 67.0 |
+| none | 28.0 | 35.3 | 1 / 3 / 0 | 23.0 |
+
+**Paired statistics (exact McNemar, paired bootstrap 95% CI):**
+- real vs none, thinking: +39.0 [+29, +49], 40 / 1 discordant, p < 1e-10.
+- real vs none, non-thinking (`chain_qwen3_8b_hotpot`, same qids): +44.0 [+34, +55].
+- Thinking minus non-thinking, real arm: 0.0 [-7, +7], 7 / 7, p = 1.0.
+- Thinking minus non-thinking, none arm: +5.0 [-1, +12], 8 / 3, p = 0.23.
+- Difference of the two relay gaps (thinking minus non-thinking): -5.0 [-14, +4].
+
+**Integrity checks:**
+- Every agent output has a closed `</think>` block. No predicted answer contains a think tag. No empty answers.
+- Answers are short (median 12 characters, max 67).
+- Limit hits are rare at 2048 tokens (1 and 4 rows). With hits counted wrong, real drops from 67 to 66 and none from 28 to 27.
+
+**Interpretation:**
+- Thinking mode does not change the main result. The real cache adds 39 points over no cache with thinking on and 44 with
+  thinking off; the gaps are not distinguishable.
+- Real-arm accuracy is identical with and without thinking (67 vs 67), even though thinking used a 16x larger token budget.
+
+**Does not show:**
+- Anything about wrong, zeroed or text arms under thinking (only real and none were run).
+- The two cells differ in token budget (2048 vs 128) as well as thinking, so "thinking" and "budget" are confounded here.
+- That the relayed cache's thinking tokens matter: whether the relay includes the `<think>` span was not isolated.
+
+**Paper status:** answers the reviewer point "Qwen3 only in non-thinking mode". One sentence plus a footnote row in the
+robustness table: "With thinking enabled (n=100), the relay gap is +39 points (vs +44 without thinking, same questions)."
+Replaces the "non-thinking mode only" limitation in `acl_latex.tex`.
+
+---
+
+## R-020 Delegation v2 (Qwen2.5, n=100): the relayed answer is used (+26 over none), but the cache arm loses 17 points to text
+
+**Run:** `scripts/run_matrix.py --cell deleg2_qwen25_hotpot` (queue 1 step 16, 7 Dec 2026 12:28-13:06, 38 min),
+`LAKV_wt\paper2-fanin`, code `bce5ce3` (dirty). Qwen2.5-7B-Instruct, layout delegation_v2, template v2_neutral_c,
+448 tokens, wording b1_explicit. The sub-agent reads the gold passages; the root sees only the question and must call
+`llm_query`. Rows: `paper2-fanin/results/matrix/deleg2_qwen25_hotpot/`. Logs:
+`paper2-fanin/logs/run_condition/Qwen2.5-7B-Instruct_0311af/hotpotqa_delegation_v2_*_b1_explicit_tok448_seed0.jsonl`.
+Summary: `python scripts/check_deleg2.py --results_root results\matrix --log_root logs\run_condition` (paper2-fanin).
+
+| Arm | Scored | EM | F1 | Turn-limit hits | Empty answers | Mean root turns |
+|---|---|---|---|---|---|---|
+| real (cache) | 100 | 47.0 | 59.2 | 1 | 1 | 2.6 |
+| real@text | 100 | 64.0 | 73.8 | 5 | 5 | 3.4 |
+| none | 100 | 21.0 | — | 0 | 0 | 2.3 |
+| wrong | 90 | 15.6 | — | 0 | 10 | 2.4 |
+| zeroed | 100 | 17.0 | — | 3 | 3 | 4.5 |
+
+Wrong: 10 questions had no length-matched donor and are unscored. Every scored session called `llm_query` at least once;
+none needed the nudge.
+
+**Paired statistics (exact McNemar, paired bootstrap 95% CI, Holm over the six comparisons):**
+
+| Comparison | n | b / c | Diff | 95% CI | p | Holm |
+|---|---|---|---|---|---|---|
+| real vs none | 100 | 31 / 5 | +26.0 | [+15, +37] | 1.3e-5 | 5e-5 |
+| real vs real@text | 100 | 2 / 19 | -17.0 | [-25, -9] | 2.2e-4 | 6.6e-4 |
+| real vs wrong | 90 | 31 / 2 | +32.2 | [+22, +43] | 1.3e-7 | < 1e-5 |
+| real vs zeroed | 100 | 34 / 4 | +30.0 | [+20, +40] | 6.0e-7 | < 1e-5 |
+| none vs wrong | 90 | 6 / 1 | +5.6 | [0, +11] | 0.125 | 0.25 |
+| none vs zeroed | 100 | 9 / 5 | +4.0 | [-3, +11] | 0.42 | 0.42 |
+
+**Integrity checks (raw logs read):**
+- The child's output is identical in the cache and text arms on all 100 questions, and so is the root's first turn. The two
+  arms differ only in how the child's answer reaches the root.
+- The child's answer contains the gold answer on 79 / 100. On those 79 the root is right 47 times with the cache and
+  63 times with text (none: 20). On the 21 where the child is wrong, every arm scores 0-1.
+- So the 17-point gap is the root failing to read out an answer the child got right. Of the 19 cache-only errors:
+  - **9 are shortened spans** of the child's answer ("Canberra" for "English Electric Canberra", "Greenwich Village" for
+    "Greenwich Village, New York City"; qid 54 differs from gold only in a missing "and"). These are EM-format losses.
+  - **8 contradict the child outright**: child "Yes, both … American" → root `final_answer("no")` (qids 0, 9); child "1999"
+    → root "1993" (qid 12); child "1962" → root "1986" (qid 42); child "Letters to Cleo" → root "Screaming Trees" (qid 34).
+  - **2 are other wrong answers** (qid 11 "David Leslie Johnson" for "David Weissman"; qid 69 "EFL Cup" for "Carabao Cup").
+- F1 gap is 14.6 points (59.2 vs 73.8), so the gap is not only EM strictness.
+
+**The two arms are not content-matched (important for the claim):**
+- Cache arm: the child's **answer region only** is spliced (the child's prompt and gold passages are dropped), RoPE-shifted
+  to start at the root's current length, followed by a bare turn marker (`<|im_end|>\n<|im_start|>assistant\n`). The
+  answer's K/V were computed while attending to passages the root never sees.
+- Text arm: the decoded answer is appended as `"[stdout]\n<answer>"`, inside the root's own context.
+- So the arms differ in framing (a `[stdout]` label vs none) and in non-prefix reuse (answer K/V detached from its prefix),
+  not only in "cache vs text". This is unlike the chain's B1 cells, where the receiver gets the sender's full cache and the
+  text arm re-reads the same tokens (R-019 A2: equivalent within ±2).
+
+**Interpretation:**
+- **Decision rule (plan row 7):** keep delegation only if real clearly beats none. It does: +26 [+15, +37], and real also
+  beats wrong and zeroed by 30-32 points. The causal-audit ladder holds on the third topology under protocol v2.
+- **But the cache is clearly worse than text here.** The likely cause is the answer-only, non-prefix splice. The failures
+  look like a reader that gets the gist but not the exact tokens (shortened spans, near-miss years, flipped yes/no). This
+  matches the non-prefix-reuse literature (CacheBlend-style deviation; Peng et al. 2611.06397) and our fan-in finding (R-013,
+  R-016: a block's position and context decide how well it is read).
+- none ≈ wrong ≈ zeroed (15.6-21.0, no comparison significant). Unlike the chain on Qwen2.5, zeroed is not below none here.
+
+**Does not show:**
+- Whether the gap comes from the missing prefix, the missing `[stdout]` framing, or the turn marker. A content-matched text
+  arm (root re-reads the child's answer tokens with the same framing as the splice), or a splice that keeps the child's
+  prompt, would separate them. Not built.
+- Anything beyond Qwen2.5, HotpotQA, n=100.
+
+**Paper status:**
+- Report delegation as a third topology where the relayed content is causally used (real vs none/wrong/zeroed).
+- Report honestly that answer-only splicing loses 17 EM / 15 F1 points to text, and give the error breakdown. Do not
+  claim cache ≥ text for delegation. It fits contribution 3: where the cache sits relative to its own context decides how
+  well it is read.
+
+---
+
+## R-019 CPU analyses of every finished cell: equivalence holds on all 4 content-matched cells; the cache dominates message text on accuracy and cost; three new observations
+
+**Run:** `scripts/paper_analyses.py --roots . ../paper2-fanin` (7 Dec 2026, `LAKV_wt\matrix-runner`, uncommitted). CPU only,
+from saved rows. Every matrix row was joined to its per-question log row on (params, qid): 25,000 of 25,000 rows joined.
+Full tables (A1 EM and F1 per arm with paired CIs, A4 limit hits, A6 answer format) are in
+`results/analysis/paper_analyses.md` and `.json`.
+
+**A2 Equivalence, cache vs content-matched text (TOST, margin ±5 points, 90% paired bootstrap CI):**
+
+| Cell | EM diff, 90% CI | EM hits as wrong, 90% CI | F1 diff, 90% CI | Equivalent |
+|---|---|---|---|---|
+| b1_qwen25 | +0.3 [-0.7, +1.3] | +0.3 [-0.7, +1.3] | +0.7 [+0.1, +1.4] | yes |
+| b1_qwen25_2wiki | -0.3 [-0.7, 0.0] | -0.3 [-0.7, 0.0] | -0.3 [-0.7, 0.0] | yes |
+| b1_mistral | 0.0 [-0.7, +1.0] | -0.3 [-1.3, +0.7] | -0.3 [-0.7, +0.1] | yes |
+| b1_qwen3_8b | +0.7 [0.0, +1.7] | +1.0 [+0.3, +1.7] | +0.4 [0.0, +0.8] | yes |
+
+- Every CI is inside ±2 points, so the result would hold at a ±2 margin too.
+- **Honest note:** the ±5 margin was set on 7 Dec, after these four cells' point estimates were known (R-011, R-015). It is
+  pre-registered only for the cells still to run (D4: `b1_mistral_2wiki`, `b1_qwen3_8b_2wiki`). Say this in the paper.
+
+**A3 Accuracy vs receiver prefill (chain, n=300):**
+
+| Model / dataset | Cache EM / F1, prefill | Message text EM / F1, prefill | Content-matched text EM / F1, prefill |
+|---|---|---|---|
+| Qwen2.5 / HotpotQA | 56.7 / 70.3, 228 | 52.7 / 65.6, 461 | 56.3 / 69.6, 3,827 |
+| Qwen2.5 / 2Wiki | 45.0 / 52.7, 218 | 42.7 / 49.1, 482 | 45.3 / 53.1, 3,043 |
+| Mistral / HotpotQA | 49.3 / 62.4, 177 | 41.7 / 54.9, 376 | 49.3 / 62.7, 3,963 |
+| Qwen3-8B / HotpotQA | 60.7 / 76.1, 199 | 54.0 / 68.2, 411 | 60.0 / 75.7, 3,695 |
+
+- The cache matches content-matched text in accuracy with 13-22x less receiver prefill.
+- It beats message text by 2.3-7.6 EM points with about half its receiver prefill.
+- No text arm is both as accurate and as cheap, so the cache is on the Pareto front in every setting.
+- This answers "message text is the realistic baseline" (R-018: message text is about 0.7 s faster in wall time, because
+  decode dominates).
+
+**New observation 1 – on Qwen3-8B a zeroed cache behaves like no cache:**
+- In `chain_qwen3_8b_hotpot`, zeroed and none have the same EM (20.3 vs 20.3, 4 / 4 discordant, p=1.0).
+- They give the identical predicted answer on 200 of 300 questions.
+- On Qwen2.5 and Mistral, zeroed and none never give the same answer (0 / 300). Zeroed scores 0.0 there, with long garbage
+  answers (mean 57-610 characters vs 11-19).
+- This matches R-017 (Qwen3 puts 1.6% of attention on zero keys): Qwen3 ignores zero keys, so a zeroed cache is in effect an
+  absent cache.
+- This is behavioural evidence for the mechanism on the full n=300 cells, independent of the attention probe.
+
+**New observation 2 – the fan-in loss shows up as abstention:**
+- Answers like "Not provided in the given passages" or "Unknown" make up:
+
+  | Model | Concat (real) | Right-aligned | Text |
+  |---|---|---|---|
+  | Qwen2.5 | 47 / 300 | 15 / 300 | 19 / 300 |
+  | Mistral | 78 / 300 | 48 / 300 | 68 / 300 |
+
+- On Qwen2.5, 17 of the 51 questions the fix recovers were abstentions under concat. On Mistral it is 19 of 32.
+- So the concat aggregator often reports that the information is missing when it is in the far child's block. This supports
+  "the far child is under-read" over "the aggregator reads it and gets confused". It is not yet a measurement of attention
+  (F1 in the experiment list).
+
+**New observation 3 – correction: the wrong arm's missing donors are enriched for long caches, not all long:**
+- On Qwen2.5 HotpotQA, 7 of the 16 no-donor questions are among the 16 longest relayed caches (about 0.9 expected by
+  chance).
+- Their mean length is only slightly above the rest (1,989 vs 1,899 tokens).
+- On Mistral it is 5 of 13 and on Qwen3-8B 5 of 13.
+- Real EM on these questions is a little higher than on the rest (53-67 vs 49-60 on HotpotQA).
+- The earlier statement "always the longest questions" (RESEARCH_LOG, 7 Dec late morning) was too strong. The sender
+  prompts of these questions are not longer (1,458-1,688 vs 1,536-1,710 tokens).
+
+**Other numbers worth keeping:**
+- **Truncation (A4):** Mistral and Qwen3-8B hit the 128-token limit on 122 and 139 of 300 real-arm questions. With hits
+  counted wrong, real drops to 29.3 / 33.7, but real and text drop together (content-matched: 29.3 vs 29.7; 33.7 vs 32.7).
+  Qwen2.5 at 448 tokens has 0 hits.
+- **2Wiki (A6):** the real arm abstains on 23% of Qwen2.5 2Wiki questions (HotpotQA 3%), the same in text (24%). This is a
+  dataset property, not a relay effect, but it caps 2Wiki accuracy.
+- **Delegation (A6):** 26% of real-arm answers are empty (none 17%, zeroed 42%). This explains part of the low power and
+  must be looked at before deleg2 is read.
+
+**Does not show:** anything about the cells not yet run. F1 is from the log rows' `f1` field (SQuAD-style, no aliases on
+HotpotQA and 2Wiki).
+
+**Paper status:**
+- A2 and A3 replace the efficiency paragraph: "on the accuracy-cost front in every setting".
+- Observation 1 goes with R-017 in contribution 2. Observation 2 goes with R-016 in contribution 3.
+
+---
+
+## R-018 Controlled timing: the cache is about 1 s faster than re-reading the same content as text, and about 0.7-1 s slower than message-style text (Qwen2.5, Mistral, n=50)
+
+**Run:** `scripts/timing_control.py` (queue steps 13-14, 7 Dec 2026 07:16-08:25), `LAKV_wt\matrix-runner`, code `73ccb16`
+(dirty), RTX 4090, deterministic mode on, as in the matrix. Arms run one question at a time, interleaved, order rotated each
+question, CUDA-synchronised, 2 warm-up questions. HotpotQA test 0-49.
+```
+python scripts\timing_control.py --model Qwen/Qwen2.5-7B-Instruct --n 50
+python scripts\timing_control.py --model mistralai/Mistral-7B-Instruct-v0.3 --n 50
+```
+Arms: `real` (cache relay, cache settings), `b1_text` (the same token stream re-read as text, cache settings),
+`message_text` (sender's reasoning only, text settings).
+
+| Model | Arm | Acc | Wall median (s) | Wall mean (s) | Receiver prefill tokens (mean) | Peak mem (MB) |
+|---|---|---|---|---|---|---|
+| Qwen2.5 | real | 54 | 8.54 | 9.46 | 225 | 15,807 |
+| Qwen2.5 | b1_text | 54 | 9.12 | 15.70 | 4,037 | 16,242 |
+| Qwen2.5 | message_text | 54 | 7.39 | 8.49 | 460 | 15,512 |
+| Mistral | real | 54 | 8.21 | 10.96 | 174 | 15,694 |
+| Mistral | b1_text | 54 | 9.19 | 23.85 | 4,178 | 16,224 |
+| Mistral | message_text | 46 | 6.96 | 10.35 | 375 | 15,267 |
+
+| Pair (first minus second) | Model | Mean diff, 95% CI (s) | Median diff (s) | First faster | Same answer |
+|---|---|---|---|---|---|
+| real - b1_text | Qwen2.5 | -6.24 [-11.70, -1.85] | -0.87 | 43/50 | 48/50 |
+| real - b1_text | Mistral | -12.89 [-20.99, -6.17] | -0.97 | 44/50 | 50/50 |
+| real - message_text | Qwen2.5 | +0.98 [+0.51, +1.43] | +0.73 | 12/50 | 32/50 |
+| real - message_text | Mistral | +0.61 [+0.10, +1.11] | +0.66 | 15/50 | 33/50 |
+
+**Integrity:**
+- The timed `real` arm gives the matrix's own answers (as tested in `c5e2c08`).
+- No order effect: per-arm median wall time by position in the rotation differs by under 1 s and is not monotone.
+- `summary.json` has a bug: `summary.update(arms=...)` overwrites the per-arm block with the arm list. The per-arm numbers
+  above were recomputed from the `.jsonl`. Fix the script before reusing it.
+
+**The mean is driven by a slow path in `b1_text` on long inputs (unexplained):**
+- On Qwen2.5, the b1 final hop takes 0.3-0.8 s for every question up to a verifier cache of about 2,300 tokens.
+- On the two longest questions (caches 3,397 and 3,521) it takes 44 s and 43 s.
+- On Mistral it jumps at 2,448 (13 s) and reaches 49-60 s at 3,300-3,600.
+- Prefilling about 3,600 tokens on a 4090 should take well under a second, so this is not ordinary prefill cost.
+- Four to six such questions make up most of the mean gap. The trimmed mean (5 dropped from each end) is -1.1 s (Qwen2.5)
+  and -5.6 s (Mistral).
+- **Until this is diagnosed, the mean gaps are not citable;** the medians are.
+
+**Interpretation:**
+1. Against the content-matched text arm (same answers on 48-50 of 50 questions), the cache saves about 1 s per question
+   (median) and about 18-24x receiver prefill.
+2. **Against message-style text the cache is slower**, by 0.7 s (median) on both models. Message-style text prefills about
+   2x more tokens than the cache, not 20x, and its generation settings differ (text vs cache frozen settings, so the
+   number of generated tokens differs). Accuracy: equal on Qwen2.5 (54 vs 54); on Mistral, cache 54 vs message 46 at n=50
+   (not tested; the n=300 cells are the reference).
+3. Decode dominates wall time (Reasoner hop 4-50 s). Prefill savings show up only where the re-read context is long.
+
+**Does not show:**
+- Why `b1_text` slows down on long inputs (kernel fallback, deterministic mode, or a code path that re-runs the prompt). It
+  must be profiled on one long question (Qwen2.5 qid 13) before any latency claim uses b1 means.
+- Generated-token counts per hop. They are not logged, so the real-vs-message gap cannot be split into prefill and decode.
+- Qwen3-8B, other datasets, batch serving, or non-deterministic mode.
+
+**Paper status:** write contribution 1 as a token result plus a median latency result against content-matched text
+("same answers, about 20x less receiver prefill, about 1 s faster per question"). Do not claim the cache is faster than
+message-style text: it is not.
+
+---
+
+## R-017 Zero-key attention mass: the receiver puts 48-59% of its attention on zeroed slots on Qwen2.5 and Mistral, and 1.6% on Qwen3-8B; masking makes it 0 (n=20)
+
+**Run:** `scripts/attention_mass.py` (queue steps 7-12, 7 Dec 2026 07:05-07:16), `LAKV_wt\matrix-runner`, code `73ccb16`
+(dirty), eager attention. HotpotQA, n=20, damage = last 20% of the sender cache, template `v2_neutral_b`, sender 64 tokens.
+Reads the attention of the receiver's (Verifier's) last prompt token, all layers and heads.
+```
+python scripts\attention_mass.py --model <model> --dataset hotpotqa --condition zeroed|masked --pct 20 --n 20
+```
+
+| Model | Damaged share of keys | Mass on zeroed slots (zeroed) | Mass on damaged slots (masked) | Heads with mass > 0.5 (zeroed) | Zero-fill accuracy cost (R-007, C) |
+|---|---|---|---|---|---|
+| Mistral-7B-v0.3 | 0.191 | **0.587** | 0.000 | 694 / 1,024 | **+27** |
+| Qwen2.5-7B | 0.190 | **0.479** | 0.000 | 394 / 784 | **+19** |
+| Qwen3-8B | 0.189 | **0.016** | 0.000 | 5 / 1,152 | **-2** (n.s.) |
+
+**Integrity:**
+- Attention rows sum to 1 within 0.0035 (`max_total_mass_error`).
+- Masked mass is exactly 0 on all three models, as designed.
+- Damaged key share is the same across models (0.19), so the mass differences are not a geometry difference.
+
+**Per layer:**
+- **Qwen2.5:** layers 0-3 are near 0 (0.00-0.05). Layers 4-5 are at 0.99, and most of layers 6-11 and 21-27 are at
+  0.6-0.9. In layers 4 and 5 the receiver's own prompt gets 0.00-0.01, so a zero key takes all the attention there.
+- **Mistral:** at least 0.22 in every layer. It is 0.5-0.9 in most layers, and 0.90 in layer 1.
+- **Qwen3-8B:** at most 0.13 in any layer, and 0.00 from layer 22 up. The receiver's own-prompt mass is nearly the same in
+  the zeroed and masked runs (layer 0: 0.68 vs 0.72), so zero keys barely change where Qwen3 attends.
+
+**Interpretation:**
+1. The model order of attention captured by zero keys (Mistral > Qwen2.5 >> Qwen3) is the same as the order of the
+   accuracy cost of zero-filling (+27 > +19 > -2, R-007).
+2. This gives "mask, don't zero" a mechanism. A zero key has logit 0, and on Qwen2.5 and Mistral a logit of 0 is above
+   most real logits, so the zeros take attention away from the content. On Qwen3 the real logits stay above 0. This is
+   consistent with QK-norm, but QK-norm is not tested here.
+3. It also explains the architecture split in Cheng et al.'s zero arm (Nemo and phi-4 at 0/500, Qwen3 not), which they
+   leave unexplained.
+
+**Update 7 Dec 13:12 – intact baseline, all three models (queue 2 steps 1-3, `--condition intact`, same 20 questions and
+slots; `results/attention_mass/<model>_hotpotqa_intact20.summary.json`):**
+
+| Model | Intact (real content) | Zeroed | Zeroed / intact |
+|---|---|---|---|
+| Mistral-7B-v0.3 | 0.135 | 0.587 | **4.4x** |
+| Qwen2.5-7B | 0.132 | 0.479 | **3.6x** |
+| Qwen3-8B | 0.141 | 0.016 | **0.11x** |
+
+- With their real content, these slots get 0.13-0.14 of the attention on every model, slightly below their 19% share of keys.
+- Zeroing them takes 3.6-4.4x their normal attention on Qwen2.5 and Mistral. On Qwen3-8B it cuts their attention to a
+  ninth, so Qwen3 effectively ignores zero keys. That fits R-019 observation 1: on Qwen3, zeroed behaves like none.
+- **QK-norm test (M2, queue 2 steps 4-11, 7 Dec 13:12-13:50; Llama-3.1-8B steps 12-13 pending):** zeroed / intact =
+  Qwen3-4B 0.022 / 0.140 (0.16x), Qwen3-1.7B 0.035 / 0.140 (0.25x), OLMo-2-7B 0.153 / 0.183 (0.84x), all with QK-norm;
+  Qwen2.5-3B 0.332 / 0.146 (2.27x), no QK-norm. So far every QK-norm model is below 1x and every non-QK-norm model is above
+  2x. OLMo-2 is the weakest case: it does not over-attend to zeros, but it doesn't suppress them like Qwen3 either.
+  Interim; do not quote as final until Llama lands. Used on the poster (`docs/poster/`).
+- **This closes the "no baseline" gap below.** "Zero keys capture attention" can now be quoted for Qwen2.5 and Mistral
+  with the baseline next to it.
+
+**Does not show:**
+- **No baseline:** the mass these same slots get when they hold the real content was not measured. "0.48 on 19% of keys"
+  could partly be the slots' normal share. Add a `real` (undamaged) condition with the same slots before quoting "zero keys
+  capture attention".
+- The geometry differs from C/D, where whole layers are zero-filled at every position, not the last 20% of positions in every
+  layer.
+- Only the last prompt token of one receiver; n=20; three models (rank agreement on 3 points is suggestive, not a test).
+- That QK-norm is the cause. Testable predictions: Qwen3-4B (QK-norm) low mass; Llama-3.1-8B (no QK-norm) high mass.
+
+**Paper status:** mechanism for contribution 2 ("mask, don't zero"). Report with the baseline condition once it is run.
+
+---
+
+## R-016 Fan-in confirmation at n=300: right-aligned positions fix the fan-in loss on Qwen2.5 (48.7 vs 35.3, p<1e-6); on Mistral it does no harm (+5.3, Holm 0.059)
+
+**Run:** cells `p2_fanin_merge_qwen25_n300` (7 Dec 2026, 02:18-05:10, 172 min) and `p2_fanin_merge_mistral_n300` (05:10-07:05,
+all five arms finished), worktree `LAKV_wt\paper2-fanin`, branch `paper2/fanin-merge`, code
+`bce5ce3`, run by the queue (`run_queue.ps1` steps 5 and 6). Protocol v2, frozen settings (Qwen2.5 c/448, Mistral b/128).
+```
+python scripts\run_matrix.py --cell p2_fanin_merge_qwen25_n300
+python scripts\run_matrix.py --cell p2_fanin_merge_mistral_n300
+```
+Arms: real, merge_concat, merge_right_aligned, merge_reencode, real@text. Exact McNemar, paired bootstrap (10,000, seed 0),
+Holm over {right_aligned, reencode} as pre-registered in R-013. The question set is HotpotQA 0-299.
+
+**Integrity:** `merge_concat` equals `real` on 300/300 questions, on both models. The replay is exact. Rows: 300 per arm,
+none unscored. Qwen2.5 limit hits at 448 tokens: 1 of 300 in every arm (the same question), so as-scored and
+hits-as-wrong give identical numbers.
+
+**Qwen2.5, n=300:**
+
+| Arm | Accuracy | vs real (arm-only / real-only) | Exact p | Holm p | Diff, 95% CI |
+|---|---|---|---|---|---|
+| real | 35.3 | | | | |
+| merge_concat | 35.3 | identical | | | |
+| **merge_right_aligned** | **48.7** | 51 / 11 | 2.8e-07 | **2.8e-07** | **+13.3 [+8.3, +18.0]** |
+| merge_reencode | 49.0 | 48 / 7 | 1.3e-08 | 2.6e-08 | +13.7 [+9.0, +18.3] |
+| real@text | 48.7 | | | | |
+
+- Right-aligned vs text: 48.7 vs 48.7, 20 / 20, p=1.0, diff 0.0 [-4.3, +4.0].
+- Re-encode vs text: 49.0 vs 48.7, 17 / 16, p=1.0.
+- Right-aligned vs re-encode: 48.7 vs 49.0, 19 / 20, p=1.0. The cheap fix does as well as the expensive one.
+- Real vs text: 35.3 vs 48.7, 12 / 52, p=4.6e-07 (the original fan-in loss, reproduced).
+
+**Mistral, n=300 (final):**
+
+| Arm | Accuracy | vs real (arm-only / real-only) | Exact p | Holm p | Diff, 95% CI |
+|---|---|---|---|---|---|
+| real | 28.7 | | | | |
+| merge_concat | 28.7 | identical | | | |
+| merge_right_aligned | 34.0 | 32 / 16 | 0.029 | 0.059 | +5.3 [+1.0, +9.7] |
+| merge_reencode | 31.3 | 19 / 11 | 0.20 | 0.20 | +2.7 [-1.0, +6.3] |
+| real@text | 30.7 | | | | |
+
+- Right-aligned vs text: 34.0 vs 30.7, 34 / 24, p=0.24, +3.3 [-1.7, +8.3].
+- Re-encode vs text: 31.3 vs 30.7, 21 / 19, p=0.87.
+- Real vs text: 28.7 vs 30.7, 20 / 26, p=0.46. There is no fan-in gap on Mistral to fix, as at the earlier cell.
+- Hits as wrong: right_aligned 32.0 vs real 27.0, p=0.040, Holm 0.080. Same picture.
+- Pre-registered rule for Mistral (right-aligned no worse than real by more than 3 points): **met.**
+- The bootstrap CI excludes 0, but Holm p=0.059, so the Mistral gain is suggestive, not confirmed.
+- Limit hits at 128: 22 of 300 in every arm, all in the children (14 in child 0, 10 in child 1, 0 in the aggregator).
+  They are shared across arms because the children are replayed.
+- Mistral fan-in accuracy is low overall (28.7 real vs 52-54 for the Mistral chain). Fan-in with 128-token children is a
+  hard setting for this model.
+
+**Interpretation:**
+1. The n=100 screen (R-013: 38 -> 53) holds at n=300 with the same size: 35.3 -> 48.7, and the n=100 and n=300 real
+   numbers agree (35.3 is also the earlier `fanin_qwen25_hotpot` real).
+2. The fix needs no recompute and reaches the text arm's accuracy. Re-encoding the children together buys nothing more,
+   so the loss was not from the children having been built independently.
+3. On Mistral, where fan-in had no cache-vs-text gap, the fix does no harm and may help.
+
+**Does not show:**
+- Why the far block is under-read (RoPE long-range decay is a candidate; not measured).
+- More than two children, or any layout except fan-in with two children.
+- A Qwen2.5 child-0-only / child-1-only breakdown at n=300 (done at n=100 in R-013; not redone).
+- Latency, or Qwen3-8B / Llama.
+- A dataset other than HotpotQA (fan-in has only a HotpotQA loader).
+
+**Paper status:** go for contribution 3 (fan-in diagnosis plus fix). Confirmed on Qwen2.5. On Mistral it does no harm
+(the pre-registered rule) and gives a gain that does not survive Holm.
+
+---
+
+## R-015 Content-matched relay on Qwen3-8B: the cache-over-text gap disappears when text re-reads the same content (n=300)
+
+**Run:** cell `b1_qwen3_8b` (6-7 Dec 2026), `LAKV_wt\matrix-runner`, code `73ccb16`, protocol v2, frozen b/128, content-matched
+text arm (the text receiver re-reads exactly the token stream the cache holds).
+```
+python scripts\run_matrix.py --cell b1_qwen3_8b
+```
+Rows: 300 per arm. `wrong` and `wrong@text` have 288 scored (12 with no valid donor).
+
+| Arm | Accuracy (as scored) | Any-agent hits as wrong | Limit hits (any agent) |
+|---|---|---|---|
+| real | 60.7 | 33.7 | 139 |
+| real@text (content-matched) | 60.0 | 32.7 | 142 |
+| wrong | 16.0 | 11.5 | 132 |
+| wrong@text (content-matched) | 15.3 | 10.8 | 132 |
+
+| Comparison | n | Result | Exact p | Diff, bootstrap CI |
+|---|---|---|---|---|
+| real vs real@text, as scored | 300 | 60.7 vs 60.0, 3 / 1 | 0.63 | +0.7 |
+| real vs real@text, hits as wrong | 300 | 33.7 vs 32.7, 3 / 0 | 0.25 | +1.0 [0.0, +2.3] |
+| real vs real@text, hits excluded | 157 | 63.7 vs 62.4, 2 / 0 | 0.50 | +1.3 [0.0, +3.2] |
+| wrong vs wrong@text, as scored | 288 | 16.0 vs 15.3, 2 / 0 | 0.50 | +0.7 |
+| real vs wrong, as scored | 288 | 60.4 vs 16.0, 134 / 6 | <0.0001 | +44.4 |
+| real@text vs wrong@text, as scored | 288 | 59.7 vs 15.3, 134 / 6 | <0.0001 | +44.4 |
+
+**Link to R-010** (message-style text, `chain_qwen3_8b_hotpot`, same 300 questions): that text arm got 54.0, and real beat
+it by +6.7 (32 / 12, p=0.0037). The content-matched text arm gets 60.0, so the gap falls from +6.7 to +0.7.
+Content-matched text vs message-style text: 60.0 vs 54.0, 31 / 13, p=0.0096.
+
+**Integrity:** the `real` arm matches `chain_qwen3_8b_hotpot` real on all 300 questions (0 different correct flags), so
+the pipeline is deterministic across cells. `wrong` differs from the chain cell's `wrong` on 11 questions, which is
+expected: the donor is drawn from a length-matched pool built for this cell.
+
+**Interpretation:** on Qwen3-8B, as on Qwen2.5 and Mistral (R-011), the cache beats text only when the text arm gets
+less information than the cache holds. With the same content re-read as text, the two are within one point, and a wrong
+payload hurts both equally (about 44 points). The earlier +6.7 reflects format and missing passages, not a channel effect.
+
+**Does not show:**
+- Prefill cost on Qwen3-8B (R-011 measured it for Qwen2.5 and Mistral from older logs; not recomputed here).
+- A formal equivalence test: the CI on the hits-as-wrong view is [0.0, +2.3], but no TOST margin was set.
+- Anything about a thinking mode (see row 10, `think_lite`).
+
+**Paper status:** contribution 1 now rests on three models (Qwen2.5, Mistral, Qwen3-8B). Update the claims table.
+
+---
+
+## R-014 The 512-token control: the 128-token limit did not create the cache-vs-text gap (Mistral, Qwen3-8B, n=100); Mistral wrong = none at 512
+
+**Runs** (6 Dec 2026, `LAKV_wt\matrix-runner`, code `c5e2c08`, protocol v2, `max_new_tokens=512` for all arms):
+```
+python scripts\run_matrix.py --cell ctrl512_mistral_hotpot
+python scripts\run_matrix.py --cell ctrl512_qwen3_8b_hotpot
+python scripts\run_matrix.py --cell ctrl512_mistral_hotpot_audit      # none and wrong, both 100/100
+```
+Compared with the same questions 0-99 of `chain_mistral_hotpot` and `chain_qwen3_8b_hotpot` (frozen b/128). Computed
+from the raw rows (`correct`, `hit_limit_agent0..2`); exact McNemar.
+
+| Model | Budget | Limit hits (any agent) | Real | Text | Real-only / text-only | Exact p |
+|---|---|---|---|---|---|---|
+| Mistral | 128 (as scored) | 35 / 37 | 52.0 | 44.0 | 11 / 3 | 0.057 |
+| Mistral | 128 (hits as wrong) | | 32.0 | 27.0 | 8 / 3 | 0.23 |
+| Mistral | **512** | **0 / 0** | **53.0** | **49.0** | 9 / 5 | 0.42 |
+| Qwen3-8B | 128 (as scored) | 47 / 51 | 67.0 | 60.0 | 11 / 4 | 0.12 |
+| Qwen3-8B | 128 (hits as wrong) | | 36.0 | 34.0 | 6 / 4 | 0.75 |
+| Qwen3-8B | **512** | **0 / 0** | **66.0** | **62.0** | 8 / 4 | 0.39 |
+
+- **Truncation was heavy at 128 and is gone at 512.** At 128, 35-51% of questions hit the limit in some agent
+  (mostly the Reasoner). At 512 no agent on either model hit it (0/200 questions per arm).
+- **Real stays put when the budget grows:** Mistral 52 -> 53, Qwen3-8B 67 -> 66 (as scored; p=1.0 each).
+- **Text gains:** Mistral 44 -> 49 (5 / 0, p=0.0625), Qwen3-8B 60 -> 62 (p=0.63). The real-minus-text gap shrinks from
+  +8 to +4 (Mistral) and from +7 to +4 (Qwen3-8B). Neither gap is significant at n=100, at either budget (as scored).
+- **Direction is the same at 512:** real >= text on both models. The cache arm is not worse than text when truncation
+  is removed.
+
+**Mistral wrong vs none at 512 tokens, final (the R-012 question).** Both arms complete (100/100). 5 wrong rows have
+no valid donor, so 95 are paired (as in R-012).
+
+| Budget | Paired n | Wrong | None | Wrong-only / none-only | Exact p |
+|---|---|---|---|---|---|
+| **512** | 95 | **22.1** | **22.1** | 4 / 4 | 1.0 |
+| 128 (R-012, v2) | 95 | 22.1 | 22.1 | 3 / 3 | 1.0 |
+
+The two budgets give the same answer, and no wrong or none question hit the limit at 512. The older-protocol result in
+R-012 (14.6 vs 23.6, 4/12, at 512 tokens) is **not reproduced** under protocol v2 at 512 tokens either. So the token
+budget is not the cause of the difference; the protocol change is. "Wrong ≈ none in the Mistral chain" holds at both
+budgets under v2.
+
+**Integrity:** zero limit hits at 512 means no truncation artefacts in these cells. Row counts are 100 per arm for
+the real, text and none files. Questions are paired by `qid`.
+
+**What this does not show:** it does not say the 128 budget is irrelevant for text, since text rose 5 points on
+Mistral (p=0.0625). It does not rule out a small real-vs-text gap: the 512 CIs were not computed and n=100 is small.
+It says nothing about Qwen2.5, which has no 512 control cell. The wrong-vs-none result is one model, one dataset.
+
+**Paper status:** supports saying the cache relay is not an artefact of a short generation limit on these two
+models. Report the 512 numbers as the control. Do not call the real-minus-text gap significant at either budget.
+Decision pending: `chain_qwen3_8b_2wiki` and the other tier-1 cells at 128 or 512.
+
+---
+
 ## R-013 Fan-in merge screen: the "last child is read" loss is position, and right-aligning the children removes it (Qwen2.5, n=100)
 
 **Run:** cell `p2_fanin_merge_qwen25` (6 Dec 2026, 15:44-17:26), worktree `LAKV_wt\paper2-fanin`, branch `paper2/fanin-merge`
