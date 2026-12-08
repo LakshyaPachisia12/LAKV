@@ -678,7 +678,7 @@ match KVComm exactly. It is not built: it would need a tiny extra payload
   - Cheng et al. (2608.04893) keep zeroed slots in the normalisation and read the arm as content removal (per the search summary; verify against the PDF). 2606.13594 uses zeroing of non-selected KV groups as a baseline.
   - Paper change: a "What is known and what is new" paragraph in `05_zero_fill.tex` that claims only the predictive use, its validation and its consequence for audits.
   - Added bib entries li2024optimalablation and densecomm2026 (the latter UNVERIFIED).
-- 8 Dec: poster updated. The dose curve (R-030/R-031) replaces the causal-audit chart, the takeaway is now '10% zeros = no cache', and the authors are Shylaja (guide), Pragathi, Lakshya, Laxman, Manit, with photo placeholders. One A3 page.
+- 8 Dec: poster updated. The dose curve (R-030/R-031) replaces the causal-audit chart, the takeaway is now '10% zeros = no cache'. One A3 page.
 - 8 Dec, afternoon: poster readability pass, following the user's 10-point brief. One masking claim (28-39 points, Qwen2.5); plain wording; 'This phase' line under the title; headline in Results; three rule boxes; chart text at least 8 pt (15-model chart split into two panels with predicted dots); QR code to the GitHub repo and references (KVCOMM, DroidSpeak NSDI 2026, KIVI). Exported as PDF and 300 dpi PNG.
 - 8 Dec, later: removed the QR/references footer at the user's request. Replaced the hand-drawn SVG architecture diagrams with figures redrawn in the report's figure style (docs/poster/make_arch.py: arch_relay, arch_slots, arch_layouts). The report's own fig1_overview/fig2_topologies were NOT reused: they show the October design (receivers see passages, old numbers) and would contradict the current results.
 
