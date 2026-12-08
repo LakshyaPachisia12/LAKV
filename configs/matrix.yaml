@@ -91,7 +91,28 @@ cells:
   - {id: gsm8k_qwen25, tier: 3, model: qwen25, layout: chain, dataset: gsm8k, n: 100, arms: [real, none, wrong], est_hours: 1}
   - {id: deleg_mistral_hotpot, tier: 3, model: mistral, layout: delegation, dataset: hotpotqa, n: 300, arms: *core, est_hours: 14.5}
 
+  # ---------- Added 7 Dec 2026 (docs/plans/EXPERIMENT_LIST_DEC7.md; the IDs D3, D4, S3, S4 refer to that file) ----------
+  # D3: MuSiQue (run.py load_musique: fixed shuffled order, test = 148 2-hop / 101 3-hop / 51 4-hop, median context about
+  # 2,500 tokens; scored with answer_aliases). Run the n=50 check first and read the raw answers before the full cells.
+  - {id: musique_check_qwen25, tier: 1, model: qwen25, layout: chain, dataset: musique, n: 50, arms: [real, real@text, none], est_hours: 1.5}
+  - {id: chain_qwen25_musique, tier: 1, model: qwen25, layout: chain, dataset: musique, n: 300, arms: *core, est_hours: 9.5}
+  - {id: chain_mistral_musique, tier: 1, model: mistral, layout: chain, dataset: musique, n: 300, arms: *core, est_hours: 9.0}
+  # D4: content-matched control on the second dataset for the other two models.
+  - {id: b1_mistral_2wiki, tier: 2, model: mistral, layout: chain, dataset: 2wiki, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 6.2, overrides: {content_matched: true}}
+  - {id: b1_qwen3_8b_2wiki, tier: 2, model: qwen3_8b, layout: chain, dataset: 2wiki, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 7.0, overrides: {content_matched: true}}
+  # S3: each model on the template it was NOT tuned with (frozen: Qwen2.5 v2_neutral_c, Mistral v2_neutral_b), same
+  # first 100 questions. Robustness check: a drop in every arm is about the template; the claim is about the gaps between
+  # arms.
+  - {id: tplb_qwen25_hotpot, tier: 2, model: qwen25, layout: chain, dataset: hotpotqa, n: 100, arms: [real, real@text, none, wrong], est_hours: 2.0, overrides: {prompt_template: v2_neutral_b}}
+  - {id: tplc_mistral_hotpot, tier: 2, model: mistral, layout: chain, dataset: hotpotqa, n: 100, arms: [real, real@text, none, wrong], est_hours: 2.0, overrides: {prompt_template: v2_neutral_c}}
+  # S4: GSM8K on the other two models (gsm8k_qwen25 is above). 512 tokens: their frozen 128 would cut most worked solutions.
+  - {id: gsm8k_mistral, tier: 3, model: mistral, layout: chain, dataset: gsm8k, n: 100, arms: [real, none, wrong], est_hours: 1.5, overrides: {max_new_tokens: 512}}
+  - {id: gsm8k_qwen3_8b, tier: 3, model: qwen3_8b, layout: chain, dataset: gsm8k, n: 100, arms: [real, none, wrong], est_hours: 1.8, overrides: {max_new_tokens: 512}}
+
 # Grid sweeps live in configs/grids/ (C1 dose curve, C2 graded need).
 grids:
   - {file: configs/grids/c1_dose_qwen25.yaml, machine: A, tier: 3, est_hours: 4.7}
   - {file: configs/grids/c2_need_qwen25.yaml, machine: A, tier: 3, est_hours: 9.2}
+  # M3 copies (EXPERIMENT_LIST_DEC7): the dose curve on the other two models. Machine A runs everything in practice.
+  - {file: configs/grids/c1_dose_mistral.yaml, machine: B, tier: 3, est_hours: 4.7}
+  - {file: configs/grids/c1_dose_qwen3_8b.yaml, machine: B, tier: 3, est_hours: 5.3}

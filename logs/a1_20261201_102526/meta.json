@@ -1,0 +1,36 @@
+{
+  "script": "scripts/a1_cache_equals_text.py",
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "dataset": "hotpotqa",
+  "config": "A_nopass",
+  "seed": 0,
+  "repetition_penalty": 1.0,
+  "generation_kwargs": {
+    "do_sample": false,
+    "temperature": 0.7,
+    "top_p": 0.8,
+    "num_beams": 1,
+    "repetition_penalty": 1.0
+  },
+  "intermediate_max_new_tokens": 512,
+  "final_max_new_tokens": 512,
+  "attn_implementation": "sdpa",
+  "dtype": "torch.bfloat16",
+  "versions": {
+    "python": "3.12.9",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "torch": "2.11.0+cu128",
+    "transformers": "5.16.1",
+    "datasets": "5.0.1",
+    "accelerate": "1.14.0",
+    "numpy": "2.5.2",
+    "scipy": "1.18.1",
+    "cuda": "12.8",
+    "gpu": "NVIDIA GeForce RTX 4090"
+  },
+  "git": {
+    "git_commit": "fd632996367e4beadebe16b2cb50e00a630a3cfc",
+    "git_branch": "exp/matrix-runner",
+    "git_dirty": false
+  }
+}

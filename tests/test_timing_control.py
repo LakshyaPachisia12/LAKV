@@ -80,3 +80,25 @@ def test_summarize_pairs_and_skips():
     assert pair["identical_answers"] == 3
     assert s["arms"]["real"]["receiver_prefill_tokens_mean"] == 10
     assert s["arms"]["b1_text"]["wall_median_s"] == 2.0
+
+
+def test_timed_rows_record_generated_tokens_per_agent(context):
+    timed = tc.time_arms(make_runners(context, ("real", "message_text")), [0], warmup_ids=[], device="cpu")
+    for r in timed:
+        assert len(r["generated_tokens"]) == 3
+        assert all(isinstance(c, int) and c > 0 for c in r["generated_tokens"])
+
+
+def test_summarize_reports_generated_tokens_and_main_keeps_the_arm_block():
+    rows_ = [{"qid": 0, "arm": "real", "score": 1, "skip_reason": None, "wall_s": 1.0, "hop_latencies_s": [1.0],
+              "receiver_prefill_tokens": 5, "peak_mem_mb": None, "predicted": "x", "generated_tokens": [3, 4, None]},
+             {"qid": 1, "arm": "real", "score": 1, "skip_reason": None, "wall_s": 1.0, "hop_latencies_s": [1.0],
+              "receiver_prefill_tokens": 5, "peak_mem_mb": None, "predicted": "x", "generated_tokens": [1, 1, 1]}]
+    s = tc.summarize(rows_, n_boot=50)
+    assert s["arms"]["real"]["generated_tokens_mean"] == pytest.approx(5.0)
+    # the old rows have no generated_tokens: the mean is None, not an error
+    for r in rows_:
+        del r["generated_tokens"]
+    assert tc.summarize(rows_, n_boot=50)["arms"]["real"]["generated_tokens_mean"] is None
+    src = open(tc.__file__, encoding="utf-8").read()
+    assert "arms_run=args.arms" in src and "arms=args.arms" not in src.replace("arms_run=args.arms", "")

@@ -71,6 +71,7 @@ TWO_AGENT_BENCH_PROMPTS = {
 # context+question shape as HotpotQA, so the two_agent bench prompts apply
 # unchanged. Only exercised when --arch two_agent is passed.
 TWO_AGENT_BENCH_PROMPTS["2wikimultihopqa"] = TWO_AGENT_BENCH_PROMPTS["hotpotqa"]
+TWO_AGENT_BENCH_PROMPTS["musique"] = TWO_AGENT_BENCH_PROMPTS["hotpotqa"]
 
 
 # ── config presets ────────────────────────────────────────────────────────────
@@ -475,7 +476,7 @@ def has_numeric_grounding(question: str, reasoning_text: str, early_fraction: fl
 from lakv.quality import extract_choice  # noqa: E402
 
 
-def score_sample(dataset_name: str, raw_text: str, gold) -> tuple:
+def score_sample(dataset_name: str, raw_text: str, gold, aliases=None) -> tuple:
     """Dispatch to the right extraction/comparison for this dataset.
 
     GSM8K: numeric extract_answer() + strict string equality (unchanged
@@ -495,8 +496,11 @@ def score_sample(dataset_name: str, raw_text: str, gold) -> tuple:
         return pred, ok, float(ok)
 
     pred = extract_qa_answer(raw_text)
-    ok = exact_match_score(pred, gold_s)
-    f1 = f1_score(pred, gold_s)
+    # aliases (MuSiQue's answer_aliases): correct if the prediction matches any accepted answer; F1 is the best one.
+    # Without aliases this is the gold alone, as before (the standard SQuAD/MuSiQue max-over-golds rule).
+    golds = [gold_s] + [str(a).strip() for a in (aliases or []) if str(a).strip()]
+    ok = any(exact_match_score(pred, g) for g in golds)
+    f1 = max(f1_score(pred, g) for g in golds)
     return pred, ok, f1
 
 

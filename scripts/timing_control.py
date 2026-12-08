@@ -28,7 +28,7 @@ import statistics
 import sys
 import time
 from pathlib import Path
-from typing import Callable, Dict, List, Sequence
+from typing import Callable, Dict, List, Optional, Sequence
 
 import torch
 
@@ -92,6 +92,12 @@ def receiver_prefill_tokens(row: dict) -> int:
     return sum(len(agent.get("prompt_ids") or []) for agent in row.get("agents", [])[1:])
 
 
+def generated_tokens(row: dict) -> List[Optional[int]]:
+    """Tokens each agent generated (None where the pipeline does not record them). Splits wall time into decode and
+    prefill: two arms with the same prefill can still differ in how much they generate (RESULTS_LOG R-018)."""
+    return [agent.get("gen_tokens") for agent in row.get("agents", [])]
+
+
 def _sync(device: str) -> None:
     if str(device).startswith("cuda") and torch.cuda.is_available():
         torch.cuda.synchronize()
@@ -119,6 +125,7 @@ def time_arms(runners: Dict[str, ArmRunner], question_ids: Sequence[int], warmup
                         "skip_reason": row.get("skip_reason"), "wall_s": elapsed,
                         "hop_latencies_s": row.get("hop_latencies_s"),
                         "receiver_prefill_tokens": receiver_prefill_tokens(row),
+                        "generated_tokens": generated_tokens(row),
                         "relay_cache_lens": row.get("relay_cache_lens"),
                         "peak_mem_mb": (torch.cuda.max_memory_allocated() / 2**20) if use_cuda else None,
                         "predicted": row.get("predicted")})
@@ -131,6 +138,16 @@ def bootstrap_mean_ci(values: Sequence[float], n_boot: int = 10000, seed: int = 
     means = sorted(sum(values[rng.randrange(n)] for _ in range(n)) / n for _ in range(n_boot))
     return {"mean": sum(values) / n, "low": means[int(alpha / 2 * n_boot)],
             "high": means[int((1 - alpha / 2) * n_boot) - 1]}
+
+
+def _mean_generated(by_qid: Dict[int, dict], shared: Sequence[int]) -> Optional[float]:
+    """Mean total generated tokens per question over the agents that record them; None if no row records them."""
+    totals = []
+    for q in shared:
+        counts = [c for c in (by_qid[q].get("generated_tokens") or []) if c is not None]
+        if counts:
+            totals.append(sum(counts))
+    return statistics.mean(totals) if totals else None
 
 
 def summarize(rows: Sequence[dict], n_boot: int = 10000) -> dict:
@@ -156,6 +173,7 @@ def summarize(rows: Sequence[dict], n_boot: int = 10000) -> dict:
             "receiver_prefill_tokens_mean": statistics.mean(d[q]["receiver_prefill_tokens"] for q in shared)
             if shared else None,
             "peak_mem_mb_mean": statistics.mean(mems) if mems else None,
+            "generated_tokens_mean": _mean_generated(d, shared),
         }
     for a, b in PAIRS:
         if a in by_arm and b in by_arm and shared:
@@ -207,7 +225,8 @@ def main():
         for row in rows:
             f.write(json.dumps(row) + "\n")
     summary = summarize(rows)
-    summary.update(model=args.model, dataset=args.dataset, arms=args.arms, warmup=args.warmup,
+    # arms_run, not arms: "arms" holds the per-arm results (it was overwritten here before 7 Dec; RESULTS_LOG R-018)
+    summary.update(model=args.model, dataset=args.dataset, arms_run=args.arms, warmup=args.warmup,
                    gpu=torch.cuda.get_device_name(0) if torch.cuda.is_available() else None)
     with open(out_dir / f"{stem}.summary.json", "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)

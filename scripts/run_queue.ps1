@@ -183,8 +183,9 @@ function Invoke-Step($Step, [string]$OutFile) {
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'   # Python warnings on stderr must not stop the queue; the exit code decides
     try {
-        & $PythonExe @($Step.Args) 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $OutFile
-        return $LASTEXITCODE
+        # Out-Host: without it the console lines are returned with the exit code and the caller sees an array, not 0
+        & $PythonExe @($Step.Args) 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $OutFile | Out-Host
+        return [int]$LASTEXITCODE
     }
     finally {
         $ErrorActionPreference = $previous

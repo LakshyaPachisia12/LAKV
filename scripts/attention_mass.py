@@ -10,6 +10,7 @@ Conditions (the operators of lakv/cache_corruption.py, pct = percent of the fina
   zeroed  the last pct% of the cache positions are set to zero, nothing hides them
   padded  zero positions are appended after the real ones (they are pct% of the final cache), nothing hides them
   masked  like zeroed, and the attention mask hides the zeroed positions (the fix). The mass here should be about 0.
+  intact  the baseline: the same slots as zeroed, real content kept, nothing hidden. What those slots normally get.
 
 The receiver's positions continue after the damaged cache, as in the pipeline. It needs eager attention (sdpa returns no weights),
 so it is slow and memory-hungry on a real model: run it yourself, on the GPU, with a small n first. The tests use a tiny
@@ -35,9 +36,12 @@ from lakv.pipeline import LAKVPipeline, neutral_prompt_set  # noqa: E402
 from lakv.protocol import strip_leading_bos  # noqa: E402
 from lakv.run_metadata import git_info, library_versions  # noqa: E402
 
-CONDITIONS = ("zeroed", "padded", "masked")
+CONDITIONS = ("zeroed", "padded", "masked", "intact")
 # condition -> (cache_corruption operator, is the damaged range hidden from attention)
-CONDITION_OPERATORS = {"zeroed": ("fill", False), "padded": ("pad", False), "masked": ("fill", True)}
+# intact: the baseline. The same slots as zeroed (the operator only picks the range), but the real content is kept and
+# nothing is hidden, so the mass on them is what those slots get when nothing is wrong (RESULTS_LOG R-017).
+CONDITION_OPERATORS = {"zeroed": ("fill", False), "padded": ("pad", False), "masked": ("fill", True),
+                       "intact": ("fill", False)}
 DEFAULT_TEMPLATE = "v2_neutral_b"
 SENDER_MAX_NEW_TOKENS = 64
 
@@ -53,6 +57,8 @@ def damage_cache(kv, condition, pct):
         raise ValueError(f"pct must be a whole percent from 1 to 99, got {pct}")
     operator, masked = CONDITION_OPERATORS[condition]
     damaged, info = apply_corruption(kv, operator, pct)
+    if condition == "intact":
+        damaged = kv   # keep the real content; the operator call only fixed the slot range, so it matches zeroed exactly
     length = int(info["length_after"])
     start, end = int(info["modified_start"]), int(info["modified_end"])
     damaged_slots = hidden_mask_from_ranges(length, [(start, end)])
@@ -89,8 +95,41 @@ def split_mass(weights, damaged):
     return on_damaged, cache_total - on_damaged, own, weights.sum(dim=1)
 
 
-def last_token_weights(model, receiver_ids, damaged_kv, hidden):
+class capture_attention_logits:
+    """Context manager: records the pre-softmax attention logits of the LAST query row of every attention softmax.
+
+    HF's eager attention computes softmax(q k^T * scale + mask) with torch.nn.functional.softmax over the last dim; this
+    wraps that function for the duration of the block and keeps logits[0, :, -1, :] ([heads, keys], float, CPU) of every
+    4-D call, in call order (= layer order). Masked keys hold the mask's large negative value, so they drop out of a
+    logsumexp. Used by the X1 logit probe (docs/plans/THESIS_DECISION_DEC7.md)."""
+
+    def __init__(self):
+        self.rows = []
+        self._original = None
+
+    def __enter__(self):
+        import torch.nn.functional as F
+        self._original = F.softmax
+        original = self._original
+        rows = self.rows
+
+        def wrapped(input, dim=None, *args, **kwargs):
+            if isinstance(input, torch.Tensor) and input.dim() == 4 and dim in (-1, 3):
+                rows.append(input[0, :, -1, :].detach().float().cpu())
+            return original(input, dim, *args, **kwargs)
+
+        F.softmax = wrapped
+        return self
+
+    def __exit__(self, *exc):
+        import torch.nn.functional as F
+        F.softmax = self._original
+        return False
+
+
+def last_token_weights(model, receiver_ids, damaged_kv, hidden, capture_logits=False):
     """The attention weights [heads, keys] of the receiver's last prompt token, one tensor per layer.
+    With capture_logits, returns (weights, logits): the pre-softmax logits of the same rows, one [heads, keys] per layer.
 
     The receiver's positions continue after the cache. A hidden slot gets attention mask 0 but keeps its position."""
     cache_length = int(damaged_kv[0][0].shape[2])
@@ -101,12 +140,46 @@ def last_token_weights(model, receiver_ids, damaged_kv, hidden):
     attention_mask = torch.ones((1, cache_length + n_receiver), dtype=torch.long, device=device)
     attention_mask[0, :cache_length][hidden.to(device)] = 0
     cache = LAKVPipeline._to_dynamic_cache(damaged_kv)
+    capture = capture_attention_logits() if capture_logits else None
     with torch.no_grad():
-        out = model(input_ids=input_ids, past_key_values=cache, position_ids=position_ids,
-                    attention_mask=attention_mask, output_attentions=True, use_cache=True)
+        if capture is not None:
+            with capture:
+                out = model(input_ids=input_ids, past_key_values=cache, position_ids=position_ids,
+                            attention_mask=attention_mask, output_attentions=True, use_cache=True)
+        else:
+            out = model(input_ids=input_ids, past_key_values=cache, position_ids=position_ids,
+                        attention_mask=attention_mask, output_attentions=True, use_cache=True)
     if not out.attentions or out.attentions[0] is None:   # sdpa gives an empty tuple
         raise RuntimeError("the model returned no attention weights: load it with attn_implementation='eager'")
-    return [layer[0, :, -1, :].float() for layer in out.attentions]
+    weights = [layer[0, :, -1, :].float() for layer in out.attentions]
+    if capture is None:
+        return weights
+    if len(capture.rows) != len(weights):
+        raise RuntimeError(f"captured {len(capture.rows)} softmax calls for {len(weights)} layers: this model's attention "
+                           "does not use torch.nn.functional.softmax once per layer; the logit probe cannot read it")
+    return weights, capture.rows
+
+
+def partition_stats(logits, damaged, n_keys):
+    """X1 quantities of one layer from the INTACT run's logits [heads, keys] (keys = cache slots then receiver tokens).
+
+    damaged: bool [cache_length], the slots zeroing would replace (m of them). Returns per-head lists:
+      log_z_all       logsumexp over every key
+      log_z_kept      logsumexp over the keys zeroing would keep (the undamaged cache slots and the receiver's tokens)
+      log_m           log of the number of zeroed slots
+      predicted_zero_capture  m / (m + Z_kept) = sigmoid(log m - log Z_kept): the attention the zeroed slots would get
+                      if this head's query were unchanged (exact at layer 0, where the query does not depend on the cache)
+      max_logit       the largest real logit (where 0 sits relative to it)"""
+    logits = logits[:, :n_keys].float()
+    keep = torch.ones(n_keys, dtype=torch.bool)
+    keep[:damaged.shape[0]] = ~damaged.cpu()
+    m = int(damaged.sum())
+    log_z_all = torch.logsumexp(logits, dim=1)
+    log_z_kept = torch.logsumexp(logits[:, keep], dim=1)
+    log_m = torch.log(torch.tensor(float(max(m, 1))))
+    predicted = torch.sigmoid(log_m - log_z_kept) if m > 0 else torch.zeros_like(log_z_kept)
+    return {"log_z_all": log_z_all.tolist(), "log_z_kept": log_z_kept.tolist(), "log_m": float(log_m),
+            "predicted_zero_capture": predicted.tolist(), "max_logit": logits.max(dim=1).values.tolist()}
 
 
 # ── sender and receiver ─────────────────────────────────────────────────────────────────────────────────────────
@@ -148,14 +221,21 @@ def sender_cache(model, tokenizer, system, user, max_new_tokens, stop_id):
 
 # ── one question ────────────────────────────────────────────────────────────────────────────────────────────────
 
-def measure_question(model, tokenizer, sample, systems, condition, pct, max_new_tokens=SENDER_MAX_NEW_TOKENS):
-    """The attention-mass row of one question. systems = (reasoner prompt, verifier prompt)."""
+def measure_question(model, tokenizer, sample, systems, condition, pct, max_new_tokens=SENDER_MAX_NEW_TOKENS,
+                     logits=False):
+    """The attention-mass row of one question. systems = (reasoner prompt, verifier prompt).
+
+    logits (X1, intact condition only): also record each head's partition statistics (partition_stats) and the mass on
+    the first cache slot (the attention-sink position), per layer."""
+    if logits and condition != "intact":
+        raise ValueError("the logit probe reads the intact run (it predicts what zeroing would do)")
     stop_id = tokenizer.eos_token_id
     kv, sender_prompt, sender_text = sender_cache(model, tokenizer, systems[0], sample["question"], max_new_tokens, stop_id)
     damaged_kv, info, hidden = damage_cache(kv, condition, pct)
     receiver_ids, receiver_text = chat_ids(tokenizer, systems[1], question_only(sample["question"]))
     receiver_ids = strip_leading_bos(receiver_ids, getattr(tokenizer, "bos_token_id", None))   # no second BOS after a cache (D3)
-    weights = last_token_weights(model, receiver_ids, damaged_kv, hidden)
+    captured = last_token_weights(model, receiver_ids, damaged_kv, hidden, capture_logits=logits)
+    weights, layer_logits = captured if logits else (captured, None)
     damaged = damaged_slots_of(info)
 
     on_damaged, on_rest, on_own, total = [], [], [], []
@@ -166,7 +246,11 @@ def measure_question(model, tokenizer, sample, systems, condition, pct, max_new_
         on_own.append(c.tolist())
         total.append(d.tolist())
     n_keys = int(damaged.shape[0]) + len(receiver_ids)
-    return {"condition": condition, "pct": pct, "cache_length": int(info["length_after"]),
+    extra = {}
+    if logits:
+        stats = [partition_stats(layer, damaged, n_keys) for layer in layer_logits]
+        extra = {"logit_stats": stats, "mass_slot0": [layer[:, 0].tolist() for layer in weights]}
+    return {**extra, "condition": condition, "pct": pct, "cache_length": int(info["length_after"]),
             "damaged_start": int(info["modified_start"]), "damaged_end": int(info["modified_end"]),
             "n_damaged": int(info["n_modified"]), "n_hidden": int(hidden.sum()),
             "damaged_fraction_of_keys": int(info["n_modified"]) / n_keys,
@@ -189,7 +273,24 @@ def summarize(rows):
         raise ValueError("no rows to summarize")
     matrix = mean_matrix(rows, "mass_damaged")
     per_layer = [sum(heads) / len(heads) for heads in matrix]
-    return {"n_questions": len(rows), "condition": rows[0]["condition"], "pct": rows[0]["pct"],
+    extra = {}
+    if "logit_stats" in rows[0]:
+        n_layers = len(rows[0]["logit_stats"])
+
+        def layer_mean(key, transform=None):
+            pick = transform or (lambda s, h: s[key][h])
+            return [sum(pick(r["logit_stats"][layer], h) for r in rows for h in range(len(r["logit_stats"][layer][key])))
+                    / sum(len(r["logit_stats"][layer][key]) for r in rows) for layer in range(n_layers)]
+
+        predicted = layer_mean("predicted_zero_capture")
+        extra = {"predicted_zero_capture_per_layer": predicted,
+                 "predicted_zero_capture_mean": sum(predicted) / n_layers,
+                 "log_z_kept_minus_log_m_per_layer": layer_mean("log_z_kept", lambda s, h: s["log_z_kept"][h] - s["log_m"]),
+                 "max_logit_per_layer": layer_mean("max_logit"),
+                 "predicted_zero_capture_per_layer_head": mean_matrix(
+                     [{"p": [s["predicted_zero_capture"] for s in r["logit_stats"]]} for r in rows], "p"),
+                 "mass_slot0_per_layer_head": mean_matrix(rows, "mass_slot0")}
+    return {**extra, "n_questions": len(rows), "condition": rows[0]["condition"], "pct": rows[0]["pct"],
             "mass_damaged_per_layer_head": matrix, "mass_damaged_per_layer": per_layer,
             "mass_damaged_mean": sum(per_layer) / len(per_layer),
             "mass_own_prompt_per_layer": [sum(h) / len(h) for h in mean_matrix(rows, "mass_own_prompt")],
@@ -199,11 +300,12 @@ def summarize(rows):
 
 # ── main ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-def output_stem(model_name, dataset, condition, pct):
-    return f"{model_name.split('/')[-1]}_{dataset}_{condition}{pct}"
+def output_stem(model_name, dataset, condition, pct, logits=False):
+    return f"{model_name.split('/')[-1]}_{dataset}_{condition}{pct}" + ("_logits" if logits else "")
 
 
-def run(model, tokenizer, samples, systems, condition, pct, out_path, meta, max_new_tokens=SENDER_MAX_NEW_TOKENS):
+def run(model, tokenizer, samples, systems, condition, pct, out_path, meta, max_new_tokens=SENDER_MAX_NEW_TOKENS,
+        logits=False):
     """Measure every sample, write one JSONL row each, then the summary. Returns (rows, summary)."""
     folder = os.path.dirname(out_path)
     if folder:
@@ -211,7 +313,7 @@ def run(model, tokenizer, samples, systems, condition, pct, out_path, meta, max_
     rows = []
     with open(out_path, "w") as f:
         for qid, sample in samples:
-            row = measure_question(model, tokenizer, sample, systems, condition, pct, max_new_tokens)
+            row = measure_question(model, tokenizer, sample, systems, condition, pct, max_new_tokens, logits=logits)
             row.update(qid=qid, gold=str(sample["answer"]), **meta)
             f.write(json.dumps(row) + "\n")
             f.flush()
@@ -235,6 +337,9 @@ def parse_args(argv=None):
     parser.add_argument("--sender_tokens", type=int, default=SENDER_MAX_NEW_TOKENS)
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--output_dir", default=os.path.join("results", "attention_mass"))
+    parser.add_argument("--logits", action="store_true",
+                        help="X1: with --condition intact, also record each head's partition statistics and the "
+                             "predicted attention on zeroed slots (output stem gets _logits)")
     return parser.parse_args(argv)
 
 
@@ -255,12 +360,18 @@ def main(argv=None):
     systems = (prompts[0], prompts[1])
     meta = {"model": args.model, "dataset": args.dataset, "template": args.template, "n": args.n, "seed": 0,
             "versions": library_versions(), **git_info()}
-    out_path = os.path.join(args.output_dir, output_stem(args.model, args.dataset, args.condition, args.pct) + ".jsonl")
+    if args.logits and args.condition != "intact":
+        raise SystemExit("--logits needs --condition intact")
+    out_path = os.path.join(args.output_dir,
+                            output_stem(args.model, args.dataset, args.condition, args.pct, args.logits) + ".jsonl")
     print(f"{args.condition} {args.pct}% on {args.model}, {args.dataset}, n={args.n} -> {out_path}")
     _rows, summary = run(model, tokenizer, load_samples(args.dataset, args.n), systems, args.condition, args.pct,
-                         out_path, meta, args.sender_tokens)
+                         out_path, meta, args.sender_tokens, logits=args.logits)
     print(f"mean attention mass on damaged slots: {summary['mass_damaged_mean']:.4f} "
           f"(damaged share of keys {summary['damaged_fraction_of_keys_mean']:.3f})")
+    if args.logits:
+        print(f"predicted mass on the same slots if zeroed (from intact logits): "
+              f"{summary['predicted_zero_capture_mean']:.4f}")
 
 
 if __name__ == "__main__":
