@@ -42,7 +42,7 @@ def fanin_config(plan: ConditionPlan, switches: ProtocolSwitches, seed: int,
     """The pipeline config of one fan-in plan. Every agent gets the plan's token budget."""
     arm = plan.fanin
     return RecursivePipelineConfig(
-        n_children=N_CHILDREN, return_channel=arm.return_channel,
+        n_children=plan.n_children, return_channel=arm.return_channel,
         child_max_new_tokens=plan.max_new_tokens, aggregator_max_new_tokens=plan.max_new_tokens,
         causal_audit_mode=arm.audit_mode, causal_audit_child_idx=arm.child_idx,
         reverse_child_merge_order=arm.reverse_merge, audit_donor_seed=seed, donor_source=donor_source,
@@ -90,7 +90,7 @@ def load_saved_children(plan: ConditionPlan, question_ids: Sequence[int], seed: 
     missing = [qid for qid in question_ids if qid not in logged]
     if missing:
         raise RuntimeError(f"run the real arm first, with the same settings: {path} has no row for questions {missing[:5]}")
-    return {qid: (logged[qid]["agents"][:N_CHILDREN] if logged[qid]["skip_reason"] is None else None)
+    return {qid: (logged[qid]["agents"][:plan.n_children] if logged[qid]["skip_reason"] is None else None)
             for qid in question_ids}
 
 
@@ -109,7 +109,8 @@ def run_fanin_question(pipe: RecursiveKVPipeline, plan: ConditionPlan, context: 
         if saved_children is None:
             result = pipe.run(question, sample["passages"])
         elif saved_children[qid] is not None and plan.fanin.merge is not None:
-            result = pipe.run_merge_from_saved(question, saved_children[qid], plan.fanin.merge, plan.fanin.merge_bias)
+            result = pipe.run_merge_from_saved(question, saved_children[qid], plan.fanin.merge, plan.fanin.merge_bias,
+                                                reverse_children=plan.fanin.reverse_children)
         elif saved_children[qid] is not None:
             result = pipe.run_from_stream(question, saved_children[qid])
         else:

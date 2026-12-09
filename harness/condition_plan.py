@@ -37,8 +37,10 @@ CACHE_ARM_SUFFIX = {
 DELEGATION_LAYOUTS = ("delegation", "delegation_v2")   # delegation_v2: docs/rlm_v2_plan.md
 
 KNOWN_KEYS = {"model", "dataset", "layout", "relay", "arm", "prompt_template", "max_new_tokens", "few_shot",
-              "thinking", "content_matched", "frac_zeroed", "mask_damaged", "hidden_gold"}
+              "thinking", "content_matched", "frac_zeroed", "mask_damaged", "hidden_gold", "n_children"}
 REQUIRED_KEYS = ("model", "dataset", "layout", "relay", "arm", "prompt_template", "max_new_tokens")
+DEFAULT_N_CHILDREN = 2   # the fan-in of every finished cell; K > 2 is the ACL scaling experiment (matrix cells p2_fanin_k*)
+MIN_CHILDREN, MAX_CHILDREN = 2, 5
 
 
 @dataclass(frozen=True)
@@ -53,6 +55,7 @@ class ConditionPlan:
     fanin: Optional[FaninArm] = None   # set for layout fanin (harness/fanin_arms.py)
     thinking: bool = False             # Qwen3 thinking mode (harness/thinking.py)
     delegation: Optional[DelegationArm] = None   # set for layout delegation (harness/delegation_arms.py)
+    n_children: int = 2                # fan-in only: how many children split the passages (round-robin)
 
     @property
     def needs_donor_pool(self) -> bool:
@@ -66,6 +69,8 @@ class ConditionPlan:
 def make_plan(params: Dict[str, object]) -> ConditionPlan:
     """The harness config for one condition. Raises instead of guessing."""
     check_keys(params)
+    if "n_children" in params and params["layout"] != "fanin":
+        raise NotImplementedError(f"n_children is a fan-in setting; layout {params['layout']!r} has no children to count")
     check_layout(params)
     check_dataset(params["dataset"])
     check_generation_settings(params)
@@ -92,7 +97,8 @@ def make_fanin_plan(params: Dict[str, object]) -> ConditionPlan:
     return ConditionPlan(
         model=params["model"], dataset=DATASET_NAMES[params["dataset"]], config_name=name,
         d4_wording=TEMPLATE_WORDINGS[params["prompt_template"]], max_new_tokens=params["max_new_tokens"],
-        b1=False, layout="fanin", fanin=arm, thinking=bool(params.get("thinking", False)))
+        b1=False, layout="fanin", fanin=arm, thinking=bool(params.get("thinking", False)),
+        n_children=int(params.get("n_children", DEFAULT_N_CHILDREN)))
 
 
 def make_delegation_plan(params: Dict[str, object]) -> ConditionPlan:
@@ -123,6 +129,10 @@ def check_delegation_params(params: Dict[str, object]) -> None:
 
 def check_fanin_params(params: Dict[str, object]) -> None:
     """Settings that the fan-in does not have. The loader reads HotpotQA only, and the aggregator sees no passages."""
+    n_children = params.get("n_children", DEFAULT_N_CHILDREN)
+    if not isinstance(n_children, int) or isinstance(n_children, bool) or not MIN_CHILDREN <= n_children <= MAX_CHILDREN:
+        raise NotImplementedError(f"layout fanin with n_children={n_children!r}: need an integer in "
+                                  f"{MIN_CHILDREN}..{MAX_CHILDREN} (HotpotQA has 10 passages)")
     if params["dataset"] != "hotpotqa":
         raise NotImplementedError(f"layout fanin with dataset {params['dataset']!r}: the fan-in loader reads HotpotQA only")
     if params.get("content_matched", False):

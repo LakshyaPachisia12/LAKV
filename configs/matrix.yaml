@@ -107,6 +107,9 @@ cells:
   # N5a (docs/plans/EXPERIMENT_LIST_DEC7.md, added 8 Dec): real_context splices the sub-LM's prompt region (instructions,
   # gold passages, query) WITHOUT its answer. Pair against real_prefix (context + answer) and real (answer only) of the
   # same 100 questions. real_context ~ real_prefix => the passages, not the answer, carry the gain (the confound).
+  # ACL experiment C (docs/reassessment/RESULTS_LOG.md R-038): how much of the sub-call's context must travel with its answer?
+  # Same questions as deleg2_qwen25_hotpot (real, answer region only) and deleg2_x4_qwen25_hotpot (real_prefix, the whole cache).
+  - {id: deleg2_c_qwen25_hotpot, tier: 3, model: qwen25, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: [real_sinks_only, real_top10_ctx], est_hours: 1.0}
   - {id: deleg2_n5a_qwen25_hotpot, tier: 3, model: qwen25, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: [real_context], est_hours: 0.5}
   - {id: deleg2_n5a_mistral_hotpot, tier: 3, model: mistral, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: [real_context], est_hours: 0.5}
   - {id: deleg2_n5a_qwen3_8b_hotpot, tier: 3, model: qwen3_8b, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: [real_context], est_hours: 0.5}
@@ -149,6 +152,16 @@ cells:
   # No real arm here: the merge arms replay the children logged by p2_fanin_merge_qwen25_n300's real arm (same model and
   # settings, so the same log). Pair against that cell's real / merge_right_aligned / real@text rows.
   - {id: p2_fanin_x3_qwen25_n300, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 300, arms: [merge_left_aligned, merge_right_gap500, merge_right_gap1000], est_hours: 1.8}
+  # ACL experiment A (docs/reassessment/RESULTS_LOG.md R-037). Order swap: the SAME saved children as the n=300 cells above
+  # (their real-arm logs must be staged into this worktree: scripts/stage_fanin_logs.py), merged as (c1, c0). Pair against that
+  # cell's merge_concat / merge_right_aligned rows with scripts/analyze_fanin_order_k.py order.
+  - {id: p2_fanin_order_qwen25_n300, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 300, arms: [merge_concat_rev, merge_right_aligned_rev], est_hours: 1.2}
+  - {id: p2_fanin_order_mistral_n300, tier: 4, model: mistral, layout: fanin, dataset: hotpotqa, n: 300, arms: [merge_concat_rev, merge_right_aligned_rev], est_hours: 1.2}
+  - {id: p2_fanin_order_qwen3_8b_n300, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 300, arms: [merge_concat_rev, merge_right_aligned_rev], est_hours: 1.4}
+  # K > 2 children (round-robin split of the 10 passages). real first: the merge arms replay its children; merge_concat is the
+  # gate (must equal real). Logs carry a _k3 / _k4 tag, so they never mix with the K=2 logs.
+  - {id: p2_fanin_k3_qwen25_n100, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 100, arms: [real, merge_concat, merge_right_aligned, real@text, none], est_hours: 1.6, overrides: {n_children: 3}}
+  - {id: p2_fanin_k4_qwen25_n100, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 100, arms: [real, merge_concat, merge_right_aligned, real@text, none], est_hours: 2.0, overrides: {n_children: 4}}
   - {id: p2_fanin_merge_qwen25, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 100, arms: [real, merge_concat, real@text, merge_right_aligned, merge_reencode, merge_reencode_evidence, merge_bias_b1, merge_bias_b2, merge_bias_b4], est_hours: 1.5}
 
 # Grid sweeps live in configs/grids/ (C1 dose curve, C2 graded need).

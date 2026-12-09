@@ -115,8 +115,16 @@ FANIN_ARM_KINDS = {
     "merge_left_aligned": "real",
     "merge_right_gap500": "real",
     "merge_right_gap1000": "real",
+    # ACL order-swap arms (R-033): replay of the saved children, reversed
+    "merge_concat_rev": "real",
+    "merge_right_aligned_rev": "real",
     # X4 delegation arm: a real session, the splice is longer (the child's prompt too)
     "real_prefix": "real",
+    # N5a delegation arm: a real session, splice = the child's prompt region without its answer
+    "real_context": "real",
+    # ACL experiment C: a real session whose splice keeps the sinks (and the top-attended context) with the answer
+    "real_sinks_only": "real",
+    "real_top10_ctx": "real",
 }
 CACHE_KINDS = ("real", "none", "wrong", "zeroed", "random")
 

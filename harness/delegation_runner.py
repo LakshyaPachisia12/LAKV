@@ -89,7 +89,9 @@ def make_session(plan: ConditionPlan, switches: ProtocolSwitches, seed: int, con
         cue_variant=switches.rlm_cue, fix_d10=switches.fix_d10, fix_d11=switches.fix_d11,
         prompt_wording=plan.d4_wording, record_trace=True, delegation_v2=is_v2(plan),
         splice_prefix=False if pre_pass else arm.splice_prefix, text_bare=False if pre_pass else arm.text_bare,
-        splice_context=False if pre_pass else arm.splice_context)
+        splice_context=False if pre_pass else arm.splice_context,
+        splice_sinks_only=False if pre_pass else arm.splice_sinks_only,
+        splice_top_ctx=False if pre_pass else arm.splice_top_ctx)
 
 
 def run_delegation_plan(plan: ConditionPlan, params: Dict[str, object], question_ids: Sequence[int], seed: int,

@@ -22,6 +22,7 @@ class FaninArm:
     token_stream: bool = False          # no cache: the aggregator gets the children's whole streams as input ids
     merge: Optional[str] = None         # paper 2: a MERGE_STRATEGIES name, applied to the real arm's saved children
     merge_bias: float = 0.0             # block_bias only: the bias on every child block but the last
+    reverse_children: bool = False      # merge arms: put the saved children in the order (c_K-1, ..., c0) before merging
 
     @property
     def uses_saved_children(self) -> bool:
@@ -68,7 +69,14 @@ MERGE_ARMS = {
     "merge_right_gap500": ("right_gap", 500.0),
     "merge_right_gap1000": ("right_gap", 1000.0),
 }
-ALL_ARMS = tuple(KV_ARMS) + ("reverse_merge", "fanin_text_ids") + tuple(MERGE_ARMS)
+# ACL order-invariance arms (docs/reassessment/RESULTS_LOG.md, R-037): the same saved children, merged in the reverse order.
+# merge_concat_rev puts child 1 first and child 0 after it; merge_right_aligned_rev gives every child the same positions as
+# merge_right_aligned, only the slot order of the keys differs (attention does not depend on slot order).
+MERGE_REV_ARMS = {
+    "merge_concat_rev": ("concat", 0.0),
+    "merge_right_aligned_rev": ("right_aligned", 0.0),
+}
+ALL_ARMS = tuple(KV_ARMS) + ("reverse_merge", "fanin_text_ids") + tuple(MERGE_ARMS) + tuple(MERGE_REV_ARMS)
 
 
 def fanin_arm(arm: str, relay: str) -> FaninArm:
@@ -84,6 +92,9 @@ def fanin_arm(arm: str, relay: str) -> FaninArm:
     if arm in MERGE_ARMS:
         strategy, bias = MERGE_ARMS[arm]
         return FaninArm(return_channel="kv", audit_mode="none", merge=strategy, merge_bias=bias)
+    if arm in MERGE_REV_ARMS:
+        strategy, bias = MERGE_REV_ARMS[arm]
+        return FaninArm(return_channel="kv", audit_mode="none", merge=strategy, merge_bias=bias, reverse_children=True)
     if arm not in KV_ARMS:
         raise NotImplementedError(f"fan-in arm {arm!r} does not exist (have: {sorted(ALL_ARMS)})")
     audit_mode, child_idx = KV_ARMS[arm]

@@ -17,6 +17,9 @@ class DelegationArm:
     # N5a (docs/plans/EXPERIMENT_LIST_DEC7.md): splice the sub-call's prompt region (its instructions, gold passages and
     # the query) WITHOUT its answer. If this scores like real_prefix, the passages, not the answer, carry the gain.
     splice_context: bool = False
+    # ACL experiment C (lakv/context_ablation.py): how much of the sub-call's context must travel with its answer?
+    splice_sinks_only: bool = False   # kv: the first 8 tokens of the sub-call's cache + its answer region
+    splice_top_ctx: bool = False      # kv: those 8 tokens + the 10% of prompt tokens the answer attends to most + the answer
 
     @property
     def needs_donor_pool(self) -> bool:
@@ -51,6 +54,10 @@ def delegation_arm(arm: str, relay: str, layout: str = "delegation") -> Delegati
         return DelegationArm(return_channel="kv", audit_mode="none", splice_prefix=True)
     if v2 and arm == "real_context":
         return DelegationArm(return_channel="kv", audit_mode="none", splice_context=True)
+    if v2 and arm == "real_sinks_only":
+        return DelegationArm(return_channel="kv", audit_mode="none", splice_sinks_only=True)
+    if v2 and arm == "real_top10_ctx":
+        return DelegationArm(return_channel="kv", audit_mode="none", splice_top_ctx=True)
     if arm not in kv_arms:
         raise NotImplementedError(f"{layout} arm {arm!r} does not exist (have: {sorted(kv_arms)})")
     return DelegationArm(return_channel="kv", audit_mode=kv_arms[arm])

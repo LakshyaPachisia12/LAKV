@@ -967,8 +967,12 @@ class RecursiveKVPipeline:
         return rebuild_cache(self.model, self.child_forward_calls(turn), self.device)
 
     def run_merge_from_saved(self, question: str, children: List[dict], strategy: str,
-                             bias: float = 0.0) -> RecursiveRunResult:
-        """The aggregator's turn after merging the saved children's caches with `strategy` (MERGE_STRATEGIES)."""
+                             bias: float = 0.0, reverse_children: bool = False) -> RecursiveRunResult:
+        """The aggregator's turn after merging the saved children's caches with `strategy` (MERGE_STRATEGIES).
+
+        reverse_children: merge the same children in the order (c_K-1, ..., c0) (the ACL order-invariance arms). Only the
+        merge input order changes; the logged agents keep their original order, and merge_log["child_order"] says which
+        saved child went into each merge slot."""
         if strategy not in MERGE_STRATEGIES:
             raise ValueError(f"unknown merge strategy {strategy!r} (have {MERGE_STRATEGIES})")
         switches = self.config.switches
@@ -976,16 +980,18 @@ class RecursiveKVPipeline:
             raise ValueError("merge strategies replay the children's caches, which needs fix_d3 and fix_d1_hop0")
         if self.config.aggregator_sees_passages:
             raise ValueError("merge strategies are defined for an aggregator that sees no passages")
-        kvs = [self.rebuild_child_kv(child) for child in children]
+        order = list(reversed(range(len(children)))) if reverse_children else list(range(len(children)))
+        merge_children = [children[i] for i in order]
+        kvs = [self.rebuild_child_kv(child) for child in merge_children]
         if strategy == "reencode_evidence":
-            kvs = [slice_kv(kv, len(child["prompt_ids"])) for kv, child in zip(kvs, children)]
+            kvs = [slice_kv(kv, len(child["prompt_ids"])) for kv, child in zip(kvs, merge_children)]
         lengths = [int(kv[0][0].shape[2]) for kv in kvs]
         extra = merge_extra_shifts(strategy, lengths, bias)
         merged = self.merge_child_kv(kvs, rope_theta=self._get_rope_theta(), extra_shifts=extra)
 
         findings = None
         if strategy in ("reencode", "reencode_evidence"):
-            findings = [child.get("output", "") for child in children]
+            findings = [child.get("output", "") for child in merge_children]
         layer_spans = None
         if strategy == "block_bias":
             layer_spans = block_bias_spans(lengths, bias, self.model.config.num_hidden_layers)
@@ -1000,7 +1006,7 @@ class RecursiveKVPipeline:
                                          answer, sum(lengths), self.config.aggregator_max_new_tokens))
         merge_log = {"mode": "merge", "strategy": strategy, "bias": bias if strategy == "block_bias" else None,
                      "gap": int(bias) if strategy == "right_gap" else None,
-                     "child_cache_lens": lengths, "extra_shifts": extra,
+                     "child_cache_lens": lengths, "extra_shifts": extra, "child_order": order,
                      "reencoded_findings": findings is not None}
         return RecursiveRunResult(answer=answer, child_texts=[child.get("output", "") for child in children],
                                   hop_stats=[], audit_logs=[merge_log], confidence=confidence, agents=agents)

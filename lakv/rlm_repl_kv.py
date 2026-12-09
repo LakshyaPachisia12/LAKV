@@ -56,6 +56,8 @@ import torch
 from transformers import DynamicCache
 
 from lakv.anchor_table import AnchorTable, question_key, require_unscaled_rope
+from lakv.context_ablation import (answer_to_context_scores, select_positions, splice_counts,
+                                   splice_selected_child_kv)
 from lakv.cache_corruption import stable_seed
 from lakv.causal_audit import apply_causal_audit, KVAuditPool
 from lakv.confidence import ConfidenceStats, stats_from_logits
@@ -225,7 +227,9 @@ class RLMKVSession:
                  delegation_v2: bool = False,
                  splice_prefix: bool = False,
                  text_bare: bool = False,
-                 splice_context: bool = False):
+                 splice_context: bool = False,
+                 splice_sinks_only: bool = False,
+                 splice_top_ctx: bool = False):
         """splice_prefix (X4, kv channel, real only): splice each sub-call's WHOLE cache (its prompt, the gold passages
         it read and its answer) instead of the answer region, so the answer's keys and values sit after the context they
         were computed in. text_bare (X4, text channel): after a turn that called llm_query, append only the sub-calls'
@@ -347,6 +351,14 @@ class RLMKVSession:
         if splice_context and (return_channel != "kv" or causal_audit_mode != "none" or splice_prefix):
             raise ValueError("splice_context is defined for the kv channel's real arm only, without splice_prefix")
         self.splice_context = splice_context
+        # ACL experiment C (lakv/context_ablation.py): the answer region plus the first 8 tokens (sinks), or plus the sinks and
+        # the 10% of prompt tokens the answer attends to most. Each is its own arm; none combines with another splice option.
+        if (splice_sinks_only or splice_top_ctx) and (return_channel != "kv" or causal_audit_mode != "none"):
+            raise ValueError("splice_sinks_only / splice_top_ctx are defined for the kv channel's real arm only")
+        if sum(map(bool, (splice_prefix, splice_context, splice_sinks_only, splice_top_ctx))) > 1:
+            raise ValueError("splice_prefix, splice_context, splice_sinks_only and splice_top_ctx exclude each other")
+        self.splice_sinks_only = splice_sinks_only
+        self.splice_top_ctx = splice_top_ctx
         self.splice_prefix = splice_prefix
         self.text_bare = text_bare
         if cue_variant == "legacy":
@@ -587,6 +599,7 @@ class RLMKVSession:
         new_tokens = gen_out.sequences[0, prompt_len:]
         text = self.tokenizer.decode(new_tokens, skip_special_tokens=True)
         generated = new_tokens.tolist()
+        self._last_child_ids = input_ids[0].tolist() + generated      # the sub-call's own sequence (experiment C scoring)
         self._record({"kind": "child_call", "prompt": prompt_text, "prompt_ids": input_ids[0].tolist(),
                       "gen_ids": generated, "output": text, "max_new_tokens": self.child_max_new_tokens,
                       "hit_limit": len(generated) >= self.child_max_new_tokens and generated[-1] not in self._eos_ids})
@@ -694,7 +707,7 @@ class RLMKVSession:
         kv, next_logits = self._extend(None, input_ids)
         kv, response, last_turn_confidence = self._generate_from_primed(kv, next_logits, self.root_max_new_tokens)
 
-        pending_child_kv: Dict[str, Optional[tuple]] = {"kv": None, "prompt_len": 0}
+        pending_child_kv: Dict[str, Optional[tuple]] = {"kv": None, "prompt_len": 0, "ids": None}
         child_texts: List[str] = []
 
         def llm_query_and_capture(text: str) -> str:
@@ -703,6 +716,7 @@ class RLMKVSession:
             if self.return_channel == "kv":
                 pending_child_kv["kv"] = kv_tuple
                 pending_child_kv["prompt_len"] = prompt_len
+                pending_child_kv["ids"] = self._last_child_ids
                 if self.record_audit_pool is not None:
                     # Held-out pre-pass only (causal_audit_mode is forced
                     # "none" whenever record_audit_pool is set -- see
@@ -820,17 +834,30 @@ class RLMKVSession:
                         rng=self._audit_rng, audit_seed=self.audit_donor_seed, seed_random=self.fix_d11,
                     )
                     audit_logs.append(audit_log)
+                    child_total = self._cache_len(child_kv_to_splice)      # before any truncation
                     if self.splice_context:
                         # N5a: the child's prompt region only. Its positions already start at 0, so this is the
                         # answer_only_from == 0 shift applied to a truncated child cache.
                         plen = pending_child_kv["prompt_len"]
                         child_kv_to_splice = tuple((k[:, :, :plen, :], v[:, :, :plen, :])
                                                    for k, v in child_kv_to_splice)
-                    kv = self.splice_child_kv(
-                        kv, child_kv_to_splice, self._get_rope_theta(),
-                        answer_only_from=0 if (self.splice_prefix or self.splice_context)
-                        else pending_child_kv["prompt_len"],
-                    )
+                    plen = pending_child_kv["prompt_len"]
+                    if self.splice_sinks_only or self.splice_top_ctx:
+                        scores = None
+                        if self.splice_top_ctx:
+                            scores = (answer_to_context_scores(self.model, pending_child_kv["ids"][:child_total], plen,
+                                                               self.device)
+                                      if child_total > plen else torch.zeros(plen))
+                        keep = select_positions(plen, child_total, "top10" if self.splice_top_ctx else "sinks", scores)
+                        kv = splice_selected_child_kv(kv, child_kv_to_splice, keep, self._get_rope_theta())
+                    else:
+                        kv = self.splice_child_kv(
+                            kv, child_kv_to_splice, self._get_rope_theta(),
+                            answer_only_from=0 if (self.splice_prefix or self.splice_context) else plen,
+                        )
+                        keep = (list(range(child_total)) if self.splice_prefix
+                                else list(range(plen)) if self.splice_context else list(range(plen, child_total)))
+                    audit_logs[-1] = dict(audit_logs[-1], splice=splice_counts(plen, child_total, keep))
                 else:
                     # "dropped": a real child KV exists but is never
                     # spliced -- root's cache gets only the turn marker,

@@ -459,6 +459,8 @@ def settings_tag(plan: ConditionPlan) -> str:
         tag += "_b1"
     if plan.thinking:
         tag += "_think"
+    if plan.n_children != 2:
+        tag += f"_k{plan.n_children}"   # K=2 keeps the tag of every finished fan-in log, so those logs stay valid
     return tag
 
 

@@ -54,9 +54,9 @@ FACTS_KEY = {"real": "real", "none": "none", "wrong": "wrong", "zeroed": "zeroed
              "merge_concat": "real", "merge_right_aligned": "real", "merge_reencode": "real",
              "merge_reencode_evidence": "real", "merge_bias_b1": "real", "merge_bias_b2": "real",
              "merge_bias_b4": "real", "merge_left_aligned": "real", "merge_right_gap500": "real",
-             "merge_right_gap1000": "real",
+             "merge_right_gap1000": "real", "merge_concat_rev": "real", "merge_right_aligned_rev": "real",
              # X4 delegation arms: the real sub-call's content reaches the root in both
-             "real_prefix": "real", "real_bare@text": "text_real"}
+             "real_prefix": "real", "real_context": "real", "real_sinks_only": "real", "real_top10_ctx": "real", "real_bare@text": "text_real"}
 
 # What the relay puts in front of a receiver, by arm. Chain wording; the layouts adapt it in relay_text().
 CACHE_RELAY = {
@@ -229,6 +229,8 @@ FANIN_RELAY = {
     "merge_left_aligned": "both children's real caches (replayed), each rotated to start at the same position, the longest ending right before the aggregator",
     "merge_right_gap500": "both children's real caches (replayed), right-aligned, then both moved 500 positions further from the aggregator",
     "merge_right_gap1000": "both children's real caches (replayed), right-aligned, then both moved 1000 positions further from the aggregator",
+    "merge_concat_rev": "both children's real caches (replayed), concatenated in the REVERSE order (child 1 first, then child 0)",
+    "merge_right_aligned_rev": "both children's real caches (replayed), put in the reverse slot order, then right-aligned (same positions as merge_right_aligned)",
 }
 
 
@@ -246,6 +248,9 @@ def delegation_relay_text(name, relay):
     return ("after the sub-call the root's cache gets, " + {
         "real": "the sub-call's own cache (RoPE-shifted), then a turn marker",
         "real_prefix": "the sub-call's whole cache, its prompt and the gold passages included (RoPE-shifted), then a turn marker",
+        "real_sinks_only": "the sub-call's first 8 cache tokens (attention sinks) plus its answer region (RoPE-shifted), then a turn marker",
+        "real_top10_ctx": "the sub-call's first 8 tokens, the 10% of its prompt tokens its answer attends to most, and its answer region (RoPE-shifted), then a turn marker",
+        "real_context": "the sub-call's prompt region (instructions, gold passages, query) WITHOUT its answer (RoPE-shifted), then a turn marker",
         "none": "only the turn marker (the sub-call's cache is not spliced)",
         "wrong": "a donor sub-call's answer region, then a turn marker",
         "zeroed": "zeros of the real splice's shape, then a turn marker",
