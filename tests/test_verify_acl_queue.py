@@ -1,0 +1,43 @@
+"""verify_acl_queue.smoke_fanin_order: agreement is reported, mechanical checks stay hard (CPU, synthetic logs)."""
+import importlib.util
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location("verify_acl_queue", Path(__file__).resolve().parent.parent / "scripts" / "verify_acl_queue.py")
+v = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(v)
+
+
+def rows(pred, order=(1, 0), n=10):
+    return {q: {"predicted": pred(q), "f1": 1.0, "skip_reason": None,
+                "audit_logs": [{"mode": "merge", "child_cache_lens": [5, 5], "child_order": list(order)}]} for q in range(n)}
+
+
+def run(monkeypatch, rev_pred, ref_pred, order=(1, 0)):
+    v.failures.clear()
+
+    def fake(root, model, layout, arm, relay="cache", n_children=2):
+        if root == v.PAPER2:
+            return rows(ref_pred)
+        return rows(rev_pred, order)
+    monkeypatch.setattr(v, "log_rows", fake)
+    v.smoke_fanin_order(10)
+    return list(v.failures)
+
+
+def test_low_agreement_is_only_a_warning(monkeypatch, capsys):
+    failures = run(monkeypatch, lambda q: "a" if q < 5 else "b", lambda q: "a")   # 5/10 agree
+    assert failures == []
+    assert "WARNING" in capsys.readouterr().out
+
+
+def test_full_agreement_passes_without_warning(monkeypatch, capsys):
+    assert run(monkeypatch, lambda q: "a", lambda q: "a") == []
+    assert "WARNING" not in capsys.readouterr().out
+
+
+def test_wrong_child_order_still_fails(monkeypatch):
+    assert run(monkeypatch, lambda q: "a", lambda q: "a", order=(0, 1))
+
+
+def test_empty_prediction_still_fails(monkeypatch):
+    assert run(monkeypatch, lambda q: "", lambda q: "a")
