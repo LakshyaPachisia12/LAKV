@@ -50,13 +50,18 @@ nothing, and writes no log.
 .PARAMETER StartAt
 Skip every step before this number (default 1).
 
+.PARAMETER StopAfter
+Skip every step after this number (default 0 = run to the end of the list). -StartAt 58 -StopAfter 58 runs step 58
+alone, then does the usual verify + backup + final log copy and exits.
+
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File C:\Users\Student5\Projects\LAKV_wt\matrix-runner\scripts\run_queue2.ps1 -DryRun
 powershell -ExecutionPolicy Bypass -File C:\Users\Student5\Projects\LAKV_wt\matrix-runner\scripts\run_queue2.ps1
 #>
 param(
     [switch]$DryRun,
-    [int]$StartAt = 1
+    [int]$StartAt = 1,
+    [int]$StopAfter = 0
 )
 
 Set-StrictMode -Version Latest
@@ -71,7 +76,7 @@ $PollSeconds  = 60
 $MinFreeGB    = 15
 $MaxIdleMiB   = 3000      # the GPU counts as free below this much memory in use
 $GpuScripts   = @('run_matrix.py', 'attention_mass.py', 'timing_control.py', 'search_optuna.py', 'sweep_grid.py', 'run.py',
-                  'profile_slow_hop.py', 'fanin_attention.py')
+                  'profile_slow_hop.py', 'fanin_attention.py', 'relay_scaling.py')
 
 $Stamp      = (Get-Date).ToString('yyyyMMdd_HHmm')
 $QueueDir   = Join-Path $BackupRoot "queue2_$Stamp"
@@ -174,7 +179,27 @@ $Steps += New-CellStep $n $MatrixRunner 'tplb_qwen25_hotpot' @('real', 'real_tex
 $Steps += New-CellStep $n $MatrixRunner 'tplc_mistral_hotpot' @('real', 'real_text', 'none', 'wrong') 100 'S3'; $n++
 $Steps += New-CellStep $n $MatrixRunner 'gsm8k_mistral' @('real', 'none', 'wrong') 100 'S4'; $n++
 $Steps += New-CellStep $n $MatrixRunner 'gsm8k_qwen3_8b' @('real', 'none', 'wrong') 100 'S4'; $n++
-$Steps += New-CellStep $n $MatrixRunner 'chain_mistral_musique' $core 300 'D3'
+$Steps += New-CellStep $n $MatrixRunner 'chain_mistral_musique' $core 300 'D3'; $n++
+# ---- added 8 Dec evening (docs/plans/EXPERIMENT_LIST_DEC7.md N2/N3/N5a/N8/N9), after everything above ----
+# N2 + N8: receiver time vs relay length (1k-8k tokens) and the fan-out table, cache vs same-content text. Timing only.
+foreach ($model in @($Qwen25, $Mistral)) {
+    $short = $model.Split('/')[-1]
+    $Steps += New-ScriptStep $n $MatrixRunner "relay_scaling $short" `
+        @('scripts/relay_scaling.py', '--model', $model, '--lengths', '1000', '2000', '4000', '8000', '--n', '5') `
+        "results\relay_scaling\$short.summary.json" 'N2'; $n++
+}
+# N3: the "typical key" fill (meankey) on the 7B models. The CPU test on Qwen2.5-0.5B (8 Dec) rejected the anti-key fill
+# (it took MORE attention than zeros) and found meankey takes 0.009 vs 0.519 for zeros, 0.147 for real slots.
+foreach ($model in @($Qwen25, $Mistral)) {
+    $Steps += New-MassStep $n $model 'meankey' 'N3'; $n++
+}
+# N5a: delegation, the sub-LM's context without its answer, on all three models (pairs with R-020/R-027/R-029)
+$Steps += New-CellStep $n $Paper2Fanin 'deleg2_n5a_qwen25_hotpot' @('real_context') 100 'N5a'; $n++
+$Steps += New-CellStep $n $Paper2Fanin 'deleg2_n5a_mistral_hotpot' @('real_context') 100 'N5a'; $n++
+$Steps += New-CellStep $n $Paper2Fanin 'deleg2_n5a_qwen3_8b_hotpot' @('real_context') 100 'N5a'; $n++
+# N9: accuracy on long relays (QuALITY), real / none / message text, then the same-content text arm
+$Steps += New-CellStep $n $MatrixRunner 'n9_longctx_qwen25' @('real', 'none', 'real_text') 100 'N9'; $n++
+$Steps += New-CellStep $n $MatrixRunner 'n9_b1_longctx_qwen25' @('real_text') 100 'N9'
 
 
 # ---- helpers ----------------------------------------------------------------------------------------------------
@@ -286,7 +311,7 @@ function Backup-Step($Step) {
 # ---- main -------------------------------------------------------------------------------------------------------
 
 try {
-    $todo = @($Steps | Where-Object { $_.Number -ge $StartAt })
+    $todo = @($Steps | Where-Object { $_.Number -ge $StartAt -and ($StopAfter -le 0 -or $_.Number -le $StopAfter) })
     if ($DryRun) {
         Write-Log 'DRY RUN: nothing is waited for, run or copied. No log file is written.'
         Write-Log "Log and backups would go to $QueueDir"

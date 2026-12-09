@@ -36,12 +36,33 @@ from lakv.pipeline import LAKVPipeline, neutral_prompt_set  # noqa: E402
 from lakv.protocol import strip_leading_bos  # noqa: E402
 from lakv.run_metadata import git_info, library_versions  # noqa: E402
 
-CONDITIONS = ("zeroed", "padded", "masked", "intact")
+CONDITIONS = ("zeroed", "padded", "masked", "intact", "antikey1", "antikey2", "antikey4", "meankey")
+# meankey (N3 follow-up, 8 Dec): key = +mean of the last 64 real keys before the range (values 0): a "typical" key. The CPU
+# test showed antikey fills take MORE attention than zeros, so queries do not point where real keys point; a typical key
+# should then score like a typical (low-scoring) real key and take little.
 # condition -> (cache_corruption operator, is the damaged range hidden from attention)
 # intact: the baseline. The same slots as zeroed (the operator only picks the range), but the real content is kept and
 # nothing is hidden, so the mass on them is what those slots get when nothing is wrong (RESULTS_LOG R-017).
+# antikey<s> (N3): like zeroed (values stay 0), but each damaged slot's KEY is set to -s times the mean of the last
+# ANTIKEY_WINDOW real keys before the damaged range (per layer and KV head, post-RoPE as cached). A query that points
+# the way real keys usually point then scores the fill below 0, so the fill should take less attention than a zero key.
 CONDITION_OPERATORS = {"zeroed": ("fill", False), "padded": ("pad", False), "masked": ("fill", True),
-                       "intact": ("fill", False)}
+                       "intact": ("fill", False), "antikey1": ("fill", False), "antikey2": ("fill", False),
+                       "antikey4": ("fill", False), "meankey": ("fill", False)}
+ANTIKEY_WINDOW = 64
+
+
+def antikey_fill(kv, start, end, scale, window=ANTIKEY_WINDOW):
+    """Copy of kv whose keys at [start, end) are -scale * mean(keys[start-window:start]); values untouched."""
+    if start <= 0:
+        raise ValueError("antikey needs real keys before the damaged range")
+    out = []
+    for k, v in kv:
+        k = k.clone()
+        ref = k[:, :, max(0, start - window):start, :].float().mean(dim=2, keepdim=True)
+        k[:, :, start:end, :] = (-scale * ref).to(k.dtype)
+        out.append((k, v))
+    return tuple(out)
 DEFAULT_TEMPLATE = "v2_neutral_b"
 SENDER_MAX_NEW_TOKENS = 64
 
@@ -61,6 +82,10 @@ def damage_cache(kv, condition, pct):
         damaged = kv   # keep the real content; the operator call only fixed the slot range, so it matches zeroed exactly
     length = int(info["length_after"])
     start, end = int(info["modified_start"]), int(info["modified_end"])
+    if condition.startswith("antikey"):
+        damaged = antikey_fill(damaged, start, end, float(condition[len("antikey"):]))
+    elif condition == "meankey":
+        damaged = antikey_fill(damaged, start, end, -1.0)   # -(-1) x mean = +mean
     damaged_slots = hidden_mask_from_ranges(length, [(start, end)])
     hidden = damaged_slots if masked else torch.zeros(length, dtype=torch.bool)
     info = dict(info, condition=condition)

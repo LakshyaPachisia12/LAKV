@@ -335,3 +335,26 @@ def test_load_samples_takes_the_first_test_questions(monkeypatch):
     samples = am.load_samples("hotpotqa", 3)
     assert [qid for qid, _ in samples] == [0, 1, 2]
     assert samples[2][1]["question"] == "q2"
+
+
+def test_antikey_fill_sets_negated_mean_and_keeps_values():
+    import torch
+    from scripts.attention_mass import antikey_fill
+    k = torch.arange(2 * 1 * 6 * 2, dtype=torch.float32).reshape(1, 2, 6, 2)
+    v = torch.randn(1, 2, 6, 2)
+    out = antikey_fill(((k, v),), start=4, end=6, scale=2.0, window=2)
+    ok, ov = out[0]
+    want = -2.0 * k[:, :, 2:4, :].mean(dim=2, keepdim=True)
+    assert torch.allclose(ok[:, :, 4:6, :], want.expand(1, 2, 2, 2))
+    assert torch.equal(ok[:, :, :4, :], k[:, :, :4, :])
+    assert torch.equal(ov, v)
+    assert torch.equal(k, torch.arange(24, dtype=torch.float32).reshape(1, 2, 6, 2))  # input not modified
+
+
+def test_antikey_condition_scores_below_zero_key_for_aligned_query():
+    import torch
+    from scripts.attention_mass import antikey_fill
+    k = torch.ones(1, 1, 8, 4) + 0.1 * torch.randn(1, 1, 8, 4)
+    q = torch.ones(4)
+    out = antikey_fill(((k, torch.zeros_like(k)),), start=6, end=8, scale=1.0)[0][0]
+    assert (out[0, 0, 6:8] @ q < 0).all()   # a zero key would score exactly 0

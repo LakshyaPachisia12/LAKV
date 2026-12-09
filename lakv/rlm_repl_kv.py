@@ -224,7 +224,8 @@ class RLMKVSession:
                  record_trace: bool = False,
                  delegation_v2: bool = False,
                  splice_prefix: bool = False,
-                 text_bare: bool = False):
+                 text_bare: bool = False,
+                 splice_context: bool = False):
         """splice_prefix (X4, kv channel, real only): splice each sub-call's WHOLE cache (its prompt, the gold passages
         it read and its answer) instead of the answer region, so the answer's keys and values sit after the context they
         were computed in. text_bare (X4, text channel): after a turn that called llm_query, append only the sub-calls'
@@ -342,6 +343,10 @@ class RLMKVSession:
             raise ValueError("splice_prefix is defined for the kv channel's real arm (causal_audit_mode 'none') only")
         if text_bare and return_channel != "text":
             raise ValueError("text_bare is defined for the text channel only")
+        # N5a: splice_context splices the child's prompt region [0, prompt_len) only (no answer tokens).
+        if splice_context and (return_channel != "kv" or causal_audit_mode != "none" or splice_prefix):
+            raise ValueError("splice_context is defined for the kv channel's real arm only, without splice_prefix")
+        self.splice_context = splice_context
         self.splice_prefix = splice_prefix
         self.text_bare = text_bare
         if cue_variant == "legacy":
@@ -815,9 +820,16 @@ class RLMKVSession:
                         rng=self._audit_rng, audit_seed=self.audit_donor_seed, seed_random=self.fix_d11,
                     )
                     audit_logs.append(audit_log)
+                    if self.splice_context:
+                        # N5a: the child's prompt region only. Its positions already start at 0, so this is the
+                        # answer_only_from == 0 shift applied to a truncated child cache.
+                        plen = pending_child_kv["prompt_len"]
+                        child_kv_to_splice = tuple((k[:, :, :plen, :], v[:, :, :plen, :])
+                                                   for k, v in child_kv_to_splice)
                     kv = self.splice_child_kv(
                         kv, child_kv_to_splice, self._get_rope_theta(),
-                        answer_only_from=0 if self.splice_prefix else pending_child_kv["prompt_len"],
+                        answer_only_from=0 if (self.splice_prefix or self.splice_context)
+                        else pending_child_kv["prompt_len"],
                     )
                 else:
                     # "dropped": a real child KV exists but is never

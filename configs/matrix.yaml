@@ -104,6 +104,12 @@ cells:
   - {id: deleg2_x4_mistral_hotpot, tier: 3, model: mistral, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: [real_prefix, real_bare@text], est_hours: 0.7}
   - {id: deleg2_qwen3_8b_hotpot, tier: 3, model: qwen3_8b, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: [real, real@text, none, wrong, zeroed, real_prefix, real_bare@text], est_hours: 2.5}
   - {id: deleg_mistral_hotpot, tier: 3, model: mistral, layout: delegation, dataset: hotpotqa, n: 300, arms: *core, est_hours: 14.5}
+  # N5a (docs/plans/EXPERIMENT_LIST_DEC7.md, added 8 Dec): real_context splices the sub-LM's prompt region (instructions,
+  # gold passages, query) WITHOUT its answer. Pair against real_prefix (context + answer) and real (answer only) of the
+  # same 100 questions. real_context ~ real_prefix => the passages, not the answer, carry the gain (the confound).
+  - {id: deleg2_n5a_qwen25_hotpot, tier: 3, model: qwen25, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: [real_context], est_hours: 0.5}
+  - {id: deleg2_n5a_mistral_hotpot, tier: 3, model: mistral, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: [real_context], est_hours: 0.5}
+  - {id: deleg2_n5a_qwen3_8b_hotpot, tier: 3, model: qwen3_8b, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: [real_context], est_hours: 0.5}
 
   # ---------- Added 7 Dec 2026 (docs/plans/EXPERIMENT_LIST_DEC7.md; the IDs D3, D4, S3, S4 refer to that file) ----------
   # D3: MuSiQue (run.py load_musique: fixed shuffled order, test = 148 2-hop / 101 3-hop / 51 4-hop, median context about
@@ -114,6 +120,11 @@ cells:
   # D4: content-matched control on the second dataset for the other two models.
   - {id: b1_mistral_2wiki, tier: 2, model: mistral, layout: chain, dataset: 2wiki, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 6.2, overrides: {content_matched: true}}
   - {id: b1_qwen3_8b_2wiki, tier: 2, model: qwen3_8b, layout: chain, dataset: 2wiki, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 7.0, overrides: {content_matched: true}}
+  # N9 (docs/plans/EXPERIMENT_LIST_DEC7.md, added 8 Dec): accuracy on LONG relays (QuALITY, 5-8k-token articles), where a
+  # short message loses the most and full text costs the most to re-read. No wrong arm: the long-context pilot showed
+  # length-matched donor pools are infeasible on one 24 GB GPU (14.7 h for 25 questions). Same 100 questions in both cells.
+  - {id: n9_longctx_qwen25, tier: 3, model: qwen25, layout: chain, dataset: longctx, n: 100, arms: [real, none, real@text], est_hours: 9.0}
+  - {id: n9_b1_longctx_qwen25, tier: 3, model: qwen25, layout: chain, dataset: longctx, n: 100, arms: [real@text], est_hours: 3.0, overrides: {content_matched: true}}
   # S3: each model on the template it was NOT tuned with (frozen: Qwen2.5 v2_neutral_c, Mistral v2_neutral_b), same
   # first 100 questions. Robustness check: a drop in every arm is about the template; the claim is about the gaps between
   # arms.

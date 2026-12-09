@@ -81,3 +81,41 @@ def test_plain_text_arm_still_uses_the_stdout_label(monkeypatch):
     result = make_session(return_channel="text", record_trace=True).run("Where?", PASSAGES)
     texts = [entry["text"] for entry in result.trace if entry["kind"] == "appended_text"]
     assert any(t.startswith("[stdout]") for t in texts)
+
+
+# N5a: real_context splices the sub-call's prompt region (instructions, gold passages, query) without its answer.
+
+def test_real_context_arm_exists_in_v2_only():
+    assert delegation_arm("real_context", "cache", "delegation_v2") == DelegationArm("kv", "none", splice_context=True)
+    with pytest.raises(NotImplementedError):
+        delegation_arm("real_context", "cache", "delegation")
+    with pytest.raises(ValueError, match="splice_context"):
+        make_session(return_channel="text", splice_context=True)
+    with pytest.raises(ValueError, match="splice_context"):
+        make_session(splice_prefix=True, splice_context=True)
+
+
+def test_real_context_splices_exactly_the_child_prompt_region(monkeypatch):
+    seen = []
+    original = RLMKVSession.splice_child_kv
+
+    def spy(root_kv, child_kv, rope_theta, answer_only_from=0, pre_sliced_start=None):
+        seen.append((RLMKVSession._cache_len(child_kv), answer_only_from))
+        return original(root_kv, child_kv, rope_theta, answer_only_from=answer_only_from,
+                        pre_sliced_start=pre_sliced_start)
+
+    lens = []
+    original_child = RLMKVSession._run_child
+
+    def child_spy(self, *a, **k):
+        out = original_child(self, *a, **k)
+        lens.append(out[2])   # prompt_len
+        return out
+
+    monkeypatch.setattr(RLMKVSession, "splice_child_kv", staticmethod(spy))
+    monkeypatch.setattr(RLMKVSession, "_run_child", child_spy)
+    script_root(monkeypatch)
+    make_session(record_trace=True, cue_variant="none", fix_d10=True, splice_context=True).run("Where?", PASSAGES)
+    assert seen and lens
+    assert [length for length, _ in seen] == lens[:len(seen)]
+    assert all(start == 0 for _, start in seen)
