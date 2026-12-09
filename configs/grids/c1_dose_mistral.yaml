@@ -1,0 +1,16 @@
+# C1 mechanism: how damage grows with the fraction of zeroed cache slots,
+# with and without an attention mask over those slots.
+# The zeroed slots are the end of the cache, at every hop.
+name: c1_dose_mistral
+split: test
+n: 100
+seeds: [0]  # decoding is greedy, so another seed would repeat the same run
+fixed:
+  model: mistralai/Mistral-7B-Instruct-v0.3
+  dataset: hotpotqa
+  layout: chain
+  relay: cache
+  arm: real
+grid:
+  frac_zeroed: [0.0, 0.05, 0.1, 0.2, 0.4]
+  mask_damaged: [false, true]

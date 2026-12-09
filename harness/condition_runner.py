@@ -51,7 +51,8 @@ LIMIT_KEYS = ("hit_limit_agent0", "hit_limit_agent1", "hit_limit_agent2")
 DONOR_POOL_KINDS = ("on_demand", "stored")
 DONOR_START = 300   # the first question after the test split (TEST_SIZE in search/hp_common.py)
 DONOR_COUNT = 100
-SPLITS = {"hotpotqa": "validation", "2wikimultihopqa": "validation", "quality": "validation", "gsm8k": "test"}
+SPLITS = {"hotpotqa": "validation", "2wikimultihopqa": "validation", "quality": "validation", "gsm8k": "test",
+          "musique": "validation"}
 
 _loaded: Dict[str, object] = {"name": None, "model": None, "tokenizer": None}
 
@@ -217,13 +218,13 @@ def limit_flags(hops: Sequence[dict], max_new_tokens: int, stop_ids) -> Dict[str
     return flags
 
 
-def score_final_answer(plan: ConditionPlan, answer: str, gold: str):
+def score_final_answer(plan: ConditionPlan, answer: str, gold: str, aliases: Optional[Sequence[str]] = None):
     """(predicted, correct, f1, think_unclosed). In thinking mode only the text after </think> is scored; an answer with
-    no </think> was never reached, so it is wrong (harness/thinking.py)."""
+    no </think> was never reached, so it is wrong (harness/thinking.py). aliases: other accepted answers (MuSiQue)."""
     text = text_to_score(answer, plan.thinking)
     if text is None:
         return None, False, 0.0, True
-    predicted, correct, f1 = score_sample(plan.dataset, text, gold)
+    predicted, correct, f1 = score_sample(plan.dataset, text, gold, aliases=aliases)
     return predicted, correct, f1, False
 
 
@@ -249,6 +250,8 @@ def run_question(evaluator: Evaluator, pipe, recorder: Optional[HopIds], plan: C
     row = {"qid": qid, "config": plan.config_name, "question_key": question_key(question), "question": question,
            "gold": str(sample["answer"]).strip(), "score": None, "predicted": None, "f1": None, "skip_reason": None,
            "article_id": sample.get("article_id"), "article_split": sample.get("split")}
+    if sample.get("answer_aliases"):
+        row["gold_aliases"] = [str(a).strip() for a in sample["answer_aliases"]]
     if recorder is not None:
         recorder.hops = []
     # Both are refilled by pipe.run(); cleared here in case this question stops before it starts.
@@ -266,7 +269,7 @@ def run_question(evaluator: Evaluator, pipe, recorder: Optional[HopIds], plan: C
             row["b1_donor"] = pipe.b1_donor
         result = run_pipeline(pipe, plan, sample, seed, row)
         outputs = list(result.hop_texts) + [result.answer]
-        predicted, correct, f1, unclosed = score_final_answer(plan, result.answer, row["gold"])
+        predicted, correct, f1, unclosed = score_final_answer(plan, result.answer, row["gold"], row.get("gold_aliases"))
         row.update(score=int(correct), predicted=predicted, f1=f1, think_unclosed=unclosed)
         row["hop_latencies_s"] = hop_latencies(result)
     except DonorUnavailable as error:
@@ -412,7 +415,8 @@ def agent_entries(tokenizer, hops: Sequence[dict], outputs: Optional[Sequence[st
             output = tokenizer.decode(hop["gen_ids"], skip_special_tokens=True)
         prompt = tokenizer.decode(hop["prompt_ids"], skip_special_tokens=False, clean_up_tokenization_spaces=False)
         entries.append({"agent": index, "prompt": prompt, "prompt_ids": list(hop["prompt_ids"]), "output": output,
-                        "relayed_cache_len": hop.get("injected_len", 0)})
+                        "relayed_cache_len": hop.get("injected_len", 0),
+                        "gen_tokens": len(hop["gen_ids"]) if hop.get("gen_ids") is not None else None})
     return entries
 
 

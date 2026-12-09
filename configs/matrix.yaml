@@ -61,6 +61,20 @@ cells:
   - {id: chain_qwen3_8b_2wiki_think, tier: 1, model: qwen3_8b, layout: chain, dataset: 2wiki, n: 200, arms: *core, est_hours: 29, overrides: {thinking: true, max_new_tokens: 2048}}
 
   # ---------- Tier 2: reviewer controls, fan-in, delegation ----------
+  # Truncation control (docs/plans/PLAN_JAN4_ARR_RESUBMISSION.md section 3, row 1). Frozen b/128 cuts off the Reasoner on
+  # 41-46% of questions for these two models. Same first 100 test questions as the n=300 chain cells, every agent at 512
+  # tokens. Decision rule (set before the run): if real at 512 differs from real at 128 by >= 5 points on the same
+  # questions, rerun these models' cells at the larger budget; otherwise keep 128 and report this control.
+  - {id: ctrl512_mistral_hotpot, tier: 2, model: mistral, layout: chain, dataset: hotpotqa, n: 100, arms: [real, real@text], est_hours: 1.0, overrides: {max_new_tokens: 512}}
+  # Same control, none and wrong arms (separate cell so it never interferes with ctrl512_mistral_hotpot). On the same
+  # qids 0-99, Mistral's wrong vs none was 14.6 vs 23.6 under the old protocol at 512 tokens, but 22.1 vs 22.1 under v2 at
+  # 128 tokens (45/100 wrong-arm questions hit the limit). This decides whether "wrong ~ none in the chain" is robust to the
+  # budget or a truncation effect.
+  - {id: ctrl512_mistral_hotpot_audit, tier: 2, model: mistral, layout: chain, dataset: hotpotqa, n: 100, arms: [none, wrong], est_hours: 1.5, overrides: {max_new_tokens: 512}}
+  - {id: ctrl512_qwen3_8b_hotpot, tier: 2, model: qwen3_8b, layout: chain, dataset: hotpotqa, n: 100, arms: [real, real@text], est_hours: 1.1, overrides: {max_new_tokens: 512}}
+  # Reduced thinking-mode cell (PLAN_JAN4 row 5d): answers the reviewer point "Qwen3 only in non-thinking mode" at about a
+  # fifth of chain_qwen3_8b_hotpot_think's cost. Same first 100 test questions; thinking on, 2048 tokens, real and none.
+  - {id: think_lite_qwen3_8b_hotpot, tier: 2, model: qwen3_8b, layout: chain, dataset: hotpotqa, n: 100, arms: [real, none], est_hours: 4.5, overrides: {thinking: true, max_new_tokens: 2048}}
   - {id: b1_qwen25, tier: 2, model: qwen25, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 3.2, overrides: {content_matched: true}}
   - {id: b1_qwen25_2wiki, tier: 2, model: qwen25, layout: chain, dataset: 2wiki, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 6.4, overrides: {content_matched: true}}
   - {id: b1_mistral, tier: 2, model: mistral, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 3.1, overrides: {content_matched: true}}
@@ -91,6 +105,24 @@ cells:
   - {id: deleg2_qwen3_8b_hotpot, tier: 3, model: qwen3_8b, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: [real, real@text, none, wrong, zeroed, real_prefix, real_bare@text], est_hours: 2.5}
   - {id: deleg_mistral_hotpot, tier: 3, model: mistral, layout: delegation, dataset: hotpotqa, n: 300, arms: *core, est_hours: 14.5}
 
+  # ---------- Added 7 Dec 2026 (docs/plans/EXPERIMENT_LIST_DEC7.md; the IDs D3, D4, S3, S4 refer to that file) ----------
+  # D3: MuSiQue (run.py load_musique: fixed shuffled order, test = 148 2-hop / 101 3-hop / 51 4-hop, median context about
+  # 2,500 tokens; scored with answer_aliases). Run the n=50 check first and read the raw answers before the full cells.
+  - {id: musique_check_qwen25, tier: 1, model: qwen25, layout: chain, dataset: musique, n: 50, arms: [real, real@text, none], est_hours: 1.5}
+  - {id: chain_qwen25_musique, tier: 1, model: qwen25, layout: chain, dataset: musique, n: 300, arms: *core, est_hours: 9.5}
+  - {id: chain_mistral_musique, tier: 1, model: mistral, layout: chain, dataset: musique, n: 300, arms: *core, est_hours: 9.0}
+  # D4: content-matched control on the second dataset for the other two models.
+  - {id: b1_mistral_2wiki, tier: 2, model: mistral, layout: chain, dataset: 2wiki, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 6.2, overrides: {content_matched: true}}
+  - {id: b1_qwen3_8b_2wiki, tier: 2, model: qwen3_8b, layout: chain, dataset: 2wiki, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 7.0, overrides: {content_matched: true}}
+  # S3: each model on the template it was NOT tuned with (frozen: Qwen2.5 v2_neutral_c, Mistral v2_neutral_b), same
+  # first 100 questions. Robustness check: a drop in every arm is about the template; the claim is about the gaps between
+  # arms.
+  - {id: tplb_qwen25_hotpot, tier: 2, model: qwen25, layout: chain, dataset: hotpotqa, n: 100, arms: [real, real@text, none, wrong], est_hours: 2.0, overrides: {prompt_template: v2_neutral_b}}
+  - {id: tplc_mistral_hotpot, tier: 2, model: mistral, layout: chain, dataset: hotpotqa, n: 100, arms: [real, real@text, none, wrong], est_hours: 2.0, overrides: {prompt_template: v2_neutral_c}}
+  # S4: GSM8K on the other two models (gsm8k_qwen25 is above). 512 tokens: their frozen 128 would cut most worked solutions.
+  - {id: gsm8k_mistral, tier: 3, model: mistral, layout: chain, dataset: gsm8k, n: 100, arms: [real, none, wrong], est_hours: 1.5, overrides: {max_new_tokens: 512}}
+  - {id: gsm8k_qwen3_8b, tier: 3, model: qwen3_8b, layout: chain, dataset: gsm8k, n: 100, arms: [real, none, wrong], est_hours: 1.8, overrides: {max_new_tokens: 512}}
+
   # ---------- Tier 4: paper 2 (NOT the ARR resubmission; docs/paper2/FRAMEWORK.md) ----------
   # Fan-in merge strategies on the real arm's saved children (exact replay). Arm order matters: real first (the merge
   # arms read its log), merge_concat second (must match real on every question, else stop and debug).
@@ -112,3 +144,6 @@ cells:
 grids:
   - {file: configs/grids/c1_dose_qwen25.yaml, machine: A, tier: 3, est_hours: 4.7}
   - {file: configs/grids/c2_need_qwen25.yaml, machine: A, tier: 3, est_hours: 9.2}
+  # M3 copies (EXPERIMENT_LIST_DEC7): the dose curve on the other two models. Machine A runs everything in practice.
+  - {file: configs/grids/c1_dose_mistral.yaml, machine: B, tier: 3, est_hours: 4.7}
+  - {file: configs/grids/c1_dose_qwen3_8b.yaml, machine: B, tier: 3, est_hours: 5.3}

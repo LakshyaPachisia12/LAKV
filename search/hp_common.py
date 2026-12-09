@@ -37,6 +37,7 @@ POOL_SIZE = {
     "2wiki": 12576,
     "longctx": 1279,  # QuALITY dev after the article split: 300 test + 100 donor + 879 dev (lakv/quality.py)
     "gsm8k": 1319,
+    "musique": 2417,  # MuSiQue-Ans validation, all answerable, in run.py's fixed shuffled order (checked 2026-12-07)
 }
 
 

@@ -18,7 +18,8 @@ from harness.fanin_arms import FaninArm, fanin_arm
 from harness.thinking import supports_thinking
 
 # Kit dataset name -> name in run.py's loaders.
-DATASET_NAMES = {"hotpotqa": "hotpotqa", "2wiki": "2wikimultihopqa", "longctx": "quality", "gsm8k": "gsm8k"}
+DATASET_NAMES = {"hotpotqa": "hotpotqa", "2wiki": "2wikimultihopqa", "longctx": "quality", "gsm8k": "gsm8k",
+                 "musique": "musique"}
 
 # Kit template name -> --d4_wording value. The prompts are in lakv/pipeline.py (PROMPT_SETS).
 # v2_neutral_a ("neutral") was dropped: it is misleading in the wrong arms (docs/PROTOCOL_V2.md, section 6, point 11).

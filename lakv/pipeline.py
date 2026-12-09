@@ -215,6 +215,10 @@ PROMPT_SETS["hotpotqa_neutral_b1_explicit"] = [
 ]
 PROMPT_SETS["2wikimultihopqa_neutral_b1"] = PROMPT_SETS["hotpotqa_neutral_b1"]
 PROMPT_SETS["2wikimultihopqa_neutral_b1_explicit"] = PROMPT_SETS["hotpotqa_neutral_b1_explicit"]
+# MuSiQue: the same "Context: [title] text ... Question:" layout as HotpotQA and 2Wiki (run.py musique_items), so it
+# uses the HotpotQA prompts unchanged, as 2Wiki does. A dataset swap, not a prompt change.
+for _suffix in ("", "_neutral", "_neutral_b1", "_neutral_b1_explicit"):
+    PROMPT_SETS["musique" + _suffix] = PROMPT_SETS["hotpotqa" + _suffix]
 
 # QuALITY and GSM8K: their neutral sets (lakv/extra_prompts.py). The first agent's prompt is the same in every arm.
 PROMPT_SETS.update(extra_prompt_sets(PROMPT_SETS["gsm8k"][0]))

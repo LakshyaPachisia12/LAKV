@@ -59,6 +59,24 @@ def test_masked_hides_exactly_the_zeroed_slots():
     assert damaged[0][0][:, :, 7:].abs().sum() == 0
 
 
+def test_intact_keeps_the_content_and_marks_the_zeroed_range():
+    kv = fake_kv(10)
+    kept, info, hidden = am.damage_cache(kv, "intact", 20)
+    _zeroed, info_zeroed, _h = am.damage_cache(kv, "zeroed", 20)
+    assert all(torch.equal(a, b) for layer, ref in zip(kept, kv) for a, b in zip(layer, ref))
+    assert (info["modified_start"], info["modified_end"]) == (info_zeroed["modified_start"], info_zeroed["modified_end"])
+    assert info["condition"] == "intact" and not hidden.any()
+    assert am.damaged_slots_of(info).tolist() == [False] * 8 + [True] * 2
+
+
+def test_intact_condition_measures_real_slots(tiny):
+    intact = measure(tiny, "intact")
+    zeroed = measure(tiny, "zeroed")
+    assert intact["n_hidden"] == 0 and intact["damaged_start"] == zeroed["damaged_start"]
+    assert intact["mass_damaged"] != zeroed["mass_damaged"]   # the content differs, so the weights do
+    assert intact["mass_total"][0] == pytest.approx([1.0] * 4, abs=1e-4)
+
+
 def test_damage_does_not_change_the_input():
     kv = fake_kv(10)
     before = kv[0][0].clone()
@@ -174,6 +192,70 @@ def test_measure_question_row(tiny):
         assert total == pytest.approx([1.0] * 4, abs=1e-4)
     assert row["receiver_prompt"].endswith("assistant\n") and "Question: Where does Beta 1 live?" in row["receiver_prompt"]
     assert "Context:" not in row["receiver_prompt"]   # the receiver sees no passages
+
+
+def test_captured_logits_reproduce_the_attention_weights(tiny):
+    model, tokenizer = tiny
+    row = am.measure_question(model, tokenizer, {"question": fake_question(1)}, SYSTEMS, "intact", 25, SENDER_TOKENS,
+                              logits=True)
+    assert len(row["logit_stats"]) == 2 and len(row["mass_slot0"]) == 2
+    stop_id = tokenizer.eos_token_id
+    kv, _p, _t = am.sender_cache(model, tokenizer, SYSTEMS[0], fake_question(1), SENDER_TOKENS, stop_id)
+    damaged_kv, info, hidden = am.damage_cache(kv, "intact", 25)
+    receiver_ids, _ = am.chat_ids(tokenizer, SYSTEMS[1], am.question_only(fake_question(1)))
+    receiver_ids = am.strip_leading_bos(receiver_ids, getattr(tokenizer, "bos_token_id", None))
+    weights, logits = am.last_token_weights(model, receiver_ids, damaged_kv, hidden, capture_logits=True)
+    for w, l in zip(weights, logits):
+        assert torch.allclose(torch.softmax(l[:, :w.shape[1]], dim=-1), w.cpu(), atol=1e-4)
+
+
+def test_partition_stats_by_hand():
+    logits = torch.tensor([[0.0, 0.0, 0.0, 0.0], [2.0, 0.0, -1.0, 1.0]])
+    damaged = torch.tensor([False, True, True])        # 3 cache slots, 1 receiver token; zeroing replaces slots 1-2
+    stats = am.partition_stats(logits, damaged, n_keys=4)
+    assert stats["log_m"] == pytest.approx(torch.log(torch.tensor(2.0)).item())
+    # head 0: kept keys 0 and 3, Z_kept = 2, predicted = 2 / (2 + 2)
+    assert stats["predicted_zero_capture"][0] == pytest.approx(0.5)
+    z_kept = torch.exp(torch.tensor(2.0)) + torch.exp(torch.tensor(1.0))
+    assert stats["predicted_zero_capture"][1] == pytest.approx((2 / (2 + z_kept)).item())
+    assert stats["max_logit"] == pytest.approx([0.0, 2.0])
+
+
+def test_intact_logits_predict_the_zeroed_runs_layer0_capture_exactly(tiny):
+    """X1's core identity: at layer 0 the receiver's query does not depend on the cache, so the attention a zeroed slot
+    gets is m / (m + Z_kept) computed from the INTACT run's logits."""
+    model, tokenizer = tiny
+    intact = am.measure_question(model, tokenizer, {"question": fake_question(1)}, SYSTEMS, "intact", 25, SENDER_TOKENS,
+                                 logits=True)
+    zeroed = measure(tiny, "zeroed")
+    predicted = intact["logit_stats"][0]["predicted_zero_capture"]
+    assert zeroed["mass_damaged"][0] == pytest.approx(predicted, abs=1e-4)
+
+
+def test_logit_probe_only_reads_the_intact_run(tiny):
+    model, tokenizer = tiny
+    with pytest.raises(ValueError, match="intact"):
+        am.measure_question(model, tokenizer, {"question": fake_question(1)}, SYSTEMS, "zeroed", 25, SENDER_TOKENS,
+                            logits=True)
+
+
+def test_summary_carries_the_predicted_capture_and_stem_marks_logits(tiny):
+    model, tokenizer = tiny
+    rows = [am.measure_question(model, tokenizer, {"question": fake_question(i)}, SYSTEMS, "intact", 25, SENDER_TOKENS,
+                                logits=True) for i in (1, 2)]
+    summary = am.summarize(rows)
+    assert len(summary["predicted_zero_capture_per_layer"]) == 2
+    assert 0.0 <= summary["predicted_zero_capture_mean"] <= 1.0
+    assert len(summary["mass_slot0_per_layer_head"]) == 2
+    assert am.output_stem("Qwen/X", "hotpotqa", "intact", 20, logits=True) == "X_hotpotqa_intact20_logits"
+
+
+def test_capture_restores_softmax():
+    import torch.nn.functional as F
+    original = F.softmax
+    with am.capture_attention_logits() as capture:
+        F.softmax(torch.zeros(1, 2, 3, 4), dim=-1)
+    assert F.softmax is original and len(capture.rows) == 1 and capture.rows[0].shape == (2, 4)
 
 
 def test_masked_condition_has_no_mass_where_zeroed_has_some(tiny):

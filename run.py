@@ -246,6 +246,48 @@ def load_2wikimultihopqa(split: str = "validation", n: int = None, with_gold_tit
     return data
 
 
+MUSIQUE_HF_ID = "dgslibisey/MuSiQue"
+MUSIQUE_ORDER_SEED = 20261207
+
+
+def musique_items(records, seed: int = MUSIQUE_ORDER_SEED, with_gold_titles: bool = False):
+    """MuSiQue-Ans records -> {question, answer, answer_aliases, hops, musique_id[, gold_titles]} in a fixed shuffled order.
+
+    The raw validation split is sorted by hop count (the first 1,252 items are all 2-hop), so taking "the first 300 test
+    questions" from it would test 2-hop questions only. The items are shuffled once with a fixed seed so the test (first
+    300), donor (next 100) and dev splits each mix 2-, 3- and 4-hop questions in about the dataset's proportions.
+    Same context layout as HotpotQA and 2Wiki ("[title] text" paragraphs, then the question), so the HotpotQA prompts
+    apply unchanged. Only answerable items are kept (MuSiQue-Ans; the validation split here is all answerable).
+    gold_titles: the titles of the supporting paragraphs (for the hidden-gold configs)."""
+    import random as _random
+    data = []
+    for item in records:
+        if not item.get("answerable", True):
+            continue
+        paragraphs = sorted(item["paragraphs"], key=lambda p: p["idx"])
+        passages = "\n\n".join(f"[{p['title']}] {p['paragraph_text']}" for p in paragraphs)
+        row = {"question": f"Context:\n{passages}\n\nQuestion: {item['question']}", "answer": item["answer"],
+               "answer_aliases": list(item.get("answer_aliases") or []),
+               "hops": int(str(item["id"]).split("hop")[0]), "musique_id": item["id"]}
+        if with_gold_titles:
+            row["gold_titles"] = list(dict.fromkeys(p["title"] for p in paragraphs if p["is_supporting"]))
+        data.append(row)
+    _random.Random(seed).shuffle(data)
+    return data
+
+
+def load_musique(split: str = "validation", n: int = None, with_gold_titles: bool = False):
+    """MuSiQue-Ans (Trivedi et al., TACL 2022), the validation split (the test split has no public answers), in a fixed
+    shuffled order (see musique_items). Scored with answer_aliases (lakv.evaluator.score_sample)."""
+    from datasets import load_dataset
+    ds = load_dataset(MUSIQUE_HF_ID)
+    data = musique_items(ds[split], with_gold_titles=with_gold_titles)
+    if n is not None:
+        data = data[:n]
+    _record_provenance(ds[split], MUSIQUE_HF_ID, None, split, data)
+    return data
+
+
 def load_quality(split: str = "validation", n: int = None, with_gold_titles: bool = False):
     """QuALITY dev as {question, answer, article_id, split}: test, donor and dev questions in that order, with no article in
     two of them (lakv/quality.py). `split` is ignored: the article split is part of the loader."""
@@ -263,11 +305,12 @@ def load_dataset_samples(dataset: str, split: str, n: int = None, with_gold_titl
         "gsm8k": load_gsm8k,
         "hotpotqa": load_hotpotqa,
         "2wikimultihopqa": load_2wikimultihopqa,
+        "musique": load_musique,
         "quality": load_quality,
     }
     if dataset == "quality":
         return load_quality(split, n)
-    if dataset in ("hotpotqa", "2wikimultihopqa"):
+    if dataset in ("hotpotqa", "2wikimultihopqa", "musique"):
         return loaders[dataset](split, n, with_gold_titles=with_gold_titles)
     return loaders[dataset](split, n)
 
