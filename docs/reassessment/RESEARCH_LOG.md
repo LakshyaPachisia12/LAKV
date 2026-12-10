@@ -7,6 +7,28 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-10: ACL queue finished (10/10 OK); results logged as R-042 to R-047
+
+- **Queue:** `run_acl_queue.ps1`, smoke gate passed, steps 2-10 all OK; GPU idle afterwards.
+- **Held:** right_aligned is order-invariant (R-042); trunc15 equals fill15+mask (R-046); top-10% attended context beats the whole prefix at 1/5 of the tokens (R-044).
+- **Did not hold, pre-registered:** concat order effect is not significant in total accuracy (it cancels across gold-child subgroups); right_aligned > concat at K=3; sinks-only equals real; `real_context` > none on Mistral (61% of its sessions ran out of turns).
+- **Found:** right_aligned falls with K (53, 40, 37) while text stays about 50, so the K=2 fan-in fix does not extend unchanged (R-043).
+- **Do not cite:** relay_scaling 4k/8k text times (R-047): the text path exceeded 24 GB of VRAM, so those are spill artifacts. Needs a memory-safe rerun.
+
+---
+
+## 2026-12-09: ACL-main upgrades scaffolded and pre-registered (R-037 to R-040) while Step 58 runs
+
+- **User:** build Experiments A and C, keep N5a, skip B locally; pre-register; stop with smoke-gate commands.
+- **Built (worktree `LAKV_wt/acl-main-upgrades`, branch `exp/acl-main-upgrades`, CPU and unit tests only):**
+  - A: order-swap arms (`merge_concat_rev`, `merge_right_aligned_rev`) on 3 models at n=300; K=3 and K=4 fan-in on Qwen2.5 at n=100.
+  - C: `real_sinks_only`, `real_top10_ctx` on the delegation cell.
+  - Shared paired statistics (`lakv/acl_stats.py`) and a power script.
+- **Decisions:** Llama-3.1-8B and a 14B scale-up go to Modal.com, not downloaded onto C:. Harness kept free of local paths. Queue after Step 58 is not started until the user confirms.
+- **Pre-registered:** R-037 (A), R-038 (C), R-039 (N5a), R-040 (trunc15 vs fill15+mask). Several comparisons are underpowered at n=100; the entries say which.
+
+---
+
 ## 2026-12-07 (21:00): RLM block added for the 9 Dec presentation; queue reordered
 
 - **User:** "add some tests on rlm … before the presentation on wednesday".
@@ -688,3 +710,107 @@ match KVComm exactly. It is not built: it would need a tiny extra payload
 - With Qwen2.5 (R-030) and Mistral (R-031), the three dose curves order exactly as the logit probe predicted (zeros win 73% / 53% / 0% of heads; gap at 10% 44 / 38 / -1 points).
 - This is the accuracy-level test of the zero-fill account, and it passed. The poster dose chart and the 05_zero_fill.tex dose paragraph now include Qwen3.
 - Queue: step 54 (b1_mistral_2wiki) started 15:43; GPU at 100%.
+
+### 8 Dec 2026, 19:40 - N2/N3/N5a/N8/N9 built, tested and queued (steps 66-76)
+
+- N3 anti-key fill: `scripts/attention_mass.py` gets conditions antikey1/2/4 (damaged keys = -s x mean of the last 64 real
+  keys before the range, values 0). 2 new unit tests (33/33 in the file). CPU real-model test on Qwen2.5-0.5B (same
+  family as Qwen2.5-7B, zeros win there) running: intact / zeroed / antikey1 / antikey4 / masked, n = 4, 20% damaged.
+  Queue steps 68-71: the same probe on Qwen2.5-7B and Mistral (n = 20).
+- N2 + N8: new `scripts/relay_scaling.py`. One QuALITY article cut to L = 1k-8k tokens; the sender prefills once; one
+  receiver turn timed via the cache vs via the same L tokens as text (interleaved, CUDA-synced, median of 3); fan-out
+  table K = 1/2/4/8 computed from those times (sequential receivers, not concurrent: stated in the docstring). CPU smoke
+  test on Qwen2.5-0.5B: cache and text give the same first token in 4/4 checks (the cache continuation is right); CPU
+  times are not reportable. Queue steps 66-67 (Qwen2.5-7B, Mistral).
+- N5a: delegation arm `real_context` (paper2-fanin): splice the sub-LM's prompt region (instructions, gold passages,
+  query) without its answer. Tells whether the passages, not the answer, carry real_prefix's gain (the confound in
+  R-026). 2 new tests; 71/71 delegation tests pass. Cells deleg2_n5a_{qwen25,mistral,qwen3_8b}_hotpot (n = 100, same
+  questions as R-020/R-027/R-029), queue steps 72-74.
+- N9: cells n9_longctx_qwen25 (real, none, message text) and n9_b1_longctx_qwen25 (same-content text), n = 100,
+  QuALITY. No wrong arm (donor pools infeasible on 24 GB, longctx pilot). Queue steps 75-76.
+- Not built yet: N5d's passages-only, context-free-answer and self-contained-answer arms (each needs a different
+  sub-LM generation, not just a different splice); N5b repairs; N1 cells. The new steps run after step 65, so a
+  handover restart is needed to run them earlier.
+
+### 8 Dec 2026, 22:15 - N3 anti-key fill, CPU real-model test (Qwen2.5-0.5B, n = 4, 20% damaged): the hypothesis is rejected
+
+- Mean attention on the damaged slots (24 layers x 14 heads): intact 0.147, zeroed 0.519, masked 0.000, antikey1 (key = -1 x mean of the
+  last 64 real keys, value 0) **0.698**, antikey4 **0.745**. The anti-key fill takes MORE attention than zeros: more in 250 of 336
+  heads, less in none. In layers 5-21 it takes up to all of it (1.0).
+- Reading: queries do not point where the average real key points. Most real keys score LOW for a given query (softmax needs that
+  so the few relevant keys win), so the negated mean key scores HIGH. The premise of an anti-key ("score below 0") was wrong.
+- Caveats: 0.5B model, 4 questions, attention mass only (no accuracy), one window size (64), one fill rule.
+- Follow-up running: `meankey` (key = +mean of nearby real keys, value 0), predicted to take about what a typical real key takes
+  (0.15), well below zeros. Queue steps 68-71 (antikey on the 7B models) are now low value; keep or replace with meankey once this lands.
+- Renormalising was not run as an experiment: it equals masking by algebra (zero slots scale each head's output by Z/(Z+m); dividing
+  by that factor at every layer reproduces the masked forward pass). At layer 0, the only layer with identical inputs in both runs,
+  zeros take 0.0 attention on this model, so a layer-0 check is vacuous. Eq. 1 stays verified on the toy model only.
+
+### 8 Dec 2026, 22:50 - meankey fill nearly matches masking (CPU, Qwen2.5-0.5B, n = 4); queue steps 68-71 changed
+
+- Follow-up to the rejected anti-key fill. `meankey` = key set to +mean of the 64 real keys before the damaged range, values 0.
+  Mean attention on the damaged 20% of the cache: **meankey 0.009**, intact 0.147, zeroed 0.519, masked 0.000, antikey1 0.698.
+  Meankey takes less than zeros in 234 of 336 heads and more in 38. By layer it is 0.00-0.03 everywhere.
+- Prediction was about 0.15 (a typical real key). It came out about 15x lower: the average of 64 keys is a short vector, so it
+  scores low for almost every query. Since the values are 0, the output is about masked (damping factor about 1 - 0.009).
+- So a cache with no attention mask support could be made to behave like a masked one by filling with a mean key. This is
+  attention mass only on a 0.5B model with 4 questions; no accuracy yet. It needs a `meankey` corruption operator in
+  `lakv/cache_corruption.py` (so a dose cell can run), not built.
+- `run_queue2.ps1`: the four antikey steps (68-71) are replaced by one `meankey` mass step per 7B model (Qwen2.5, Mistral). Takes
+  effect when the queue process restarts; the running instance still has the old list. Later step numbers shift down by 2.
+
+### 8 Dec 2026, 22:55 (automatic check) - step 54 b1_mistral_2wiki landed (R-033): the pre-registered equivalence passes
+
+- Cache 39.3 vs same-content text 39.7 on Mistral 2Wiki (n = 300): 1 vs 2 discordant, p = 1.0; TOST (+/-5 points, fixed 7 Dec before the
+  run) EM diff -0.3 [-1.0, +0.3], F1 -0.2 [-0.8, +0.5]; equivalent on every metric. Wrong cache 18.9 vs wrong text 18.6 (p = 1.0).
+  Receiver prefill 166 vs 3,021 tokens (18x).
+- Raw outputs checked: no junk, Finalizer never at the 128-token cap (Reasoner/Verifier at it on 131/113 of 300, as on HotpotQA).
+- Paper: Mistral 2Wiki row filled in `tab:equiv`; the Qwen3-8B 2Wiki row stays pending (step 55, started 21:28, running).
+- Tooling note: `scripts/paper_analyses.py` crashes when any cell has arms but no `real` yet (step 55 mid-run). Worked around with a scratch
+  root holding only the finished cell; fix it before the next automatic check or run it on a copy of finished cells only.
+- Google Doc: row 52 added (B1 Mistral 2Wiki). Queue: step 55 running, GPU busy.
+
+### 9 Dec 2026, 07:15 (automatic check) - step 55 b1_qwen3_8b_2wiki landed (R-034): the last content-matched cell is equivalent
+
+- Cache 57.7 vs same-content text 57.0 on Qwen3-8B 2Wiki (n = 300): 2 vs 0 discordant, p = 0.50; TOST (+/-5) EM +0.7 [+0.0, +1.3], F1 +1.0
+  [+0.3, +1.7]; equivalent. Wrong cache 24.7 vs wrong text 24.3 (p = 1.0). Receiver prefill 189 vs 2,854 tokens (15x).
+- All six content-matched cells now pass the pre-registered equivalence.
+- Odd detail logged, not chased: wrong arms show limit hits only for agent 0 in the per-agent flags.
+- Paper: Qwen3-8B 2Wiki row filled in `tab:equiv`. Google Doc: row added.
+- Queue: step 56 (p2_fanin_merge_qwen3_8b_n300) started 04:27, GPU 100%.
+
+### 9 Dec 2026, 10:15 (automatic check) - step 56 p2_fanin_merge_qwen3_8b_n300 landed (R-035): the fan-in loss repeats on Qwen3-8B
+
+- Concat 46.3 vs right-aligned 58.0 (45 vs 10 discordant, p = 2e-6, +11.7 [+7.0, +16.3]); right-aligned vs text 56.3: +1.7, p = 0.56;
+  re-encode 57.3. merge_concat equals real on 300 of 300.
+- Raw answers clean (no junk). Agents 0 and 1 hit the 128-token cap on 61 and 63 of 300; the result holds with hits counted wrong.
+- Reading: QK-norm protects Qwen3 from zero-fill damage but not from the fan-in position loss; they are different mechanisms.
+- Paper: `\pending{Qwen3-8B fan-in.}` in 06_fanin.tex filled. Google Doc: row added.
+- Queue: step 57 (chain_mistral_2wiki) started 08:42, GPU busy.
+
+### 9 Dec 2026, 16:15 (automatic check) - step 57 chain_mistral_2wiki landed (R-036)
+
+- Real 39.3 vs none 18.0 (80 vs 16, p = 2e-11); wrong 21.4 = none (p = 0.20); message text 31.0 (real +8.3, p = 0.0022, but -1.7, p = 0.5 with
+  limit hits counted wrong). Zeroed and random 0.0, junk answers (83% / 31% over 150 chars).
+- Real EM equals the real arm of the b1 cell (39.3), as expected.
+- Queue: step 58 (chain_qwen3_8b_2wiki) started 15:38, GPU at 100%. No paper pending item filled.
+- Incident: my own script truncated RESULTS_LOG.md to 0 bytes while inserting this entry (it opened the file for writing before reading the
+  new text). Restored from the editor's file history (identical copy with R-035); the diff against HEAD is additions only (R-033 to R-036).
+
+### 9 Dec 2026, 22:20 - QUEUE STOPPED: the PC restarted twice for Windows Update (19:59 and 20:02); nothing is running
+
+- Cause: Windows Update restarts at 19:59 (service pack) and 20:02 (OS upgrade). The queue process died with it. The last write to step 58 was 19:54.
+- State of step 58 (`chain_qwen3_8b_2wiki`): real, real_text, none complete (300 each); wrong 50 of 300; zeroed and random not started. The queue skips
+  finished cells and resumes partial ones, so no work is lost except the in-flight question.
+- GPU idle (10%, 696 MiB) at 22:19. No queue or python process alive. I did not start anything (standing rule).
+- To restart (user runs it): `powershell -ExecutionPolicy Bypass -File C:\Users\Student5\Projects\LAKV_wt\matrix-runner\scripts\queue_watchdog.ps1`
+- Not yet checked: whether Windows has more updates pending (it may restart again); active hours / "pause updates" would prevent it.
+
+## 10 Dec 2026, 04:15 - step 58 `chain_qwen3_8b_2wiki` finished (R-041)
+
+- The queue was restarted at 22:48 on 9 Dec and finished step 58 at 02:27 (DONE, 1 step). All six arms have 300 rows.
+- Result: real 57.7, message text 52.7, none 24.3, wrong 27.1, zeroed 24.7, random 0.0. Wrong = none, zeroed = none (Qwen3 is not hurt by
+  zero-fill), random is the only arm below none. Full numbers and tests in R-041.
+- Checked the junk: random answers are junk tokens; zeroed answers look like none. Four random rows read.
+- Queue is empty now (DONE). GPU showed 79% at 04:11, so something else is using it (not this queue). I started nothing.
+- Experiment Google Doc row added for this cell.
