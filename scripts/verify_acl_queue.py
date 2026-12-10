@@ -31,6 +31,7 @@ from lakv.acl_io import log_rows, read_jsonl  # noqa: E402
 PAPER2 = ROOT.parent / "paper2-fanin"
 QWEN25 = "Qwen/Qwen2.5-7B-Instruct"
 MAX_LIMIT_RATE = 0.20
+LIMIT_SLACK = 0.35
 MIN_RA_AGREEMENT = 0.80
 
 failures = []
@@ -50,7 +51,7 @@ def first_n(rows, n):
     return {q: rows[q] for q in sorted(rows)[:n]}
 
 
-def row_hygiene(label, rows, n, delegation=False):
+def row_hygiene(label, rows, n, delegation=False, limit_ref=None):
     """Mechanical checks on n log rows. For delegation sessions an empty answer is only a failure if the session FINISHED:
     a root that runs out of turns (hit_max_turns) legitimately has no answer, and token-limit hits on its turns are reported,
     not failed (Mistral's root hits both often: R-045)."""
@@ -69,7 +70,11 @@ def row_hygiene(label, rows, n, delegation=False):
     else:
         empty = [q for q, r in rows.items() if not str(r.get("predicted") or "").strip()]
         check(not empty, f"{label}: no empty prediction  {empty[:5]}")
-        check(len(hit) / n < MAX_LIMIT_RATE, f"{label}: token-limit hits {len(hit)}/{n} (< {int(MAX_LIMIT_RATE * 100)}%)  {hit[:5]}")
+        # The cap is part of each model's frozen protocol (Qwen3-8B fan-in uses 128 tokens and hits it on 36% of the n=300 K=2
+        # questions), so the limit is the model's own K=2 rate plus slack for 10 questions, not a fixed 20%.
+        limit = MAX_LIMIT_RATE if limit_ref is None else limit_ref + LIMIT_SLACK
+        check(len(hit) / n <= limit, f"{label}: token-limit hits {len(hit)}/{n} (<= {limit:.0%}"
+                                     f"{'' if limit_ref is None else f': this model K=2 rate {limit_ref:.0%} + {LIMIT_SLACK:.0%}'})  {hit[:5]}")
     return True
 
 
@@ -82,8 +87,12 @@ def smoke_fanin_k(n, model_name=QWEN25, k=3):
     real = first_n(log_rows(ROOT, model_name, "fanin", "real", n_children=k), n)
     concat = first_n(log_rows(ROOT, model_name, "fanin", "merge_concat", n_children=k), n)
     ra = first_n(log_rows(ROOT, model_name, "fanin", "merge_right_aligned", n_children=k), n)
+    k2 = log_rows(ROOT, model_name, "fanin", "real")   # the model's own K=2 log (staged), the reference token-limit rate
+    ref = None
+    if k2:
+        ref = sum(any(r.get(f"hit_limit_agent{i}") for i in range(3)) for r in k2.values()) / len(k2)
     for label, rows in ((f"real K={k}", real), (f"merge_concat K={k}", concat), (f"merge_right_aligned K={k}", ra)):
-        row_hygiene(label, rows, n)
+        row_hygiene(label, rows, n, limit_ref=ref)
     if real and concat and set(real) == set(concat):
         same = [q for q in real if str(real[q].get("predicted")) == str(concat[q].get("predicted"))]
         check(len(same) == n, f"merge_concat == real on {len(same)}/{n} questions (must be {n}/{n})")

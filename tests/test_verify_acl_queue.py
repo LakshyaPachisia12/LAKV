@@ -54,3 +54,16 @@ def test_delegation_row_without_answer_passes_only_if_out_of_turns():
     v.failures.clear()
     v.row_hygiene("x", mk("", True), 10)         # the fan-in rule stays strict
     assert v.failures
+
+
+def test_token_limit_rule_follows_the_models_own_k2_rate():
+    rows = {q: {"predicted": "a", "f1": 1.0, "skip_reason": None, "hit_limit_agent0": q < 6} for q in range(10)}   # 60% hit
+    v.failures.clear()
+    v.row_hygiene("x", rows, 10)                      # fixed 20% rule fails
+    assert v.failures
+    v.failures.clear()
+    v.row_hygiene("x", rows, 10, limit_ref=0.36)      # Qwen3-8B K=2 rate 36% + 35% slack = 71%: passes
+    assert v.failures == []
+    rows = {q: dict(r, hit_limit_agent0=q < 8) for q, r in rows.items()}   # 80% hit
+    v.row_hygiene("x", rows, 10, limit_ref=0.36)
+    assert v.failures
