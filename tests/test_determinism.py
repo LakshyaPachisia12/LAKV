@@ -63,7 +63,7 @@ def test_run_on_real_harness_turns_determinism_on_and_every_row_records_it(tmp_p
     torch.use_deterministic_algorithms(False)
     monkeypatch.setattr(runner, "load_model_once", lambda name: (context.model, context.tokenizer))
     monkeypatch.setattr(runner, "load_data", lambda dataset: context.data)
-    monkeypatch.setattr(fanin_runner, "load_fanin_data", lambda: context.data)
+    monkeypatch.setattr(fanin_runner, "load_fanin_data", lambda *args: context.data)
     monkeypatch.setattr(runner, "RunContext", functools.partial(
         runner.RunContext, device="cpu", log_root=context.log_root, pool_root=context.pool_root))
     params = {"model": "org/tiny", "dataset": "hotpotqa", "layout": layout, "relay": "cache", "arm": "none",

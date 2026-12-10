@@ -168,6 +168,13 @@ cells:
   # Same K cells on Qwen3-8B (R-049): is the drop of right_aligned with K model-general? K=2 reference: p2_fanin_merge_qwen3_8b_n300.
   - {id: p2_fanin_k3_qwen3_8b_n100, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 100, arms: [real, merge_concat, merge_right_aligned, real@text, none], est_hours: 1.5, overrides: {n_children: 3}}
   - {id: p2_fanin_k4_qwen3_8b_n100, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 100, arms: [real, merge_concat, merge_right_aligned, real@text, none], est_hours: 1.9, overrides: {n_children: 4}}
+  # ---- batch 3 (RESULTS_LOG.md R-051 to R-054): fan-in and delegation on 2WikiMultihopQA, K=3/4 on Mistral ----
+  # 2Wiki: same questions and order as the chain cells (framolfese/2WikiMultihopQA validation); real first, the others replay its children.
+  - {id: p2_fanin_merge_qwen25_2wiki_n300, tier: 4, model: qwen25, layout: fanin, dataset: 2wiki, n: 300, arms: [real, merge_right_aligned, real@text, none], est_hours: 2.5}
+  - {id: p2_fanin_merge_qwen3_8b_2wiki_n300, tier: 4, model: qwen3_8b, layout: fanin, dataset: 2wiki, n: 300, arms: [real, merge_right_aligned, real@text, none], est_hours: 2.7}
+  - {id: p2_fanin_k3_mistral_n100, tier: 4, model: mistral, layout: fanin, dataset: hotpotqa, n: 100, arms: [real, merge_concat, merge_right_aligned, real@text, none], est_hours: 1.1, overrides: {n_children: 3}}
+  - {id: p2_fanin_k4_mistral_n100, tier: 4, model: mistral, layout: fanin, dataset: hotpotqa, n: 100, arms: [real, merge_concat, merge_right_aligned, real@text, none], est_hours: 1.4, overrides: {n_children: 4}}
+  - {id: deleg2_c_qwen25_2wiki, tier: 3, model: qwen25, layout: delegation_v2, dataset: 2wiki, n: 100, arms: [real, real_sinks_only, real_top10_ctx, real_prefix, real@text, none], est_hours: 0.5}
   - {id: p2_fanin_merge_qwen25, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 100, arms: [real, merge_concat, real@text, merge_right_aligned, merge_reencode, merge_reencode_evidence, merge_bias_b1, merge_bias_b2, merge_bias_b4], est_hours: 1.5}
 
 # Grid sweeps live in configs/grids/ (C1 dose curve, C2 graded need).

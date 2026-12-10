@@ -87,7 +87,8 @@ def smoke_fanin_k(n, model_name=QWEN25, k=3):
     real = first_n(log_rows(ROOT, model_name, "fanin", "real", n_children=k), n)
     concat = first_n(log_rows(ROOT, model_name, "fanin", "merge_concat", n_children=k), n)
     ra = first_n(log_rows(ROOT, model_name, "fanin", "merge_right_aligned", n_children=k), n)
-    k2 = log_rows(ROOT, model_name, "fanin", "real")   # the model's own K=2 log (staged), the reference token-limit rate
+    # the model's own K=2 log (staged here, else the finished one in paper2-fanin): the reference token-limit rate
+    k2 = log_rows(ROOT, model_name, "fanin", "real") or log_rows(PAPER2, model_name, "fanin", "real")
     ref = None
     if k2:
         ref = sum(any(r.get(f"hit_limit_agent{i}") for i in range(3)) for r in k2.values()) / len(k2)
@@ -101,6 +102,24 @@ def smoke_fanin_k(n, model_name=QWEN25, k=3):
             logs = merge_logs(rows)
             lens = {len(m["child_cache_lens"]) if m else None for m in logs}
             check(lens == {k}, f"{label}: every merge log lists {k} children (saw {sorted(map(str, lens))})")
+
+
+def smoke_fanin_2wiki(n, model_name=QWEN25):
+    print(f"fan-in on 2Wiki, K=2 ({model_name})")
+    k2 = log_rows(PAPER2, model_name, "fanin", "real") or log_rows(ROOT, model_name, "fanin", "real")   # hotpot K=2 reference rate
+    ref = None if not k2 else sum(any(r.get(f"hit_limit_agent{i}") for i in range(3)) for r in k2.values()) / len(k2)
+    arms = {}
+    for arm, relay in (("real", "cache"), ("merge_right_aligned", "cache"), ("real", "text"), ("none", "cache")):
+        rows = first_n(log_rows(ROOT, model_name, "fanin", arm, relay=relay, dataset="2wiki"), n)
+        arms[(arm, relay)] = rows
+        row_hygiene(f"{arm}@{relay} (2Wiki)", rows, n, limit_ref=ref)
+    ra = arms[("merge_right_aligned", "cache")]
+    if ra:
+        lens = {len(m["child_cache_lens"]) if m else None for m in merge_logs(ra)}
+        check(lens == {2}, f"merge_right_aligned (2Wiki): every merge log lists 2 children (saw {sorted(map(str, lens))})")
+    real = arms[("real", "cache")]
+    if real and ra:   # the children of the merge arm are the real arm's: a 2Wiki sample's passages must be 10 and split 5/5
+        check(all(len(r.get("agents", [])) >= 3 for r in real.values()), "real (2Wiki): every row logs two children and an aggregator")
 
 
 def smoke_fanin_order(n):
@@ -125,12 +144,14 @@ def smoke_fanin_order(n):
         print("  note  no finished right_aligned log in paper2-fanin: agreement check skipped (the analysis step does it at n=300)")
 
 
-def smoke_delegation_c(n, model_name=QWEN25):
-    print(f"delegation C ({model_name})")
-    for arm in ("real_sinks_only", "real_top10_ctx"):
-        rows = first_n(log_rows(ROOT, model_name, "delegation_v2", arm), n)
+def smoke_delegation_c(n, model_name=QWEN25, dataset="hotpotqa", arms=("real_sinks_only", "real_top10_ctx")):
+    print(f"delegation C ({model_name}, {dataset}, arms {list(arms)})")
+    for arm in arms:
+        rows = first_n(log_rows(ROOT, model_name, "delegation_v2", arm, dataset=dataset), n)
         if not row_hygiene(f"{arm} ({model_name.split('/')[-1]})", rows, n, delegation=True):
             continue
+        if arm not in ("real_sinks_only", "real_top10_ctx"):
+            continue   # real / real_prefix / text / none: hygiene only (their splice is the whole answer or the whole prompt)
         splices = [a["splice"] for r in rows.values() for a in r.get("audit_logs", []) if a.get("splice")]
         if not check(len(splices) >= 1, f"{arm}: {len(splices)} splice(s) logged over {n} questions (need at least 1)"):
             continue
@@ -209,17 +230,25 @@ def verify_scaling(model, subdir="relay_scaling"):
           "all receiver times are finite")
 
 
+def verify_meankey(model):
+    path = ROOT / "results" / "attention_mass" / f"{model}_hotpotqa_meankey20.summary.json"
+    check(path.exists(), f"{path.relative_to(ROOT)} exists")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("smoke")
     s.add_argument("--n", type=int, default=10)
-    s.add_argument("--set", choices=["a", "b"], default="a",
-                   help="a: the first gate (Qwen2.5 order / K=3 / C). b: Mistral and Qwen3-8B C, Qwen3-8B K=3 and K=4")
+    s.add_argument("--set", choices=["a", "b", "c"], default="a",
+                   help="a: the first gate (Qwen2.5 order / K=3 / C). b: Mistral and Qwen3-8B C, Qwen3-8B K=3 and K=4. "
+                        "c (batch 3): Qwen2.5 2Wiki fan-in, Mistral K=3, Qwen2.5 2Wiki delegation C")
     c = sub.add_parser("cell")
     c.add_argument("cell_id")
     t = sub.add_parser("trunc")
     t.add_argument("--out_dir", default="results/acl_trunc15")
+    mk = sub.add_parser("meankey")
+    mk.add_argument("--model", required=True)
     r = sub.add_parser("scaling")
     r.add_argument("--model", required=True)
     r.add_argument("--subdir", default="relay_scaling")
@@ -231,6 +260,11 @@ def main():
         smoke_fanin_k(args.n, QWEN3, 4)
         smoke_delegation_c(args.n, MISTRAL)
         smoke_delegation_c(args.n, QWEN3)
+    elif args.cmd == "smoke" and args.set == "c":
+        smoke_cells(args.n, ("p2_fanin_merge_qwen25_2wiki_n300", "p2_fanin_k3_mistral_n100", "deleg2_c_qwen25_2wiki"))
+        smoke_fanin_2wiki(args.n, QWEN25)
+        smoke_fanin_k(args.n, MISTRAL, 3)
+        smoke_delegation_c(args.n, QWEN25, "2wiki", ("real", "real_sinks_only", "real_top10_ctx", "real_prefix", "none"))
     elif args.cmd == "smoke":
         smoke_cells(args.n)
         smoke_fanin_k(args.n, QWEN25, 3)
@@ -238,6 +272,8 @@ def main():
         smoke_delegation_c(args.n)
     elif args.cmd == "trunc":
         verify_trunc(args.out_dir)
+    elif args.cmd == "meankey":
+        verify_meankey(args.model)
     elif args.cmd == "scaling":
         verify_scaling(args.model, args.subdir)
     else:

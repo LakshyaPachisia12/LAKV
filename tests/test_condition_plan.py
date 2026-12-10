@@ -60,7 +60,7 @@ def test_dataset_template_and_budget_are_passed_on():
 
 @pytest.mark.parametrize("changes, message", [
     ({"pad_len": 4}, "pad_len"),
-    ({"layout": "fanin", "dataset": "2wiki"}, "fanin"),
+    ({"layout": "fanin", "dataset": "musique"}, "fanin"),
     ({"layout": "delegation", "dataset": "2wiki"}, "delegation"),
     ({"layout": "ring"}, "ring"),
     ({"arm": "length_matched"}, "length_matched"),

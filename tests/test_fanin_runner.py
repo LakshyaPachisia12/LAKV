@@ -215,7 +215,7 @@ def test_delete_donor_pools_removes_the_fanin_pool(context):
 
 def test_run_on_real_harness_sends_a_fanin_condition_to_the_fanin_runner(context, monkeypatch):
     monkeypatch.setattr(runner, "load_model_once", lambda name: (context.model, context.tokenizer))
-    monkeypatch.setattr(fanin_runner, "load_fanin_data", lambda: context.data)
+    monkeypatch.setattr(fanin_runner, "load_fanin_data", lambda *args: context.data)
     monkeypatch.setattr(runner, "RunContext", functools.partial(
         runner.RunContext, device="cpu", log_root=context.log_root, pool_root=context.pool_root,
         donor_start=DONOR_START, donor_count=DONOR_COUNT))

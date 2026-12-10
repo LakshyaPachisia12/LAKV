@@ -52,12 +52,15 @@ def is_v2(plan: ConditionPlan) -> bool:
     return plan.layout == "delegation_v2"
 
 
-def load_delegation_v2_data() -> List[dict]:
+def load_delegation_v2_data(dataset: str = "hotpotqa") -> List[dict]:
     """The fan-in loader's questions (same order), each with `gold_passages`: the passages of the supporting-fact titles."""
     from datasets import load_dataset
     from harness.fanin_runner import load_fanin_data
-    items = load_dataset("hotpotqa/hotpot_qa", "distractor")["validation"]
-    data = load_fanin_data()
+    if dataset == "2wikimultihopqa":
+        items = load_dataset("framolfese/2WikiMultihopQA")["validation"]
+    else:
+        items = load_dataset("hotpotqa/hotpot_qa", "distractor")["validation"]
+    data = load_fanin_data(dataset)
     for sample, item in zip(data, items):
         sample["gold_passages"] = gold_passages(sample["passages"], list(dict.fromkeys(item["supporting_facts"]["title"])))
     return data

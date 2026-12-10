@@ -256,6 +256,32 @@ def load_hotpotqa_structured(split: str = "validation", n: Optional[int] = None)
     return data
 
 
+def load_2wiki_structured(split: str = "validation", n: Optional[int] = None) -> List[dict]:
+    """2WikiMultihopQA (framolfese repackaging) with passages kept apart. The field layout is the same as HotpotQA's
+    (context.title / context.sentences, 10 passages per item), so the passages are formatted by the same format_passage and
+    the questions are the same ones, in the same order, as run.py's load_2wikimultihopqa (the chain's loader)."""
+    from datasets import load_dataset
+    ds = load_dataset("framolfese/2WikiMultihopQA")
+    data = []
+    for item in ds[split]:
+        titles = item["context"]["title"]
+        sentences = item["context"]["sentences"]
+        data.append({"question": item["question"], "answer": item["answer"],
+                     "passages": [format_passage(t, s) for t, s in zip(titles, sentences)]})
+    if n is not None:
+        data = data[:n]
+    return data
+
+
+def load_structured(dataset: str, split: str = "validation", n: Optional[int] = None) -> List[dict]:
+    """The structured loader of a dataset by its harness name (hotpotqa | 2wikimultihopqa)."""
+    if dataset == "hotpotqa":
+        return load_hotpotqa_structured(split, n)
+    if dataset == "2wikimultihopqa":
+        return load_2wiki_structured(split, n)
+    raise ValueError(f"no structured loader for dataset {dataset!r}")
+
+
 @dataclass
 class RecursivePipelineConfig:
     n_children: int = 2

@@ -67,3 +67,30 @@ def test_token_limit_rule_follows_the_models_own_k2_rate():
     rows = {q: dict(r, hit_limit_agent0=q < 8) for q, r in rows.items()}   # 80% hit
     v.row_hygiene("x", rows, 10, limit_ref=0.36)
     assert v.failures
+
+
+def test_batch3_smoke_reads_the_2wiki_logs_and_passes_dataset_through(monkeypatch):
+    seen = []
+
+    def fake(root, model, layout, arm, relay="cache", n_children=2, dataset="hotpotqa"):
+        seen.append((layout, arm, relay, dataset))
+        if root == v.PAPER2 or dataset == "hotpotqa":
+            return {q: {"predicted": "a", "f1": 1.0, "skip_reason": None, "hit_limit_agent0": False,
+                        "agents": [{}, {}, {}], "audit_logs": [{"mode": "merge", "child_cache_lens": [5, 5]}]} for q in range(10)}
+        return {q: {"predicted": "a", "f1": 1.0, "skip_reason": None, "agents": [{}, {}, {}],
+                    "audit_logs": [{"mode": "merge", "child_cache_lens": [5, 5]}]} for q in range(10)}
+    monkeypatch.setattr(v, "log_rows", fake)
+    v.failures.clear()
+    v.smoke_fanin_2wiki(10)
+    assert v.failures == []
+    assert ("fanin", "merge_right_aligned", "cache", "2wiki") in seen and ("fanin", "real", "text", "2wiki") in seen
+
+
+def test_batch3_smoke_fails_when_a_2wiki_merge_log_has_the_wrong_child_count(monkeypatch):
+    def fake(root, model, layout, arm, relay="cache", n_children=2, dataset="hotpotqa"):
+        return {q: {"predicted": "a", "f1": 1.0, "skip_reason": None, "agents": [{}, {}, {}],
+                    "audit_logs": [{"mode": "merge", "child_cache_lens": [5, 5, 5]}]} for q in range(10)}
+    monkeypatch.setattr(v, "log_rows", fake)
+    v.failures.clear()
+    v.smoke_fanin_2wiki(10)
+    assert v.failures

@@ -21,7 +21,7 @@ def outcomes(results_root, cell: str, arm: str) -> Optional[Dict[int, Optional[i
 
 
 def log_path(root, model_name: str, layout: str, arm: str, relay: str = "cache", n_children: int = 2,
-             dataset: str = "hotpotqa") -> Path:
+             dataset: str = "hotpotqa") -> Path:   # dataset: the harness's matrix key, hotpotqa or 2wiki
     import sys
     here = Path(__file__).resolve().parent.parent
     for p in (str(here), str(here / "search")):
@@ -37,7 +37,7 @@ def log_path(root, model_name: str, layout: str, arm: str, relay: str = "cache",
     return condition_log_path(make_plan(params), 0, Path(root) / "logs" / "run_condition")
 
 
-def log_rows(root, model_name: str, layout: str, arm: str, relay: str = "cache", n_children: int = 2
-             ) -> Optional[Dict[int, dict]]:
-    rows = read_jsonl(log_path(root, model_name, layout, arm, relay, n_children))
+def log_rows(root, model_name: str, layout: str, arm: str, relay: str = "cache", n_children: int = 2,
+             dataset: str = "hotpotqa") -> Optional[Dict[int, dict]]:
+    rows = read_jsonl(log_path(root, model_name, layout, arm, relay, n_children, dataset))
     return None if rows is None else {r["qid"]: r for r in rows}

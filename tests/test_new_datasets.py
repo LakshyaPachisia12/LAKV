@@ -48,7 +48,7 @@ def test_gsm8k_has_no_passages_to_hide_or_damage(changes):
 
 @pytest.mark.parametrize("layout", ["fanin", "delegation"])
 def test_gsm8k_has_no_fanin_or_delegation(layout):
-    with pytest.raises(NotImplementedError, match="HotpotQA only"):
+    with pytest.raises(NotImplementedError, match="2Wiki only"):
         make_plan(params(layout=layout))
 
 

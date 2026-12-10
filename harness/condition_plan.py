@@ -40,6 +40,7 @@ KNOWN_KEYS = {"model", "dataset", "layout", "relay", "arm", "prompt_template", "
               "thinking", "content_matched", "frac_zeroed", "mask_damaged", "hidden_gold", "n_children"}
 REQUIRED_KEYS = ("model", "dataset", "layout", "relay", "arm", "prompt_template", "max_new_tokens")
 DEFAULT_N_CHILDREN = 2   # the fan-in of every finished cell; K > 2 is the ACL scaling experiment (matrix cells p2_fanin_k*)
+STRUCTURED_DATASETS = ("hotpotqa", "2wiki")   # datasets with passage-level loaders (fan-in and delegation)
 MIN_CHILDREN, MAX_CHILDREN = 2, 5
 
 
@@ -115,8 +116,10 @@ def make_delegation_plan(params: Dict[str, object]) -> ConditionPlan:
 
 def check_delegation_params(params: Dict[str, object]) -> None:
     """Settings that the delegation does not have. The loader reads HotpotQA only, and the root reads the passages itself."""
-    if params["dataset"] != "hotpotqa":
-        raise NotImplementedError(f"layout delegation with dataset {params['dataset']!r}: the loader reads HotpotQA only")
+    if params["dataset"] == "2wiki" and params["layout"] == "delegation":
+        raise NotImplementedError("layout delegation with dataset '2wiki': the v1 loader reads HotpotQA only (use delegation_v2)")
+    if params["dataset"] not in STRUCTURED_DATASETS:
+        raise NotImplementedError(f"layout delegation with dataset {params['dataset']!r}: the loader reads HotpotQA and 2Wiki only")
     if params.get("thinking", False):
         raise NotImplementedError("layout delegation with thinking: the root and sub-call prompts close the <think> block")
     if params.get("content_matched", False):
@@ -133,8 +136,8 @@ def check_fanin_params(params: Dict[str, object]) -> None:
     if not isinstance(n_children, int) or isinstance(n_children, bool) or not MIN_CHILDREN <= n_children <= MAX_CHILDREN:
         raise NotImplementedError(f"layout fanin with n_children={n_children!r}: need an integer in "
                                   f"{MIN_CHILDREN}..{MAX_CHILDREN} (HotpotQA has 10 passages)")
-    if params["dataset"] != "hotpotqa":
-        raise NotImplementedError(f"layout fanin with dataset {params['dataset']!r}: the fan-in loader reads HotpotQA only")
+    if params["dataset"] not in STRUCTURED_DATASETS:
+        raise NotImplementedError(f"layout fanin with dataset {params['dataset']!r}: the fan-in loader reads HotpotQA and 2Wiki only")
     if params.get("content_matched", False):
         raise NotImplementedError("layout fanin with content_matched: not defined for the fan-in")
     if params.get("hidden_gold") is not None:

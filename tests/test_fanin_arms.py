@@ -86,7 +86,7 @@ def test_make_plan_fanin_text_relay():
 
 
 @pytest.mark.parametrize("changes, message", [
-    ({"dataset": "2wiki"}, "HotpotQA only"),
+    ({"dataset": "musique"}, "2Wiki only"),
     ({"hidden_gold": 0}, "hidden_gold"),
     ({"hidden_gold": "all_passages"}, "hidden_gold"),
     ({"content_matched": True}, "content_matched"),

@@ -31,7 +31,7 @@ from lakv.evaluator import Evaluator
 from lakv.on_demand_pool import OnDemandDonorPool
 from lakv.pool_fingerprint import build_fingerprint, check_pool_fingerprint, digest_texts, write_fingerprint
 from lakv.protocol import ProtocolSwitches, resolve_switches
-from lakv.recursive_pipeline import RecursiveKVPipeline, RecursivePipelineConfig, load_hotpotqa_structured
+from lakv.recursive_pipeline import RecursiveKVPipeline, RecursivePipelineConfig, load_structured
 
 N_CHILDREN = 2
 POOL_FOLDER = Path("fanin") / "length_matched"
@@ -49,10 +49,11 @@ def fanin_config(plan: ConditionPlan, switches: ProtocolSwitches, seed: int,
         switches=switches, enable_thinking=plan.thinking)
 
 
-@functools.lru_cache(maxsize=1)
-def load_fanin_data() -> List[dict]:
-    """HotpotQA validation with the passages kept apart. The same questions in the same order as the chain's loader."""
-    return load_hotpotqa_structured("validation")
+@functools.lru_cache(maxsize=2)
+def load_fanin_data(dataset: str = "hotpotqa") -> List[dict]:
+    """HotpotQA (default) or 2WikiMultihopQA validation with the passages kept apart. The same questions in the same order
+    as the chain's loader."""
+    return load_structured(dataset, "validation")
 
 
 def run_fanin_plan(plan: ConditionPlan, params: Dict[str, object], question_ids: Sequence[int], seed: int,

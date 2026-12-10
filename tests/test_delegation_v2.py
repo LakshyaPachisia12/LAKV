@@ -112,7 +112,7 @@ def test_make_plan_accepts_the_text_relay_and_names_it():
 
 
 @pytest.mark.parametrize("changes, message", [
-    ({"dataset": "2wiki"}, "HotpotQA only"),
+    ({"dataset": "musique"}, "2Wiki only"),
     ({"model": "Qwen/Qwen3-8B", "thinking": True}, "thinking"),
     ({"hidden_gold": 1}, "hidden_gold"),
     ({"content_matched": True}, "content_matched"),
@@ -467,7 +467,7 @@ def test_delete_donor_pools_removes_the_delegation_pool(context, monkeypatch):
 def test_run_on_real_harness_sends_a_delegation_condition_to_the_delegation_runner(context, monkeypatch):
     script_root(monkeypatch)
     monkeypatch.setattr(runner, "load_model_once", lambda name: (context.model, context.tokenizer))
-    monkeypatch.setattr(fanin_runner, "load_fanin_data", lambda: context.data)
+    monkeypatch.setattr(fanin_runner, "load_fanin_data", lambda *args: context.data)
     monkeypatch.setattr(runner, "RunContext", functools.partial(
         runner.RunContext, device="cpu", log_root=context.log_root, pool_root=context.pool_root,
         donor_start=DONOR_START, donor_count=DONOR_COUNT))
