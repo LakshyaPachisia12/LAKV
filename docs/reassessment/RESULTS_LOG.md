@@ -72,6 +72,50 @@ zeroed = none are cited.
 
 ---
 
+## R-050 Pre-registration: memory-safe relay_scaling rerun (Qwen2.5, Mistral), replaces R-047 for any timing claim
+
+**Status: pre-registered 2026-12-10, before any run. Script `scripts/relay_scaling.py`, output `results/relay_scaling_v2/` (the spilled run in `results/relay_scaling/` is kept, not overwritten).**
+
+- **What changed:** every prefill (sender, cache receiver, text receiver) runs in chunks of 1024 tokens and computes only the last position's logits. CPU unit tests (`tests/test_relay_scaling.py`) show the chunked result gives the same next token as one full pass for chunk sizes 1 to 1024, and that continuing from a cache equals the text path.
+- **Why:** the first run computed logits for all positions at once and peaked at 30.6 GB (Qwen2.5) and 32.8 GB (Mistral) on a 24 GB card, so 4k and 8k timings are not valid (R-047).
+- **Validity criteria (the run is only citable if all hold):** attention is sdpa; `torch.cuda.max_memory_allocated()` of the sender, cache and text path stays under 20 GB at every length (the script exits non-zero otherwise); the reserved maximum is reported next to it; the 10-question smoke at 1k and 8k passes first. No system-memory spill can be excluded from allocator numbers alone, so I also expect the text receiver time to grow smoothly with length (roughly linear to mildly super-linear from 1k to 8k). A jump of more than 10× per doubling of length would be treated as a spill and the run as invalid.
+- **Prediction, not a test:** cache receiver time stays flat (0.03–0.05 s, as before); text receiver time grows with length. I do not predict the size of the ratio at 4k and 8k.
+- **Reported:** median over 3 repeats per article, 5 articles (fewer where an article is shorter than 8000 tokens), speed-up per receiver, fan-out table K = 1..8 derived from the same medians. No statistical test; this is a timing measurement.
+- **Limits:** one GPU (RTX 4090), two models, sequential (not concurrent) receivers, bf16, one prompt.
+
+---
+
+## R-049 Pre-registration: K = 3 and 4 children on Qwen3-8B (n=100), is the drop of right_aligned with K model-general?
+
+**Status: pre-registered 2026-12-10, before any run. Cells `p2_fanin_k3_qwen3_8b_n100`, `p2_fanin_k4_qwen3_8b_n100`; arms `real`, `merge_concat`, `merge_right_aligned`, `real@text`, `none`. Analysis `scripts/analyze_fanin_order_k.py scaling --model qwen3_8b`.**
+
+- **Background (R-043, Qwen2.5):** right_aligned 53 / 40 / 37 at K = 2 / 3 / 4, text 53 / 48 / 51. A post-hoc paired test on the same 100 questions (not pre-registered then) gives right_aligned K=2 vs K=3 +13 pp (19/6 discordant, p = 0.0146) and K=2 vs K=4 +16 pp (21/5, p = 0.0025); text K=2 vs K=3 or K=4 is not significant (p = 0.42, 0.83).
+- **Qwen3-8B K=2 reference (first 100 questions of the n=300 cell):** right_aligned 62, text 61, concat 53.
+- **Primary (confirmatory):** H-K3: on Qwen3-8B, right_aligned accuracy at K = 4 is lower than at K = 2 on the same 100 questions (exact McNemar, two-sided; K = 3 is secondary). Holm over {K=3, K=4} is applied to the two paired K2-vs-K tests.
+- **Secondary:** right_aligned vs concat at each K (McNemar); right_aligned vs `real@text` non-inferiority at −8 pp (90% CI, as in R-043); gates: `merge_concat` = `real` on 100/100, `none` identical across K.
+- **Decision rule for "model-general":** the drop is called model-general only if it is significant (Holm-adjusted p < 0.05) on Qwen3-8B at K = 4 as well as on Qwen2.5 (post-hoc). If Qwen3-8B stays within about 5 points of its K=2 value, the drop is reported as model-specific (Qwen2.5 only). Either outcome is reportable.
+- **Power:** n = 100 paired. A 16-point drop with about 5 discordant in the other direction (as on Qwen2.5) has power above 0.9; an 8-point drop with 15/7 discordant has about 0.4. Qwen3-8B is the stronger model (62% at K=2), so a smaller drop is plausible and may be undetectable.
+- **Limits:** the Qwen2.5 K comparison is post-hoc; both models have one seed and the same round-robin split; K=3 and K=4 questions overlap with the K=2 n=300 cell by construction (first 100).
+
+---
+
+## R-048 Pre-registration: Experiment C replication on Mistral and Qwen3-8B (`real_sinks_only`, `real_top10_ctx`, n=100 each)
+
+**Status: pre-registered 2026-12-10, before any run. Cells `deleg2_c_mistral_hotpot`, `deleg2_c_qwen3_8b_hotpot`, identical splice code to `deleg2_c_qwen25_hotpot` (R-044). Analysis `scripts/analyze_delegation_context.py c` (now loops over the three models) and `n5a_finished`-style finished-only tables.**
+
+- **Comparators (same 100 questions, already run):** `none`, `real` (`deleg2_{model}_hotpot`), `real_prefix` (`deleg2_x4_mistral_hotpot`; `deleg2_qwen3_8b_hotpot`).
+- **Reference numbers:** Mistral none 17, real 34, real_prefix 43; Qwen3-8B none 19, real 64, real_prefix 69. Qwen2.5 (R-044): real 47, sinks_only 55, top10_ctx 68, prefix 64.
+- **Primary (confirmatory), Holm over the two models:** H-C3 `real_top10_ctx` > `real` (exact McNemar, two-sided), one test per model.
+- **Expected not to be informative on Qwen3-8B:** `real_prefix` − `real` is only +5 pp there (p = 0.23), so there is little room; I expect H-C3 to be underpowered on Qwen3-8B (power about 0.2 for a +5 pp effect). A null there will be reported as "no room above `real`", not as a failed replication.
+- **Mistral:** the root runs out of turns often (real 12%, real_context 61%), so I will report the out-of-turns rate per arm and the accuracy among finished sessions next to the all-question numbers; the all-question comparison is the primary.
+- **Secondary (descriptive):** `real_sinks_only` vs `real` (+8 pp on Qwen2.5, Holm p = 0.043: treated as unreplicated until it shows up on a second model); `real_top10_ctx` vs `real_prefix` (not different on Qwen2.5, p = 0.34); relayed tokens per question per arm.
+- **Replication rule:** H-C3 is called replicated if `real_top10_ctx` − `real` is positive and Holm-significant on at least one new model and not significantly negative on the other.
+- **Power (n = 100, McNemar vs real):** 0.96 at +17 pp, 0.59 at +9, 0.22 at +5.
+- **Gate:** 10-question smoke on both models: splice counts exactly as `select_positions` gives (sinks = min(8, prompt_len); top10 = sinks + min(prompt_len − sinks, ceil(0.1·prompt_len)); answer tokens = child cache length − prompt_len), at least one splice per arm, no skipped question; a root that runs out of turns may have an empty answer (reported, not failed).
+- **Limits:** the top-10% selection uses the sub-call's own answer-to-context attention (information the sender has); Qwen3 and Mistral run eager attention only for that selection, then switch back to sdpa.
+
+---
+
 ## R-047 relay_scaling (Qwen2.5, Mistral): cache receiver time is flat at 0.03–0.05 s; the 4k and 8k text numbers are a memory-spill artifact, do not cite
 
 **Run:** 2026-12-10, ACL queue step 10, `scripts/relay_scaling.py --lengths 1000 2000 4000 8000 --n 5` (4 articles at 8000 on Qwen2.5), RTX 4090 (24 GB). Timing only, no accuracy. Results in `results/relay_scaling/`.
@@ -127,6 +171,19 @@ zeroed = none are cited.
 - **vs `real_prefix` (context + answer):** `real_prefix` beats `real_context` by +19.0 pp on Qwen2.5 (p = 0.0003) and +31.0 pp on Mistral (31/0, p < 0.0001); on Qwen3-8B +4.0 pp (p = 0.39). The answer tokens still carry what the context cannot.
 - **Caveat that matters:** `real_context` makes the root run out of turns far more often (Mistral 61%, Qwen2.5 18%, Qwen3 13%, against 0–13% for the other arms) and issue more sub-calls. Part of the Mistral loss is the root failing to finish, not the cache misleading it. I have not separated the two; the accuracy-given-finished numbers are not computed.
 - **Limits:** gold passages go to the sub-agent, so this tests the relay channel, not retrieval. n = 100 per model; a 5-point effect has about 0.22 power.
+
+**Addendum 2026-12-10, accuracy among finished sessions (`scripts/analyze_delegation_context.py n5a_finished`, CPU).** A session "finishes" if the root did not run out of turns. Finishing depends on the arm, so these are selected subsets and descriptive, not causal estimates.
+
+| Model | none | real | real_context | real_prefix | real_context finished |
+|---|---|---|---|---|---|
+| Qwen2.5 | 21/100 = 21.0% | 47/99 = 47.5% | 45/82 = 54.9% | 64/98 = 65.3% | 82/100 |
+| Mistral | 17/71 = 23.9% | 34/88 = 38.6% | 12/39 = **30.8%** | 43/87 = 49.4% | **39/100** |
+| Qwen3-8B | 19/100 = 19.0% | 64/100 = 64.0% | 65/87 = 74.7% | 69/100 = 69.0% | 87/100 |
+
+- **Mistral:** `real_context` finishes only 39 of 100 sessions. Among those 39 it gets 30.8% right, above `none` among its finished sessions (23.9%) and a little below `real` (38.6%). On the 34 questions where both `real_context` and `none` finished: 29.4% vs 8.8%, +20.6 pp [+5.9, +35.3], 8/1 discordant, p = 0.039 (descriptive). On the 38 where both `real_context` and `real` finished: 31.6% vs 34.2%, 1/2 discordant, p = 1.0.
+- **Reading:** the Mistral all-question loss (12.0% vs 17.0% `none`) is mostly the root failing to finish, not wrong answers: `real_context` ran out of turns on 61 questions, on which `real` answered 21 correctly (34%) and `none` 14. When it does finish, the context-only cache is not worse than answer-only by a measurable amount. But `none` also runs out of turns on 29% of Mistral questions, so "finished" is a different set of questions in each arm.
+- **Qwen2.5 and Qwen3-8B:** among sessions where both finished `real_context` is 7–9 points above `real` (not significant, p = 0.19 and 0.11), so the context-only splice is at least as good as the answer-only splice on the questions where it finishes.
+- **What this changes:** H-N1 on Mistral stays "not supported" as pre-registered (all questions); the finished-only table is the explanation, not a replacement for it.
 
 ---
 
