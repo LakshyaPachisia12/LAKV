@@ -121,8 +121,12 @@ def pairs_report(data, pairs, qids, seed, title):
 
 
 def analyse_c(args):
+    for m in MODELS:
+        analyse_c_model(args, m)
+
+
+def analyse_c_model(args, m):
     roots = {"base": args.base_root, "new": args.new_root}
-    m = "qwen25"
     arms = ["none", "real", "real_sinks_only", "real_top10_ctx", "real_prefix"]
     data = {}
     for arm in arms:
@@ -179,14 +183,56 @@ def analyse_n5a(args):
               ", ".join(f"{k}: {v:.4f}" for k, v in holm(family).items()))
 
 
+def analyse_finished(args):
+    """N5a, restricted to sessions that finished (did not run out of turns). Descriptive: finishing is itself affected by the arm,
+    so a restricted comparison is selected and is not a causal estimate. Reported with the all-questions number next to it."""
+    roots = {"base": args.base_root, "new": args.new_root}
+    for m in MODELS:
+        data = {}
+        for arm in ("none", "real", "real_context", "real_prefix"):
+            got = load_arm(roots, m, arm)
+            if got is not None:
+                data[arm] = got
+        if "real_context" not in data:
+            continue
+        qids = sorted(set.intersection(*[set(o) for o, _, _ in data.values()]))
+        fin = {arm: {q for q in qids if not data[arm][1][q].get("hit_max_turns")} for arm in data}
+        print("=" * 110)
+        print(f"{MODELS[m][1]}: accuracy among FINISHED sessions (no turn-limit hit), {len(qids)} shared questions")
+        print("=" * 110)
+        print(f"  {'arm':<14}{'finished':>10}{'correct/finished':>20}{'  all-questions EM':>20}")
+        for arm in ("none", "real", "real_context", "real_prefix"):
+            if arm not in data:
+                continue
+            o = data[arm][0]
+            f = sorted(fin[arm])
+            k = sum(o[q] for q in f)
+            print(f"  {arm:<14}{len(f):>7}/{len(qids)}{k:>11}/{len(f):<3} {100*k/max(len(f),1):5.1f}%{100*np.mean([o[q] for q in qids]):15.1f}%")
+        both = sorted(fin["real_context"] & fin["none"])
+        c = compare_paired(data["real_context"][0], data["none"][0], seed=args.seed, qids=both)
+        if c:
+            print(f"  real_context vs none, questions where BOTH finished (n={len(both)}):")
+            print("     " + c.line("real_context", "none"))
+        both = sorted(fin["real_context"] & fin["real"])
+        c = compare_paired(data["real_context"][0], data["real"][0], seed=args.seed, qids=both)
+        if c:
+            print(f"  real_context vs real, questions where BOTH finished (n={len(both)}):")
+            print("     " + c.line("real_context", "real"))
+        lost = sorted(set(qids) - fin["real_context"])
+        n_real_ok = sum(data["real"][0][q] for q in lost)
+        print(f"  real_context ran out of turns on {len(lost)} questions; `real` answered {n_real_ok} of them correctly "
+              f"({100*n_real_ok/max(len(lost),1):.0f}%), `none` {sum(data['none'][0][q] for q in lost)}")
+        print()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=["c", "n5a"])
+    ap.add_argument("what", choices=["c", "n5a", "n5a_finished"])
     ap.add_argument("--base_root", default=str(ROOT.parent / "paper2-fanin"))
     ap.add_argument("--new_root", default=str(ROOT))
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
-    (analyse_c if args.what == "c" else analyse_n5a)(args)
+    {"c": analyse_c, "n5a": analyse_n5a, "n5a_finished": analyse_finished}[args.what](args)
 
 
 if __name__ == "__main__":

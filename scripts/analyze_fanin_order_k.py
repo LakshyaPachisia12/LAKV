@@ -1,7 +1,7 @@
 """Analysis of ACL experiment A (docs/reassessment/RESULTS_LOG.md R-037). Reads finished cells; loads no model.
 
   python scripts/analyze_fanin_order_k.py order     # merge_*_rev vs the n=300 forward arms, 3 models
-  python scripts/analyze_fanin_order_k.py scaling   # K = 3 and 4 children (Qwen2.5, n=100) against K = 2
+  python scripts/analyze_fanin_order_k.py scaling   # K = 3 and 4 children (n=100; --model qwen25|qwen3_8b) against K = 2
 
 order
   Paired by qid, per model and per merge strategy (concat, right_aligned): accuracy forward vs reversed, exact McNemar,
@@ -134,13 +134,13 @@ def analyse_order(args):
 # ── scaling ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def analyse_scaling(args):
-    name, label = MODELS["qwen25"]
+    name, label = MODELS[args.model]
     ds = None if args.no_gold else load_hotpot()
-    ref_cell = "p2_fanin_merge_qwen25_n300"
+    ref_cell = f"p2_fanin_merge_{args.model}_n300"
     ref = {arm: outcomes(args.base_root, ref_cell, arm) for arm in ("real", "merge_concat", "merge_right_aligned", "real@text")}
     data = {}   # (K, arm) -> {qid: 0/1}
     for k in (3, 4):
-        cell = f"p2_fanin_k{k}_qwen25_n100"
+        cell = f"p2_fanin_k{k}_{args.model}_n100"
         for arm in ("real", "merge_concat", "merge_right_aligned", "real@text", "none"):
             o = outcomes(args.new_root, cell, arm)
             if o is not None:
@@ -198,6 +198,7 @@ def main():
     ap.add_argument("--base_root", default=str(ROOT.parent / "paper2-fanin"))
     ap.add_argument("--new_root", default=str(ROOT))
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--model", choices=list(MODELS), default="qwen25", help="scaling only: which model's K cells to read")
     ap.add_argument("--no_gold", action="store_true", help="skip the gold-child breakdown (no dataset needed)")
     args = ap.parse_args()
     (analyse_order if args.what == "order" else analyse_scaling)(args)

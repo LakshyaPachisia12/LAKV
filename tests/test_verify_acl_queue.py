@@ -41,3 +41,16 @@ def test_wrong_child_order_still_fails(monkeypatch):
 
 def test_empty_prediction_still_fails(monkeypatch):
     assert run(monkeypatch, lambda q: "", lambda q: "a")
+
+
+def test_delegation_row_without_answer_passes_only_if_out_of_turns():
+    def mk(pred, turns):
+        return {q: {"predicted": pred, "f1": 0.0, "skip_reason": None, "hit_max_turns": turns} for q in range(10)}
+    v.failures.clear()
+    v.row_hygiene("x", mk("", True), 10, delegation=True)
+    assert v.failures == []                      # ran out of turns: no answer is legitimate
+    v.row_hygiene("x", mk("", False), 10, delegation=True)
+    assert v.failures                            # finished but empty: a real failure
+    v.failures.clear()
+    v.row_hygiene("x", mk("", True), 10)         # the fan-in rule stays strict
+    assert v.failures

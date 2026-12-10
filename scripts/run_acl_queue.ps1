@@ -23,6 +23,13 @@ Steps (estimates are RTX 4090 hours from configs/matrix.yaml est_hours or earlie
    9  Qwen3-8B 2Wiki trunc15 vs fill15+mask (run.py, n=100, no --greedy) + gate against v13_s3     ~1.5 h
   10  relay_scaling Qwen2.5 and Mistral (the steps 66-67 commands of run_queue2)                   ~1-2 h
 
+Batch 2 (run with -StartAt 11 -StopAfter 15; steps 1-10 finished on 10 Dec):
+  11  smoke gate, batch 2: C on Mistral and Qwen3-8B, K=3 and K=4 on Qwen3-8B, relay_scaling at 1k/8k  (~0.3 h)
+  12  deleg2_c_mistral_hotpot + deleg2_c_qwen3_8b_hotpot   (R-048, Experiment C replication)           ~1.3 h
+  13  p2_fanin_k3_qwen3_8b_n100                             (R-049)                                     ~1.5 h
+  14  p2_fanin_k4_qwen3_8b_n100                             (R-049)                                     ~1.9 h
+  15  relay_scaling v2 Qwen2.5 and Mistral, chunked prefill, peak under 20 GB (R-050)                    ~0.5 h
+
 Everything is copied (never moved or deleted) to C:\Users\Student5\Projects\LAKV_backup\acl_queue_<stamp>\<step_name>\.
 Log: C:\Users\Student5\Projects\LAKV_backup\acl_queue_<stamp>.log
 
@@ -75,8 +82,10 @@ $Qwen3   = 'Qwen/Qwen3-8B'
 
 # A step = Name, Est (hours, text), Commands (each: Args for python, Label), Verify (python args; exit 0 = complete),
 # Cells (matrix cell ids, for the dry-run check and the backup), Extra backup folders (relative to $Root).
-function New-Step($Number, $Name, $Est, $Commands, $Verify, $Cells, $Extra) {
-    [pscustomobject]@{ Number = $Number; Name = $Name; Est = $Est; Commands = $Commands; Verify = $Verify; Cells = $Cells; Extra = $Extra }
+function New-Step($Number, $Name, $Est, $Commands, $Verify, $Cells, $Extra, $GateVerify = @()) {
+    # GateVerify non-empty = a fail-fast smoke gate: its verify commands run after the commands, any failure exits 1
+    [pscustomobject]@{ Number = $Number; Name = $Name; Est = $Est; Commands = $Commands; Verify = $Verify; Cells = $Cells; Extra = $Extra
+                       GateVerify = $GateVerify }
 }
 function New-Cmd($Label, $ArgList) { [pscustomobject]@{ Label = $Label; Args = $ArgList } }
 function Cell-Cmd($Cell) { New-Cmd "run_matrix $Cell" @('scripts/run_matrix.py', '--cell', $Cell) }
@@ -90,7 +99,7 @@ $smokeCells = @('p2_fanin_order_qwen25_n300', 'p2_fanin_k3_qwen25_n100', 'deleg2
 $Steps = @()
 $Steps += New-Step 1 'step01_smoke_gate' '~0.2 h' `
     @($smokeCells | ForEach-Object { New-Cmd "smoke $_ (10 questions)" @('scripts/run_matrix.py', '--cell', $_, '--smoke', '--smoke_n', '10') }) `
-    @() $smokeCells @('results\matrix_smoke')
+    @() $smokeCells @('results\matrix_smoke') @(, @('scripts/verify_acl_queue.py', 'smoke', '--n', '10'))
 $Steps += Cell-Step 2 'step02_fanin_order_qwen25_n300'  '~1.2 h' @('p2_fanin_order_qwen25_n300')
 $Steps += Cell-Step 3 'step03_fanin_order_mistral_n300' '~1.2 h' @('p2_fanin_order_mistral_n300')
 $Steps += Cell-Step 4 'step04_fanin_order_qwen3_8b_n300' '~1.4 h' @('p2_fanin_order_qwen3_8b_n300')
@@ -111,6 +120,23 @@ foreach ($model in @($Qwen25, $Mistral)) {
     $scalingVerify += , @('scripts/verify_acl_queue.py', 'scaling', '--model', $short)
 }
 $Steps += New-Step 10 'step10_relay_scaling' '~1-2 h' $scalingCmds $scalingVerify @() @('results\relay_scaling')
+
+# ---- batch 2 (steps 11-15): replications on other models + the memory-safe relay_scaling (R-048, R-049, R-050) ----
+$smoke2Cells = @('deleg2_c_mistral_hotpot', 'deleg2_c_qwen3_8b_hotpot', 'p2_fanin_k3_qwen3_8b_n100', 'p2_fanin_k4_qwen3_8b_n100')
+$smoke2Cmds = @($smoke2Cells | ForEach-Object { New-Cmd "smoke $_ (10 questions)" @('scripts/run_matrix.py', '--cell', $_, '--smoke', '--smoke_n', '10') })
+$smoke2Cmds += New-Cmd 'relay_scaling smoke (Qwen2.5, 1k and 8k, peak must stay under 20 GB)' @('scripts/relay_scaling.py', '--model', $Qwen25, '--lengths', '1000', '8000', '--n', '1', '--reps', '1', '--output_dir', 'results/relay_scaling_smoke')
+$Steps += New-Step 11 'step11_smoke_gate_batch2' '~0.3 h' $smoke2Cmds @() $smoke2Cells @('results\matrix_smoke', 'results\relay_scaling_smoke') `
+    @(, @('scripts/verify_acl_queue.py', 'smoke', '--set', 'b', '--n', '10'))
+$Steps += Cell-Step 12 'step12_deleg2_c_mistral_qwen3_8b' '~1.3 h' @('deleg2_c_mistral_hotpot', 'deleg2_c_qwen3_8b_hotpot')
+$Steps += Cell-Step 13 'step13_fanin_k3_qwen3_8b_n100'    '~1.5 h' @('p2_fanin_k3_qwen3_8b_n100')
+$Steps += Cell-Step 14 'step14_fanin_k4_qwen3_8b_n100'    '~1.9 h' @('p2_fanin_k4_qwen3_8b_n100')
+$scalingCmds2 = @(); $scalingVerify2 = @()
+foreach ($model in @($Qwen25, $Mistral)) {
+    $short = $model.Split('/')[-1]
+    $scalingCmds2 += New-Cmd "relay_scaling v2 $short (chunked prefill, peak limit 20 GB)" @('scripts/relay_scaling.py', '--model', $model, '--lengths', '1000', '2000', '4000', '8000', '--n', '5')
+    $scalingVerify2 += , @('scripts/verify_acl_queue.py', 'scaling', '--model', $short, '--subdir', 'relay_scaling_v2')
+}
+$Steps += New-Step 15 'step15_relay_scaling_v2' '~0.5 h' $scalingCmds2 $scalingVerify2 @() @('results\relay_scaling_v2')
 
 # ---- helpers ----------------------------------------------------------------------------------------------------
 function Write-Log {
@@ -261,8 +287,8 @@ try {
                 Write-Log ("      cell {0}: run_matrix --dry_run exit {1}; {2}" -f $cell, $r.Code, $summary)
                 if ($bad) { $problems++; $r.Text | Select-Object -Last 6 | ForEach-Object { Write-Log "        $_" } }
             }
-            if ($step.Number -eq 10) {
-                $scriptPath = Join-Path $Root 'scripts\relay_scaling.py'
+            foreach ($cmd in $step.Commands) {
+                $scriptPath = Join-Path $Root ($cmd.Args[0].Replace('/', '\'))
                 if (-not (Test-Path $scriptPath)) { Write-Log "  MISSING: $scriptPath"; $problems++ }
             }
         }
@@ -315,17 +341,19 @@ try {
             Write-Log "  RUN $($cmd.Label)"
             $code = Invoke-Python $cmd.Args $outFile
             $codes += $code
-            if ($code -ne 0) { $ok = $false; Write-Log "  exit code $code for $($cmd.Label)"; if ($step.Number -eq 1) { break } }
+            if ($code -ne 0) { $ok = $false; Write-Log "  exit code $code for $($cmd.Label)"; if ($step.GateVerify.Count -gt 0) { break } }
         }
-        if ($step.Number -eq 1) {
+        if ($step.GateVerify.Count -gt 0) {
             if ($ok) {
-                Write-Log '  smoke runs finished; verifying (merge_concat == real, no NaN/OOM/truncation, exact splice counts) ...'
-                $code = Invoke-Python @('scripts/verify_acl_queue.py', 'smoke', '--n', '10') $outFile
-                $ok = ($code -eq 0)
+                Write-Log '  smoke runs finished; verifying (merge_concat == real, no NaN/OOM/truncation, exact splice counts, peak memory) ...'
+                foreach ($gv in $step.GateVerify) {
+                    $code = Invoke-Python $gv $outFile
+                    if ($code -ne 0) { $ok = $false }
+                }
             }
             Backup-Step $step $started
             if (-not $ok) {
-                Write-Log "ABORT: the smoke gate failed (see $outFile). Step 2 was not started."
+                Write-Log "ABORT: the smoke gate failed (see $outFile). No later step was started."
                 Write-Log 'SUMMARY'; Write-Log "  $label : FAILED"
                 exit 1
             }
