@@ -72,6 +72,61 @@ zeroed = none are cited.
 
 ---
 
+## R-054 Pre-registration: meankey fill (N3), attention mass on a filled range, Qwen2.5 and Mistral (n=20)
+
+**Status: pre-registered 2026-12-10, before any run. `scripts/attention_mass.py --condition meankey --pct 20 --n 20`, queue step 7 of batch 3 (the existing steps 68–69 of `run_queue2.ps1`).**
+
+- **What meankey is:** the 20% range of the cache is replaced by keys equal to the mean of the last 64 real keys before the range (values zero): a "typical" key. The measurement is the share of attention that the damaged range receives, averaged over layers, heads and questions.
+- **Baselines already measured (HotpotQA, n=20, same script):** Qwen2.5 intact 0.132, zeroed 0.479, masked 0.000. Mistral intact 0.135, zeroed 0.587, masked 0.000. (The CPU test on Qwen2.5-0.5B on 8 Dec gave: zeroed 0.519, intact 0.147, meankey 0.009; antikey fills took more attention than zeros and were rejected.)
+- **Prediction H-M1:** on both 7B models, the mean attention on a meankey range is below the zeroed value (0.479 / 0.587) and below the intact value (0.132 / 0.135). The 0.5B result suggests it will be close to 0; I do not predict an exact value.
+- **Not a hypothesis test:** a descriptive measurement on 20 questions; no p-value. A meankey mass above the intact value on either model would contradict the 0.5B result and would be reported as such.
+- **What it is for:** a fill that takes almost no attention is a candidate non-zero fill for the dose experiments (R-030 to R-032); this step does not run any accuracy experiment.
+
+---
+
+## R-053 Pre-registration: Experiment C on 2WikiMultihopQA (Qwen2.5, n=100), does the top-10% context result hold on a second dataset?
+
+**Status: pre-registered 2026-12-10, before any run. Cell `deleg2_c_qwen25_2wiki`, delegation v2, arms `real`, `real_sinks_only`, `real_top10_ctx`, `real_prefix`, `real@text`, `none`; 2Wiki validation questions 0–99 (same order as the chain loader; checked: 0 of the first 300 differ from the chain loader). Analysis: `scripts/analyze_delegation_context.py c` (extended to read this cell).**
+
+- **Background:** on HotpotQA/Qwen2.5 (R-044) `real_top10_ctx` 68% vs `real` 47% (+21 pp, 22/1). Replication on Mistral and Qwen3-8B is pending in batch 2 (R-048).
+- **Differences from HotpotQA to keep in mind:** a 2Wiki question has 2 gold passages in 237 of the first 300 questions and 4 in 63 (HotpotQA: always 2), and the sub-agent receives all of them; many 2Wiki questions are comparison or inference questions. All arms are new on this dataset; there are no earlier 2Wiki delegation results.
+- **Primary (the only confirmatory test in this cell):** H-C5 `real_top10_ctx` > `real`, exact McNemar, two-sided, α = 0.05.
+- **Secondary (descriptive):** `real_sinks_only` vs `real`; `real_top10_ctx` vs `real_prefix`; each vs `none`; `real@text` vs `real` (is the cache different from the same content as text on this dataset); relayed tokens per question and out-of-turns rate per arm.
+- **Power (n = 100, McNemar):** 0.96 at +17 pp (20/3), 0.58 at +9 pp (12/3), 0.24 at +5 pp (8/3).
+- **Reading rule:** positive and significant → the result holds on a second dataset for Qwen2.5. Not significant → "not shown on 2Wiki", not "refuted", unless the point estimate is also negative.
+- **Gate:** 10-question smoke: every logged splice has exactly the expected kept counts, at least one splice per splicing arm, no skipped question, no empty answer in a session that finished.
+- **Limits:** one model, one seed, n = 100.
+
+---
+
+## R-052 Pre-registration: K = 3 and 4 children on Mistral (HotpotQA, n=100), third model for the K-scaling question
+
+**Status: pre-registered 2026-12-10, before any run. Cells `p2_fanin_k3_mistral_n100`, `p2_fanin_k4_mistral_n100`; arms `real`, `merge_concat`, `merge_right_aligned`, `real@text`, `none`. Analysis `scripts/analyze_fanin_order_k.py scaling --model mistral` (the `--model` choice list covers mistral; the K=2 reference is `p2_fanin_merge_mistral_n300`).**
+
+- **Background:** Qwen2.5 right_aligned 53 / 40 / 37 at K = 2 / 3 / 4 (K=2 vs K=3 p = 0.015, vs K=4 p = 0.0025, post-hoc, R-049); Qwen3-8B pending in batch 2 (R-049).
+- **Mistral K=2 reference (first 100 questions of the n=300 cell):** right_aligned 39, concat 31, text 38.
+- **Primary (confirmatory), Holm over {K=3, K=4}:** H-K5 right_aligned accuracy at K is lower than at K = 2 on the same 100 questions (exact McNemar, two-sided).
+- **Secondary:** right_aligned vs concat at each K; right_aligned vs `real@text` at −8 pp non-inferiority (90% CI); gates: `merge_concat` = `real` on 100/100, `none` identical across K.
+- **Decision rule, extending R-049:** the drop with K is called model-general if it is significant after Holm on all three models (Qwen2.5 post-hoc, Qwen3-8B and Mistral confirmatory); on two of three it is "present on two of three models"; otherwise model-specific.
+- **Power (n = 100):** 0.87 for a 16-point drop (21/5 discordant), 0.33 for 8 points (15/7), 0.15 for 5 points (12/7). Mistral's K=2 right_aligned is low (39%), so a large absolute drop is limited by the floor; a null here may be a floor effect.
+- **Limits:** one seed, round-robin split, first 100 questions only (the K=2 cell has 300); Mistral's 128-token cap on children is part of its frozen protocol.
+
+---
+
+## R-051 Pre-registration: fan-in on 2WikiMultihopQA (Qwen2.5 and Qwen3-8B, n=300), does right-aligned positioning fix the fan-in loss on a second dataset?
+
+**Status: pre-registered 2026-12-10, before any run. Cells `p2_fanin_merge_qwen25_2wiki_n300`, `p2_fanin_merge_qwen3_8b_2wiki_n300`; arms `real` (the children's caches concatenated in order: it equals `merge_concat`, gated on HotpotQA), `merge_right_aligned`, `real@text` (same content as text), `none`. 2Wiki validation questions 0–299, ten passages split round-robin over two children. New loaders (the fan-in code read HotpotQA only before): `load_2wiki_structured`, same field layout and question order as the chain loader.**
+
+- **Background (HotpotQA, n=300):** right_aligned beats the concatenated arm on all three models (R-042: Qwen2.5 48.7 vs 35.3, Mistral 34.0 vs 28.7, Qwen3-8B 58.0 vs 46.3) and matched text on Qwen2.5 and Qwen3-8B (R-013, R-035).
+- **Primary (confirmatory), Holm over the two models:** H-F2 `merge_right_aligned` > `real` (exact McNemar, two-sided).
+- **Secondary:** H-F3 `merge_right_aligned` equivalent to `real@text` within ±8 pp (TOST, 90% CI) per model; `merge_right_aligned` vs `none` and `real` vs `none` (does the relayed content help at all on 2Wiki); paired bootstrap CIs (10,000, seed 0).
+- **Power (n = 300):** TOST ±8 pp: 0.99 at 10% discordance, 0.94 at 15%, 0.85 at 20%, 0.73 at 25% (±5 pp: 0.74, 0.44, 0.24, 0.08, so ±5 pp is not used). If text is truly 5 pp better at 15% discordance, McNemar has 0.59 power to see it.
+- **Reading rule:** if right_aligned is not better than `real` on a model, the HotpotQA fan-in fix is reported as not replicating on 2Wiki for that model. If right_aligned is neither equivalent to nor better than text, that is reported as it falls.
+- **Gate:** 10-question smoke: 10 rows per arm, merge logs list 2 children, rows log two children and an aggregator, no skipped question, token-limit hits within the model's own HotpotQA K=2 rate plus slack.
+- **Limits:** the same Qwen3-8B 128-token child cap applies as on HotpotQA (about 36% of questions hit it there); the cap rate on 2Wiki will be reported per arm. One seed.
+
+---
+
 ## R-050 Pre-registration: memory-safe relay_scaling rerun (Qwen2.5, Mistral), replaces R-047 for any timing claim
 
 **Status: pre-registered 2026-12-10, before any run. Script `scripts/relay_scaling.py`, output `results/relay_scaling_v2/` (the spilled run in `results/relay_scaling/` is kept, not overwritten).**
