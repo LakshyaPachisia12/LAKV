@@ -19,7 +19,7 @@ from harness.thinking import supports_thinking
 
 # Kit dataset name -> name in run.py's loaders.
 DATASET_NAMES = {"hotpotqa": "hotpotqa", "2wiki": "2wikimultihopqa", "longctx": "quality", "gsm8k": "gsm8k",
-                 "musique": "musique"}
+                 "musique": "musique", "mmlupro": "mmlupro"}
 
 # Kit template name -> --d4_wording value. The prompts are in lakv/pipeline.py (PROMPT_SETS).
 # v2_neutral_a ("neutral") was dropped: it is misleading in the wrong arms (docs/PROTOCOL_V2.md, section 6, point 11).
@@ -41,6 +41,9 @@ KNOWN_KEYS = {"model", "dataset", "layout", "relay", "arm", "prompt_template", "
 REQUIRED_KEYS = ("model", "dataset", "layout", "relay", "arm", "prompt_template", "max_new_tokens")
 DEFAULT_N_CHILDREN = 2   # the fan-in of every finished cell; K > 2 is the ACL scaling experiment (matrix cells p2_fanin_k*)
 STRUCTURED_DATASETS = ("hotpotqa", "2wiki")   # datasets with passage-level loaders (fan-in and delegation)
+FANIN_DATASETS = STRUCTURED_DATASETS + ("mmlupro",)   # MMLU-Pro splits the ten answer options, not passages
+# No passages: every agent sees the whole question, so the chain config is "A" (never "A_nopass").
+WHOLE_QUESTION_DATASETS = ("gsm8k", "mmlupro")
 MIN_CHILDREN, MAX_CHILDREN = 2, 5
 
 
@@ -136,8 +139,11 @@ def check_fanin_params(params: Dict[str, object]) -> None:
     if not isinstance(n_children, int) or isinstance(n_children, bool) or not MIN_CHILDREN <= n_children <= MAX_CHILDREN:
         raise NotImplementedError(f"layout fanin with n_children={n_children!r}: need an integer in "
                                   f"{MIN_CHILDREN}..{MAX_CHILDREN} (HotpotQA has 10 passages)")
-    if params["dataset"] not in STRUCTURED_DATASETS:
-        raise NotImplementedError(f"layout fanin with dataset {params['dataset']!r}: the fan-in loader reads HotpotQA and 2Wiki only")
+    if params["dataset"] not in FANIN_DATASETS:
+        raise NotImplementedError(f"layout fanin with dataset {params['dataset']!r}: the fan-in loader reads HotpotQA, "
+                                  "MMLU-Pro and 2Wiki only")
+    if params["dataset"] == "mmlupro" and n_children != 2:
+        raise NotImplementedError("layout fanin on mmlupro: the options split (A-E, F-J) is defined for 2 children")
     if params.get("content_matched", False):
         raise NotImplementedError("layout fanin with content_matched: not defined for the fan-in")
     if params.get("hidden_gold") is not None:
@@ -194,8 +200,6 @@ def check_generation_settings(params: Dict[str, object]) -> None:
 
 def chain_config_name(params: Dict[str, object]) -> str:
     """The evaluator config name of one chain condition."""
-    if params["dataset"] == "gsm8k" and (params.get("content_matched", False) or has_damage(params)):
-        raise NotImplementedError("dataset gsm8k with content_matched or frac_zeroed: only the plain chain arms exist")
     if params.get("content_matched", False):
         return content_matched_config_name(params)
     if has_damage(params):
@@ -219,8 +223,8 @@ def cache_config_name(params: Dict[str, object]) -> str:
 
 def receiver_view_name(params: Dict[str, object]) -> str:
     """The chain config for what the receivers see. all_passages (no passages visible) is the default."""
-    if params["dataset"] == "gsm8k":
-        return gsm8k_view_name(params)
+    if params["dataset"] in WHOLE_QUESTION_DATASETS:
+        return whole_question_view_name(params)
     hidden = params.get("hidden_gold", "all_passages")
     if hidden == "all_passages":
         return "A_nopass"
@@ -234,10 +238,10 @@ def receiver_view_name(params: Dict[str, object]) -> str:
     return f"A_hidegold{hidden}"
 
 
-def gsm8k_view_name(params: Dict[str, object]) -> str:
-    """GSM8K has no passages to hide: the receivers see the whole question, which is the chain config A."""
+def whole_question_view_name(params: Dict[str, object]) -> str:
+    """GSM8K and MMLU-Pro have no passages to hide: the receivers see the whole question, which is the chain config A."""
     if params.get("hidden_gold") is not None:
-        raise NotImplementedError("dataset gsm8k with hidden_gold: there are no passages to hide")
+        raise NotImplementedError(f"dataset {params['dataset']} with hidden_gold: there are no passages to hide")
     return "A"
 
 
@@ -245,7 +249,7 @@ def text_config_name(params: Dict[str, object]) -> str:
     if params.get("hidden_gold") is not None:
         raise NotImplementedError("hidden_gold with relay=text: the text pipeline cannot show a partial set of "
                                   "passages")
-    if params["dataset"] == "gsm8k" and params["arm"] == "real":
+    if params["dataset"] in WHOLE_QUESTION_DATASETS and params["arm"] == "real":
         return "text_agent"   # the receivers see the whole question
     if params["arm"] != "real":
         raise NotImplementedError(f"arm {params['arm']!r} with relay=text needs content_matched=true, and even then "
@@ -259,7 +263,9 @@ def content_matched_config_name(params: Dict[str, object]) -> str:
         raise NotImplementedError("content_matched cannot be combined with hidden_gold or frac_zeroed")
     if params["arm"] not in ("real", "wrong"):
         raise NotImplementedError(f"content_matched with arm {params['arm']!r}: only real and wrong exist")
-    base = "A_nopass_text" if params["relay"] == "text" else "A_nopass"
+    base = "A" if params["dataset"] in WHOLE_QUESTION_DATASETS else "A_nopass"
+    if params["relay"] == "text":
+        base += "_text"
     return base + CACHE_ARM_SUFFIX[params["arm"]]
 
 
@@ -271,7 +277,8 @@ def damaged_cache_config_name(params: Dict[str, object]) -> str:
         raise NotImplementedError("frac_zeroed works only with arm real, relay cache and the default hidden passages")
     percent = whole_percent(params["frac_zeroed"])
     mask_suffix = "_maskzero" if params.get("mask_damaged", False) else ""
-    return f"A_nopass_audit_real_fill{percent}{mask_suffix}"
+    base = "A" if params["dataset"] in WHOLE_QUESTION_DATASETS else "A_nopass"
+    return f"{base}_audit_real_fill{percent}{mask_suffix}"
 
 
 def whole_percent(fraction: float) -> int:

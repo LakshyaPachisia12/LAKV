@@ -28,6 +28,7 @@ from lakv.anchor_table import question_key
 from lakv.causal_audit import DiskKVAuditPool, DonorUnavailable
 from lakv.donor_traces import LengthMatchedSource
 from lakv.evaluator import Evaluator
+from lakv.mmlu_pro import CHILD_OPTIONS_SYSTEM_PROMPT
 from lakv.on_demand_pool import OnDemandDonorPool
 from lakv.pool_fingerprint import build_fingerprint, check_pool_fingerprint, digest_texts, write_fingerprint
 from lakv.protocol import ProtocolSwitches, resolve_switches
@@ -41,7 +42,11 @@ def fanin_config(plan: ConditionPlan, switches: ProtocolSwitches, seed: int,
                  donor_source: Optional[object]) -> RecursivePipelineConfig:
     """The pipeline config of one fan-in plan. Every agent gets the plan's token budget."""
     arm = plan.fanin
+    task_settings = {}
+    if plan.dataset == "mmlupro":
+        task_settings = {"task": "options", "child_system_prompt": CHILD_OPTIONS_SYSTEM_PROMPT}
     return RecursivePipelineConfig(
+        **task_settings,
         n_children=plan.n_children, return_channel=arm.return_channel,
         child_max_new_tokens=plan.max_new_tokens, aggregator_max_new_tokens=plan.max_new_tokens,
         causal_audit_mode=arm.audit_mode, causal_audit_child_idx=arm.child_idx,
@@ -51,8 +56,8 @@ def fanin_config(plan: ConditionPlan, switches: ProtocolSwitches, seed: int,
 
 @functools.lru_cache(maxsize=2)
 def load_fanin_data(dataset: str = "hotpotqa") -> List[dict]:
-    """HotpotQA (default) or 2WikiMultihopQA validation with the passages kept apart. The same questions in the same order
-    as the chain's loader."""
+    """HotpotQA (default) or 2WikiMultihopQA validation with the passages kept apart, or MMLU-Pro with its options kept
+    apart. The same questions in the same order as the chain's loader."""
     return load_structured(dataset, "validation")
 
 

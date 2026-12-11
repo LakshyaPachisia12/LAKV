@@ -52,7 +52,7 @@ DONOR_POOL_KINDS = ("on_demand", "stored")
 DONOR_START = 300   # the first question after the test split (TEST_SIZE in search/hp_common.py)
 DONOR_COUNT = 100
 SPLITS = {"hotpotqa": "validation", "2wikimultihopqa": "validation", "quality": "validation", "gsm8k": "test",
-          "musique": "validation"}
+          "musique": "validation", "mmlupro": "test"}
 
 _loaded: Dict[str, object] = {"name": None, "model": None, "tokenizer": None}
 

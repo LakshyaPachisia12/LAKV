@@ -13,12 +13,12 @@ from lakv.extra_prompts import extra_prompt_sets  # noqa: E402
 from lakv.pipeline import PROMPT_SETS, neutral_prompt_set  # noqa: E402
 
 ARMS = ["real", "none", "wrong", "zeroed", "random", "text_real", "text_wrong"]
-KEYS = [f"{dataset}{suffix}" for dataset in ("quality", "gsm8k") for suffix in ("_neutral", "_neutral_b1", "_neutral_b1_explicit")]
+KEYS = [f"{dataset}{suffix}" for dataset in ("quality", "gsm8k", "mmlupro") for suffix in ("_neutral", "_neutral_b1", "_neutral_b1_explicit")]
 
 
 def test_extra_prompt_sets_make_three_prompts_for_every_dataset_and_wording():
     sets = extra_prompt_sets("REASONER")
-    assert set(sets) == set(KEYS) | {"quality"}
+    assert set(sets) == set(KEYS) | {"quality", "mmlupro"}
     assert all(len(prompts) == 3 for prompts in sets.values())
 
 

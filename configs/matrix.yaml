@@ -211,6 +211,33 @@ cells:
   - {id: wavea_k3_p30_qwen25, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 100, qid_range: [100, 199], optional: true, arms: [real, merge_concat, merge_right_aligned, merge_pruned30_concat, merge_pruned30_right_aligned, merge_random30_right_aligned, real@text, none], est_hours: 1.4, overrides: {n_children: 3}}
   - {id: wavea_k3_p30_qwen3_8b, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 100, qid_range: [100, 199], optional: true, arms: [real, merge_concat, merge_right_aligned, merge_pruned30_concat, merge_pruned30_right_aligned, merge_random30_right_aligned, real@text, none], est_hours: 1.8, overrides: {n_children: 3}}
 
+  # ---------- Wave C (RESULTS_LOG.md R-065): tasks without retrieval. Queue: scripts/run_acl_wave_c.ps1 ----------
+  # Every agent gets 512 tokens. All optional: they run only when named with --cell.
+  # Smoke gate (run with --smoke), questions 400-409 so its logs never mix with the scored questions. No wrong arm:
+  # it needs the 100-question donor pool; the CPU tests cover that path.
+  - {id: wavec_smoke_b1_gsm8k_qwen25, tier: 4, model: qwen25, layout: chain, dataset: gsm8k, n: 10, qid_range: [400, 409], optional: true, arms: [real, real@text], est_hours: 0.1, overrides: {content_matched: true, max_new_tokens: 512}}
+  - {id: wavec_smoke_zeroed_gsm8k_qwen25, tier: 4, model: qwen25, layout: chain, dataset: gsm8k, n: 10, qid_range: [400, 409], optional: true, arms: [real], est_hours: 0.05, overrides: {frac_zeroed: 0.1, max_new_tokens: 512}}
+  - {id: wavec_smoke_masked_gsm8k_qwen25, tier: 4, model: qwen25, layout: chain, dataset: gsm8k, n: 10, qid_range: [400, 409], optional: true, arms: [real], est_hours: 0.05, overrides: {frac_zeroed: 0.1, mask_damaged: true, max_new_tokens: 512}}
+  - {id: wavec_smoke_b1_mmlupro_qwen25, tier: 4, model: qwen25, layout: chain, dataset: mmlupro, n: 10, qid_range: [400, 409], optional: true, arms: [real, real@text], est_hours: 0.1, overrides: {content_matched: true, max_new_tokens: 512}}
+  - {id: wavec_smoke_fanin_mmlupro_qwen25, tier: 4, model: qwen25, layout: fanin, dataset: mmlupro, n: 10, qid_range: [400, 409], optional: true, arms: [real, merge_concat, merge_right_aligned, real@text, none], est_hours: 0.2, overrides: {max_new_tokens: 512}}
+  # B1: content-matched chain. No passages, so every agent sees the whole question. real first: the wrong arms
+  # match their donors to its logged stream lengths.
+  - {id: b1_gsm8k_qwen25_n300, tier: 4, model: qwen25, layout: chain, dataset: gsm8k, n: 300, optional: true, arms: [real, real@text, wrong, wrong@text], est_hours: 4.5, overrides: {content_matched: true, max_new_tokens: 512}}
+  - {id: b1_gsm8k_qwen3_8b_n300, tier: 4, model: qwen3_8b, layout: chain, dataset: gsm8k, n: 300, optional: true, arms: [real, real@text, wrong, wrong@text], est_hours: 4.5, overrides: {content_matched: true, max_new_tokens: 512}}
+  - {id: b1_mmlupro_qwen25_n300, tier: 4, model: qwen25, layout: chain, dataset: mmlupro, n: 300, optional: true, arms: [real, real@text, wrong, wrong@text], est_hours: 4.5, overrides: {content_matched: true, max_new_tokens: 512}}
+  - {id: b1_mmlupro_qwen3_8b_n300, tier: 4, model: qwen3_8b, layout: chain, dataset: mmlupro, n: 300, optional: true, arms: [real, real@text, wrong, wrong@text], est_hours: 4.5, overrides: {content_matched: true, max_new_tokens: 512}}
+  # C1 zero-key check on GSM8K: the same 100 questions with the cache intact, with its last 10% zero-filled, and with
+  # the same 10% zero-filled and masked (R-030 to R-032 ran this on HotpotQA).
+  - {id: c1_gsm8k_intact_qwen25_n100, tier: 4, model: qwen25, layout: chain, dataset: gsm8k, n: 100, optional: true, arms: [real, none], est_hours: 0.7, overrides: {max_new_tokens: 512}}
+  - {id: c1_gsm8k_zeroed10_qwen25_n100, tier: 4, model: qwen25, layout: chain, dataset: gsm8k, n: 100, optional: true, arms: [real], est_hours: 0.4, overrides: {frac_zeroed: 0.1, max_new_tokens: 512}}
+  - {id: c1_gsm8k_masked10_qwen25_n100, tier: 4, model: qwen25, layout: chain, dataset: gsm8k, n: 100, optional: true, arms: [real], est_hours: 0.4, overrides: {frac_zeroed: 0.1, mask_damaged: true, max_new_tokens: 512}}
+  - {id: c1_gsm8k_intact_qwen3_8b_n100, tier: 4, model: qwen3_8b, layout: chain, dataset: gsm8k, n: 100, optional: true, arms: [real, none], est_hours: 0.7, overrides: {max_new_tokens: 512}}
+  - {id: c1_gsm8k_zeroed10_qwen3_8b_n100, tier: 4, model: qwen3_8b, layout: chain, dataset: gsm8k, n: 100, optional: true, arms: [real], est_hours: 0.4, overrides: {frac_zeroed: 0.1, max_new_tokens: 512}}
+  - {id: c1_gsm8k_masked10_qwen3_8b_n100, tier: 4, model: qwen3_8b, layout: chain, dataset: gsm8k, n: 100, optional: true, arms: [real], est_hours: 0.4, overrides: {frac_zeroed: 0.1, mask_damaged: true, max_new_tokens: 512}}
+  # Fan-in on MMLU-Pro: child 0 evaluates options A-E, child 1 options F-J; the aggregator sees the stem only.
+  - {id: p2_fanin_mmlupro_qwen25_n300, tier: 4, model: qwen25, layout: fanin, dataset: mmlupro, n: 300, optional: true, arms: [real, merge_right_aligned, real@text, none], est_hours: 3.5, overrides: {max_new_tokens: 512}}
+  - {id: p2_fanin_mmlupro_qwen3_8b_n300, tier: 4, model: qwen3_8b, layout: fanin, dataset: mmlupro, n: 300, optional: true, arms: [real, merge_right_aligned, real@text, none], est_hours: 3.5, overrides: {max_new_tokens: 512}}
+
 # Grid sweeps live in configs/grids/ (C1 dose curve, C2 graded need).
 grids:
   - {file: configs/grids/c1_dose_qwen25.yaml, machine: A, tier: 3, est_hours: 4.7}

@@ -71,6 +71,7 @@ from transformers import DynamicCache
 from lakv.anchor_table import AnchorTable, question_key, require_unscaled_rope
 from lakv.cache_corruption import is_corruption_mode, stable_seed
 from lakv.causal_audit import apply_causal_audit, KVAuditPool
+from lakv import mmlu_pro
 from lakv.confidence import ConfidenceStats, stats_from_logits
 from lakv.protocol import ProtocolSwitches, relay_tail, relayed_turn_ids, strip_leading_bos
 
@@ -274,7 +275,11 @@ def load_2wiki_structured(split: str = "validation", n: Optional[int] = None) ->
 
 
 def load_structured(dataset: str, split: str = "validation", n: Optional[int] = None) -> List[dict]:
-    """The structured loader of a dataset by its harness name (hotpotqa | 2wikimultihopqa)."""
+    """The structured loader of a dataset by its harness name (hotpotqa | 2wikimultihopqa | mmlupro).
+
+    MMLU-Pro ignores `split` (always its test split, lakv/mmlu_pro.py); its "passages" are the ten option lines."""
+    if dataset == "mmlupro":
+        return mmlu_pro.load_structured(n)
     if dataset == "hotpotqa":
         return load_hotpotqa_structured(split, n)
     if dataset == "2wikimultihopqa":
@@ -282,9 +287,15 @@ def load_structured(dataset: str, split: str = "validation", n: Optional[int] = 
     raise ValueError(f"no structured loader for dataset {dataset!r}")
 
 
+# What the children split. "passages": retrieved passages, round-robin. "options": the ten answer options of a
+# multiple-choice question, A-E to child 0 and F-J to child 1 (MMLU-Pro, lakv/mmlu_pro.py).
+FANIN_TASKS = ("passages", "options")
+
+
 @dataclass
 class RecursivePipelineConfig:
     n_children: int = 2
+    task: str = "passages"
     return_channel: str = "kv"       # "kv" | "text" | "kv_synthesis"
     child_max_new_tokens: int = 256
     aggregator_max_new_tokens: int = 128
@@ -393,6 +404,10 @@ class RecursivePipelineConfig:
     enable_thinking: bool = False
 
     def __post_init__(self):
+        if self.task not in FANIN_TASKS:
+            raise ValueError(f"task must be one of {FANIN_TASKS}, got {self.task!r}")
+        if self.task == "options" and not self.switches.fix_d4:
+            raise ValueError("task 'options' needs fix_d4: only the neutral aggregator prompt exists for it")
         if self.switches.enabled() and self.return_channel == "kv_synthesis":
             raise ValueError("protocol switches are not implemented for return_channel 'kv_synthesis'")
         if self.record_audit_pool is not None and self.causal_audit_mode != "none":
@@ -638,10 +653,19 @@ class RecursiveKVPipeline:
             return self.model.config.rope_parameters.get('rope_theta', 1_000_000.0)
         return 1_000_000.0
 
+    def _split(self, pieces: List[str]) -> List[List[str]]:
+        """Which pieces each child reads."""
+        if self.config.task == "options":
+            return mmlu_pro.split_options(pieces, self.config.n_children)
+        return split_passages(pieces, self.config.n_children)
+
+    def _child_user_content(self, question: str, group: List[str]) -> str:
+        if self.config.task == "options":
+            return mmlu_pro.child_user_content(question, group)
+        return "Passages:\n" + "\n\n".join(group) + f"\n\nQuestion: {question}"
+
     def _run_child(self, question: str, passage_group: List[str]) -> Tuple[tuple, str, int]:
-        user_content = (
-            "Passages:\n" + "\n\n".join(passage_group) + f"\n\nQuestion: {question}"
-        )
+        user_content = self._child_user_content(question, passage_group)
         input_ids = self._build_prompt_ids(self.config.child_system_prompt, user_content)
         with torch.no_grad():
             gen_out = self.model.generate(
@@ -874,7 +898,7 @@ class RecursiveKVPipeline:
     def _run_child_v2(self, question: str, passage_group: List[str]) -> ChildTurn:
         """A child's turn with the protocol switches: D1 (hop 0 scope) picks the decode, D3 adds the stop token."""
         switches = self.config.switches
-        user_content = "Passages:\n" + "\n\n".join(passage_group) + f"\n\nQuestion: {question}"
+        user_content = self._child_user_content(question, passage_group)
         input_ids = self._build_prompt_ids(self.config.child_system_prompt, user_content)
         max_new = self.config.child_max_new_tokens
         if switches.fix_d1_hop0:
@@ -903,6 +927,8 @@ class RecursiveKVPipeline:
     def _aggregator_system_prompt(self) -> str:
         """D4: the neutral prompt, true in every arm; otherwise the original one."""
         switches = self.config.switches
+        if self.config.task == "options":
+            return mmlu_pro.options_aggregator_prompt(switches.d4_wording)
         if switches.fix_d4:
             return neutral_aggregator_prompt(switches.d4_wording)
         return self.config.aggregator_system_prompt
@@ -1152,7 +1178,7 @@ class RecursiveKVPipeline:
             "Passages:\n" + "\n\n".join(passages) + "\n\n"
             if self.config.aggregator_sees_passages else ""
         )
-        groups = split_passages(passages, self.config.n_children)
+        groups = self._split(passages)
         child_kvs: List[tuple] = []
         child_texts: List[str] = []
         hop_stats: List[RecursiveHopStat] = []
