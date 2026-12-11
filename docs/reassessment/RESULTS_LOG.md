@@ -29,8 +29,8 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 |---|---|---|
 | `none` | 27 (13.5%) | 34 (17.0%) |
 | `real` (answer only) | 60 (30.0%) | 115 (57.5%) |
-| `real_prefix` | 65 (32.5%) | 126 (63.0%) |
 | `real_top10_ctx` | 64 (32.0%) | 126 (63.0%) |
+| `real_prefix` (whole sub-call context + answer) | 65 (32.5%) | 126 (63.0%) |
 
 **Primary** (`real_top10_ctx` - `real`):
 
@@ -49,11 +49,13 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 **Checks:** the queue's verifier passed both cells; 200 rows per arm, qids 100-299. Raw answers were not read for this entry. The pre-registered out-of-turns rate, accuracy among finished sessions and relayed tokens are not yet computed.
 
-**Interpretation:** by the pre-registered rule neither model is confirmed. Qwen3-8B misses narrowly (Holm 0.053). On both models the first-8-tokens control does as well as the top-10% context, so these data give no support for choosing context by attention.
+**Interpretation:** by the pre-registered rule neither model is confirmed. Qwen3-8B misses narrowly (Holm 0.053). The ceiling was low on these questions: relaying the whole context (`real_prefix`) gains only +2.5 (Mistral) and +5.5 (Qwen3-8B) over the answer alone, and `real_top10_ctx` matches it on both. The first-8-tokens arm (`real_sinks_only`) was not run, so this run does not test whether choosing by attention beats choosing any other tokens.
+
+**Correction (11 Dec):** the first version of this entry (commit 8d6a445) read `real_prefix` as a first-8-tokens control and concluded that attention-based selection has no support. That was wrong.
 
 **Does not show:** that extra context has no effect; the Qwen3-8B interval excludes zero before correction.
 
-**Paper status:** do not claim a top-10% context gain. The relay-vs-nothing gap is large on both models.
+**Paper status:** do not claim a confirmed top-10% context gain over answer-only. The relay-vs-nothing gap is large on both models.
 
 ---
 

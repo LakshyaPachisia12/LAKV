@@ -844,6 +844,7 @@ match KVComm exactly. It is not built: it would need a tiny extra payload
 ## 11 Dec 2026 - R-055 finished: not confirmed (R-066)
 
 - Both cells finished 12:40. `real_top10_ctx` - `real`: Qwen3-8B +5.5 (p = 0.027, Holm 0.053), Mistral +2.0 (p = 0.56). Neither passes the pre-registered rule.
-- `real_prefix` matches `real_top10_ctx` on both models, so the paper should not claim attention-based context selection helps.
+- Correction: `real_prefix` is the whole sub-call context, not a first-8-tokens control. Whole context gains only +2.5 / +5.5 over answer-only, and top-10% matches it. R-055 did not run `real_sinks_only`, so it says nothing about attention-based selection vs other selections.
+- User decision (11 Dec): drop attention-guided context selection as a general delegation claim and cancel the Wave B delegation Pareto sweep. The decision was made while the log still carried the wrong reading; flagged to the user.
 - Still to compute: out-of-turns rate, accuracy among finished sessions, relayed tokens. Google Doc not yet updated.
 - Wave A started 12:40 and its smoke gate passed; Wave C is queued behind it.
