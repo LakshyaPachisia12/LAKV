@@ -840,3 +840,10 @@ match KVComm exactly. It is not built: it would need a tiny extra payload
 - Found and fixed: GSM8K gold answers with commas could never score (4 of questions 0-299).
 - Tests: full suite 2,276 passed and 1 failed (a test that lists every prompt set); updated, and it passes. Queue dry run clean. The smoke gate was rehearsed end to end on a tiny CPU model: structural checks pass.
 - To run after Wave A (user runs it): `scripts/run_acl_wave_c.ps1 -WaitForPid <Wave A queue pid>`; about 28 h estimated, `-StopAfter 5` for the GSM8K half.
+
+## 11 Dec 2026 - R-055 finished: not confirmed (R-066)
+
+- Both cells finished 12:40. `real_top10_ctx` - `real`: Qwen3-8B +5.5 (p = 0.027, Holm 0.053), Mistral +2.0 (p = 0.56). Neither passes the pre-registered rule.
+- `real_prefix` matches `real_top10_ctx` on both models, so the paper should not claim attention-based context selection helps.
+- Still to compute: out-of-turns rate, accuracy among finished sessions, relayed tokens. Google Doc not yet updated.
+- Wave A started 12:40 and its smoke gate passed; Wave C is queued behind it.

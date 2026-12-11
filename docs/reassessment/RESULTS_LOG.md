@@ -21,6 +21,42 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-066 Delegation, 200 fresh questions: top-10% context vs answer only is not confirmed on either model (pre-registered in R-055)
+
+**Run:** `LAKV_wt\acl-main-upgrades\scripts\run_acl_confirm.ps1`, 11 Dec 2026, finished 12:40. Results `LAKV_wt\acl-main-upgrades\results\matrix\deleg2_c_confirm_{mistral,qwen3_8b}`. HotpotQA test questions 100-299.
+
+| Arm | Mistral-7B (/200) | Qwen3-8B (/200) |
+|---|---|---|
+| `none` | 27 (13.5%) | 34 (17.0%) |
+| `real` (answer only) | 60 (30.0%) | 115 (57.5%) |
+| `real_prefix` | 65 (32.5%) | 126 (63.0%) |
+| `real_top10_ctx` | 64 (32.0%) | 126 (63.0%) |
+
+**Primary** (`real_top10_ctx` - `real`):
+
+| Model | Difference, points [95% CI] | Discordant | McNemar p | Holm p |
+|---|---|---|---|---|
+| Qwen3-8B | +5.5 [+1.0, +10.0] | 16 / 5 | 0.027 | 0.053 |
+| Mistral-7B | +2.0 [-3.0, +7.0] | 15 / 11 | 0.557 | 0.557 |
+
+**Secondary (descriptive, unadjusted p):**
+
+| Comparison | Mistral | Qwen3-8B |
+|---|---|---|
+| `real_prefix` - `real` | +2.5 (p = 0.49) | +5.5 (p = 0.052) |
+| `real_top10_ctx` - `real_prefix` | -0.5 (p = 1.0) | 0.0 (p = 1.0) |
+| `real` - `none` | +16.5 (p < 0.001) | +40.5 (p < 0.001) |
+
+**Checks:** the queue's verifier passed both cells; 200 rows per arm, qids 100-299. Raw answers were not read for this entry. The pre-registered out-of-turns rate, accuracy among finished sessions and relayed tokens are not yet computed.
+
+**Interpretation:** by the pre-registered rule neither model is confirmed. Qwen3-8B misses narrowly (Holm 0.053). On both models the first-8-tokens control does as well as the top-10% context, so these data give no support for choosing context by attention.
+
+**Does not show:** that extra context has no effect; the Qwen3-8B interval excludes zero before correction.
+
+**Paper status:** do not claim a top-10% context gain. The relay-vs-nothing gap is large on both models.
+
+---
+
 ## R-065 Pre-registration: Wave C, tasks without retrieval (GSM8K math, MMLU-Pro 10-way multiple choice)
 
 **Status: pre-registered 2026-12-11, before any Wave C run. Code: branch `exp/acl-wave-c` (`LAKV_wt\acl-wave-c`, commit 976221c); queue `scripts/run_acl_wave_c.ps1`; verifier `scripts/verify_wave_c.py`. No analysis script yet: it must implement exactly the tests below.**
