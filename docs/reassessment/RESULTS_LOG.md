@@ -72,6 +72,34 @@ zeroed = none are cited.
 
 ---
 
+## R-056 Pre-registration: cloud cells, Llama-3.1-8B and Qwen2.5-14B (content-matched chain and fan-in merge, n=300)
+
+**Status: pre-registered 2026-12-11, before any run of either model. Cells `b1_llama31_hotpot`, `p2_fanin_merge_llama31_n300`, `b1_qwen25_14b_hotpot`, `p2_fanin_merge_qwen25_14b_n300`, run on Modal with `scripts/modal_runner.py` (Llama on an L40S, 14B on an A100 80 GB).**
+
+- **Settings, fixed now with no dev grid:** both models use prompt `v2_neutral_c`, `max_new_tokens` 512, no few-shot, text and cache alike (`configs/frozen/`). They are not tuned; accuracy levels are therefore not comparable with the tuned models, only the paired gaps within a model.
+- **Arms:** chain cells `real@text`, `real`, `wrong@text`, `wrong` (content-matched); fan-in cells `real`, `merge_concat`, `merge_right_aligned`, `merge_reencode`, `real@text`. Same as the finished cells of the other three models. HotpotQA test questions 0-299.
+- **Primary, chain:** `real` equivalent to `real@text` (TOST, +-5 points), per model.
+- **Primary, fan-in:** `merge_right_aligned` > `real` (exact McNemar, two-sided), Holm over the two models.
+- **Gates:** 10-question smoke per cell (10 scored rows per arm; `merge_concat` gives the same outcomes as `real`). A smoke failure stops that model until fixed; the fix is logged before the full run.
+- **Code change disclosed:** fan-in shifts cached keys; for llama3 RoPE it now uses the model's own inverse frequencies (before, it refused the model). CPU tests on a tiny llama3 model show shifted keys equal keys computed at the shifted positions. Default-RoPE models run the same code as before.
+- **Hardware:** a different machine from the 4090. All arms of a model run on the same GPU type, so no comparison crosses machines.
+
+---
+
+## R-055 Pre-registration: confirmatory test, top-10% context vs answer only, Mistral and Qwen3-8B on 200 fresh questions
+
+**Status: pre-registered 2026-12-11, before any run. Cells `deleg2_c_confirm_mistral`, `deleg2_c_confirm_qwen3_8b`: delegation v2, HotpotQA test questions 100-299 (n=200), arms `real`, `real_top10_ctx`, `real_prefix`, `none`, same splice code and frozen settings as R-048. Run: `scripts/run_acl_confirm.ps1`.**
+
+- **Why:** on questions 0-99 (R-048) `real_top10_ctx` - `real` was +7 points on Mistral (9/2 discordant, p = 0.065) and +6 on Qwen3-8B (7/1, p = 0.070); Holm 0.13, so not replicated. Adding questions to that test after seeing the p-values would be optional stopping. This is a separate test on questions delegation v2 has never run on (checked: no delegation v2 log holds a qid >= 100).
+- **Primary (the only confirmatory tests):** `real_top10_ctx` vs `real` on questions 100-299, exact McNemar, two-sided, one per model, Holm over the two, alpha 0.05. A model is "confirmed" if the difference is positive and its Holm-adjusted p < 0.05.
+- **No pooling:** questions 0-99 do not enter these tests. A pooled n=300 number may be shown only as descriptive.
+- **Secondary (descriptive):** `real_prefix` vs `real`; `real_top10_ctx` vs `real_prefix`; each vs `none`; out-of-turns rate per arm and accuracy among finished sessions; relayed tokens per question.
+- **Power (Monte Carlo, n=200):** if the effects are as large as on questions 0-99: Mistral 0.83 at alpha 0.05 and 0.74 at 0.025; Qwen3-8B 0.85 and 0.78. If they are half that size: about 0.16. A null is therefore reported as "not confirmed", with its confidence interval, not as "no effect".
+- **Gate:** 10-question smoke on Mistral (questions 100-109): 10 rows per arm, qids exactly 100-109, no skipped question, no empty answer in a finished session, exact splice counts. Mechanical only; these 10 questions are part of the 200 and nothing may be changed on the basis of their accuracy.
+- **Limits:** one dataset, one seed, two models.
+
+---
+
 ## R-054 Pre-registration: meankey fill (N3), attention mass on a filled range, Qwen2.5 and Mistral (n=20)
 
 **Status: pre-registered 2026-12-10, before any run. `scripts/attention_mass.py --condition meankey --pct 20 --n 20`, queue step 7 of batch 3 (the existing steps 68–69 of `run_queue2.ps1`).**
