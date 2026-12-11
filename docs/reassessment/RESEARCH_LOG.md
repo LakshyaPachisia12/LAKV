@@ -7,6 +7,15 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-11: batches 2 and 3 finished and logged (R-057 to R-063); confirmatory run started
+
+- **Held:** the drop of right_aligned from K=2 to K=4 is on all three models (R-058, R-061); relay timings are now valid, 4.5x to 26x per receiver from 1k to 8k tokens (R-059); meankey takes about 1% of attention (R-063).
+- **Did not hold, pre-registered:** top-10% context over answer-only on Mistral, Qwen3-8B (R-057) and 2Wiki (R-062); right_aligned over concat on 2Wiki fan-in (R-060), where a post-hoc split shows the gain sits in questions whose evidence is only in the first child.
+- **Decided (user):** test top-10% again as a clean confirmatory run on fresh questions 100-299 rather than topping up n (R-055); running on the 4090 since 08:54. Llama-3.1-8B and Qwen2.5-14B go to Modal with untuned, fixed settings (R-056).
+- **Code:** exp/acl-batch3 merged into exp/acl-main-upgrades; fan-in now shifts llama3-RoPE keys with the model's own frequencies.
+
+---
+
 ## 2026-12-10: ACL queue finished (10/10 OK); results logged as R-042 to R-047
 
 - **Queue:** `run_acl_queue.ps1`, smoke gate passed, steps 2-10 all OK; GPU idle afterwards.
