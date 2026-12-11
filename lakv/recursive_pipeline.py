@@ -997,15 +997,45 @@ class RecursiveKVPipeline:
                          gen_ids=list(child["gen_ids"]))
         return rebuild_cache(self.model, self.child_forward_calls(turn), self.device)
 
+    def child_keep_positions(self, question: str, child: dict, child_idx: int, cache_len: int, mode: str,
+                             frac: float) -> Tuple[List[int], dict]:
+        """Wave A (R-064): the positions of one saved child's cache that survive pruning, and what was kept.
+
+        The child's cache holds exactly the tokens of its forward calls, in order, so position j is token j of that stream.
+        "top" scores the prompt tokens by the attention the child's answer region pays to them (one eager forward pass)."""
+        from lakv.context_ablation import answer_to_context_scores, select_positions, splice_counts
+        from lakv.fanin_prune import PRUNE_MODES, random_seed
+        if mode not in PRUNE_MODES:
+            raise ValueError(f"prune mode must be one of {PRUNE_MODES}, got {mode!r}")
+        turn = ChildTurn(kv=None, text="", prompt_ids=list(child["prompt_ids"]), gen_ids=list(child["gen_ids"]))
+        token_ids = [token for call in self.child_forward_calls(turn) for token in call]
+        if len(token_ids) != cache_len:
+            raise RuntimeError(f"child {child_idx}: its forward calls hold {len(token_ids)} tokens, its cache {cache_len}")
+        prompt_len = len(child["prompt_ids"])
+        scores, seed = None, None
+        if mode == "top":
+            scores = answer_to_context_scores(self.model, token_ids, prompt_len, self.device)
+        else:
+            seed = random_seed(self.config.audit_donor_seed, question_key(question), child_idx, frac)
+        keep = select_positions(prompt_len, cache_len, mode, scores, frac=frac, seed=seed)
+        return keep, splice_counts(prompt_len, cache_len, keep)
+
     def run_merge_from_saved(self, question: str, children: List[dict], strategy: str,
-                             bias: float = 0.0, reverse_children: bool = False) -> RecursiveRunResult:
+                             bias: float = 0.0, reverse_children: bool = False, prune: Optional[str] = None,
+                             prune_frac: float = 0.0) -> RecursiveRunResult:
         """The aggregator's turn after merging the saved children's caches with `strategy` (MERGE_STRATEGIES).
 
         reverse_children: merge the same children in the order (c_K-1, ..., c0) (the ACL order-invariance arms). Only the
         merge input order changes; the logged agents keep their original order, and merge_log["child_order"] says which
-        saved child went into each merge slot."""
+        saved child went into each merge slot.
+
+        prune ("top" or "random", with prune_frac): cut every child's cache before merging (lakv/fanin_prune.py)."""
         if strategy not in MERGE_STRATEGIES:
             raise ValueError(f"unknown merge strategy {strategy!r} (have {MERGE_STRATEGIES})")
+        if prune is not None:
+            from lakv.fanin_prune import PRUNE_STRATEGIES
+            if strategy not in PRUNE_STRATEGIES:
+                raise ValueError(f"pruning is defined for {PRUNE_STRATEGIES}, not {strategy!r}")
         switches = self.config.switches
         if not (switches.fix_d3 and switches.fix_d1_hop0):
             raise ValueError("merge strategies replay the children's caches, which needs fix_d3 and fix_d1_hop0")
@@ -1017,8 +1047,20 @@ class RecursiveKVPipeline:
         if strategy == "reencode_evidence":
             kvs = [slice_kv(kv, len(child["prompt_ids"])) for kv, child in zip(kvs, merge_children)]
         lengths = [int(kv[0][0].shape[2]) for kv in kvs]
-        extra = merge_extra_shifts(strategy, lengths, bias)
-        merged = self.merge_child_kv(kvs, rope_theta=self._get_rope_theta(), extra_shifts=extra)
+        prune_log = None
+        if prune is None:
+            extra = merge_extra_shifts(strategy, lengths, bias)
+            merged = self.merge_child_kv(kvs, rope_theta=self._get_rope_theta(), extra_shifts=extra)
+        else:
+            from lakv.fanin_prune import merge_pruned_kv
+            kept = [self.child_keep_positions(question, child, i, length, prune, prune_frac)
+                    for i, child, length in zip(order, merge_children, lengths)]
+            keeps = [keep for keep, _counts in kept]
+            prune_log = {"mode": prune, "frac": prune_frac, "full_cache_lens": lengths,
+                         "per_child": [counts for _keep, counts in kept]}
+            lengths = [len(keep) for keep in keeps]
+            extra = merge_extra_shifts(strategy, lengths, bias)
+            merged = merge_pruned_kv(kvs, keeps, self._get_rope_theta(), extra_shifts=extra)
 
         findings = None
         if strategy in ("reencode", "reencode_evidence"):
@@ -1039,6 +1081,8 @@ class RecursiveKVPipeline:
                      "gap": int(bias) if strategy == "right_gap" else None,
                      "child_cache_lens": lengths, "extra_shifts": extra, "child_order": order,
                      "reencoded_findings": findings is not None}
+        if prune_log is not None:
+            merge_log["prune"] = prune_log
         return RecursiveRunResult(answer=answer, child_texts=[child.get("output", "") for child in children],
                                   hop_stats=[], audit_logs=[merge_log], confidence=confidence, agents=agents)
 

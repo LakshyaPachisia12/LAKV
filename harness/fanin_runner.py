@@ -111,7 +111,8 @@ def run_fanin_question(pipe: RecursiveKVPipeline, plan: ConditionPlan, context: 
             result = pipe.run(question, sample["passages"])
         elif saved_children[qid] is not None and plan.fanin.merge is not None:
             result = pipe.run_merge_from_saved(question, saved_children[qid], plan.fanin.merge, plan.fanin.merge_bias,
-                                                reverse_children=plan.fanin.reverse_children)
+                                                reverse_children=plan.fanin.reverse_children, prune=plan.fanin.prune,
+                                                prune_frac=plan.fanin.prune_frac)
         elif saved_children[qid] is not None:
             result = pipe.run_from_stream(question, saved_children[qid])
         else:

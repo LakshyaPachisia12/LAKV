@@ -196,8 +196,8 @@ def verify_rows(cell_id, n=None, smoke=False):
         rows = read_jsonl(folder / (arm.replace("@", "_") + ".jsonl"))
         qids = {r["qid"] for r in rows} if rows else set()
         check(len(qids) == want, f"{arm}: {len(qids)} unique qids (want {want})")
-        offset = cell.get("offset", 0)
-        if offset and not smoke:
+        offset = cell["qid_range"][0] if "qid_range" in cell else cell.get("offset", 0)
+        if (offset or "qid_range" in cell) and not smoke:
             check(qids == set(range(offset, offset + want)), f"{arm}: qids are exactly {offset}-{offset + want - 1}")
         none_correct = [r["qid"] for r in (rows or []) if r.get("correct") is None]
         check(not none_correct, f"{arm}: every row is scored  {none_correct[:5]}")
@@ -250,6 +250,74 @@ def smoke_confirm(n):
     smoke_delegation_c(n, MISTRAL, "hotpotqa", tuple(cell["arms"]), first_qid=offset)
 
 
+def expected_context_kept(prompt_len, frac):
+    """Context tokens a pruned child keeps: the first 8 plus ceil(frac * prompt_len) of the rest (R-064)."""
+    sinks = min(8, prompt_len)
+    return sinks + min(prompt_len - sinks, math.ceil(frac * prompt_len))
+
+
+def check_prune_logs(arm, rows, k, frac, mode):
+    """Every merge log of a pruned arm lists k children with the exact kept counts."""
+    wrong = []
+    for q, merge in zip(rows, merge_logs(rows)):
+        prune = (merge or {}).get("prune")
+        ok = bool(prune) and prune["mode"] == mode and len(prune["per_child"]) == k
+        if ok:
+            for child, full, kept in zip(prune["per_child"], prune["full_cache_lens"], merge["child_cache_lens"]):
+                pl = child["prompt_len"]
+                ok = ok and (child["context_kept"] == expected_context_kept(pl, frac) and child["answer_kept"] == full - pl
+                             and child["relayed_tokens"] == kept == child["context_kept"] + child["answer_kept"])
+        if not ok:
+            wrong.append(q)
+    check(not wrong, f"{arm}: every merge log has mode {mode}, {k} children and the exact kept counts  {wrong[:5]}")
+
+
+def aggregator_ids(row):
+    return row["agents"][-1]["gen_ids"] if row.get("agents") else None
+
+
+def smoke_wave_a(n, model_name=QWEN25, k=4, first_qid=400):
+    """The Wave A gate (R-064): the 100% arms reproduce the full merges token for token, and pruning keeps exact counts."""
+    cell = "wavea_smoke_k4_qwen25"
+    arms = matrix_cells()[cell]["arms"]
+    verify_rows(cell, n, smoke=True)
+    logs = {}
+    for arm in arms:
+        rows = log_rows(ROOT, model_name, "fanin", arm, n_children=k)
+        if rows is not None:
+            rows = {q: rows[q] for q in range(first_qid, first_qid + n) if q in rows}
+        row_hygiene(arm, rows, n)
+        logs[arm] = rows or {}
+    for a, b in (("merge_concat", "real"), ("merge_pruned100_concat", "merge_concat"),
+                 ("merge_pruned100_right_aligned", "merge_right_aligned")):
+        shared = [q for q in logs[a] if q in logs[b]]
+        same = [q for q in shared if aggregator_ids(logs[a][q]) == aggregator_ids(logs[b][q])]
+        check(len(shared) == n and len(same) == n, f"{a} == {b}: same aggregator token ids on {len(same)}/{n} (must be {n}/{n})")
+    for arm, frac, mode in (("merge_pruned100_concat", 1.0, "top"), ("merge_pruned100_right_aligned", 1.0, "top"),
+                            ("merge_pruned10_right_aligned", 0.10, "top"), ("merge_random10_right_aligned", 0.10, "random")):
+        if logs.get(arm):
+            check_prune_logs(arm, logs[arm], k, frac, mode)
+
+
+def verify_selected():
+    """Wave A stage 1 is done: the chosen p is on file and is one of the registered values."""
+    import json
+    path = ROOT / "results" / "wave_a" / "selected_p.json"
+    if check(path.exists(), "results/wave_a/selected_p.json exists"):
+        p = json.loads(path.read_text(encoding="utf-8")).get("p")
+        check(p in (10, 20, 30), f"selected p is one of 10, 20, 30 (got {p})")
+
+
+def verify_entropy(model="Qwen2.5-7B-Instruct", n=50, first_qid=100):
+    """The attention-entropy diagnostic has a summary over n questions for K = 2, 3 and 4."""
+    import json
+    for k in (2, 3, 4):
+        path = ROOT / "results" / "fanin_attention" / f"{model}_n{n}_k{k}_q{first_qid}.summary.json"
+        if check(path.exists(), f"{path.name} exists"):
+            got = json.loads(path.read_text(encoding="utf-8")).get("n")
+            check(got == n, f"K={k}: {got} questions (want {n})")
+
+
 def verify_meankey(model):
     path = ROOT / "results" / "attention_mass" / f"{model}_hotpotqa_meankey20.summary.json"
     check(path.exists(), f"{path.relative_to(ROOT)} exists")
@@ -260,14 +328,16 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("smoke")
     s.add_argument("--n", type=int, default=10)
-    s.add_argument("--set", choices=["a", "b", "c", "d"], default="a",
+    s.add_argument("--set", choices=["a", "b", "c", "d", "e"], default="a",
                    help="a: the first gate (Qwen2.5 order / K=3 / C). b: Mistral and Qwen3-8B C, Qwen3-8B K=3 and K=4. "
                         "c (batch 3): Qwen2.5 2Wiki fan-in, Mistral K=3, Qwen2.5 2Wiki delegation C. "
-                        "d: the confirmatory delegation run, Mistral questions 100-109")
+                        "d: the confirmatory delegation run, Mistral questions 100-109. e: Wave A, Qwen2.5 K=4 questions 400-409")
     c = sub.add_parser("cell")
     c.add_argument("cell_id")
     t = sub.add_parser("trunc")
     t.add_argument("--out_dir", default="results/acl_trunc15")
+    sub.add_parser("selected")
+    sub.add_parser("entropy")
     mk = sub.add_parser("meankey")
     mk.add_argument("--model", required=True)
     r = sub.add_parser("scaling")
@@ -288,6 +358,8 @@ def main():
         smoke_delegation_c(args.n, QWEN25, "2wiki", ("real", "real_sinks_only", "real_top10_ctx", "real_prefix", "none"))
     elif args.cmd == "smoke" and args.set == "d":
         smoke_confirm(args.n)
+    elif args.cmd == "smoke" and args.set == "e":
+        smoke_wave_a(args.n)
     elif args.cmd == "smoke":
         smoke_cells(args.n)
         smoke_fanin_k(args.n, QWEN25, 3)
@@ -295,6 +367,10 @@ def main():
         smoke_delegation_c(args.n)
     elif args.cmd == "trunc":
         verify_trunc(args.out_dir)
+    elif args.cmd == "selected":
+        verify_selected()
+    elif args.cmd == "entropy":
+        verify_entropy()
     elif args.cmd == "meankey":
         verify_meankey(args.model)
     elif args.cmd == "scaling":

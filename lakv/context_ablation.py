@@ -15,6 +15,7 @@ answer-only splice already re-bases the answer region. Every kept key therefore 
 (new position - old position), which differs between the sinks, the selected context and the answer.
 """
 import math
+import random
 from contextlib import contextmanager
 from typing import Dict, List, Optional, Sequence
 
@@ -22,25 +23,34 @@ import torch
 
 SINK_TOKENS = 8
 TOP_CTX_FRAC = 0.10
-MODES = ("sinks", "top10")
+# "top10" is the delegation arm's name (frac 0.10). "top" and "random" are the same selection with any frac (Wave A,
+# lakv/fanin_prune.py): "random" keeps as many context tokens as "top" would, drawn uniformly with `seed`.
+MODES = ("sinks", "top10", "top", "random")
 
 
 def select_positions(prompt_len: int, total_len: int, mode: str, scores: Optional[Sequence[float]] = None,
-                     n_sink: int = SINK_TOKENS, frac: float = TOP_CTX_FRAC) -> List[int]:
+                     n_sink: int = SINK_TOKENS, frac: float = TOP_CTX_FRAC, seed: Optional[int] = None) -> List[int]:
     """Sorted positions of the sub-call's cache to splice: sinks (+ top context) + the whole answer region."""
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}, got {mode!r}")
     if not 0 < prompt_len <= total_len:
         raise ValueError(f"need 0 < prompt_len <= total_len, got {prompt_len}, {total_len}")
+    if not 0.0 < frac <= 1.0:
+        raise ValueError(f"frac must be in (0, 1], got {frac}")
     sinks = list(range(min(n_sink, prompt_len)))
     chosen: List[int] = []
-    if mode == "top10":
-        if scores is None or len(scores) < prompt_len:
-            raise ValueError("top10 needs one attention score per prompt position")
+    if mode != "sinks":
         candidates = list(range(len(sinks), prompt_len))
         n_top = min(len(candidates), math.ceil(frac * prompt_len))
-        ranked = sorted(candidates, key=lambda j: (-float(scores[j]), j))
-        chosen = sorted(ranked[:n_top])
+        if mode == "random":
+            if seed is None:
+                raise ValueError("random needs a seed")
+            chosen = sorted(random.Random(seed).sample(candidates, n_top))
+        else:
+            if scores is None or len(scores) < prompt_len:
+                raise ValueError(f"{mode} needs one attention score per prompt position")
+            ranked = sorted(candidates, key=lambda j: (-float(scores[j]), j))
+            chosen = sorted(ranked[:n_top])
     return sinks + chosen + list(range(prompt_len, total_len))
 
 
@@ -53,7 +63,10 @@ def rope_shift_k_per_token(k: torch.Tensor, shifts: torch.Tensor, theta: float) 
     if d % 2 != 0 or not bool((shifts != 0).any()):
         return k
     half = d // 2
-    inv_freq = 1.0 / (theta ** (torch.arange(0, half, device=k.device, dtype=torch.float32) / half))
+    if torch.is_tensor(theta):   # llama3 RoPE: the model's own inverse frequencies (RecursiveKVPipeline._get_rope_theta)
+        inv_freq = theta.to(device=k.device, dtype=torch.float32)
+    else:
+        inv_freq = 1.0 / (theta ** (torch.arange(0, half, device=k.device, dtype=torch.float32) / half))
     angle = shifts.to(device=k.device, dtype=torch.float32).view(-1, 1) * inv_freq.view(1, -1)   # [n, half]
     cos, sin = torch.cos(angle).view(1, 1, -1, half), torch.sin(angle).view(1, 1, -1, half)
     kf = k.float()

@@ -58,6 +58,11 @@ FACTS_KEY = {"real": "real", "none": "none", "wrong": "wrong", "zeroed": "zeroed
              # X4 delegation arms: the real sub-call's content reaches the root in both
              "real_prefix": "real", "real_context": "real", "real_sinks_only": "real", "real_top10_ctx": "real", "real_bare@text": "text_real"}
 
+# Wave A pruned merges (R-064): real content reaches the aggregator, only part of each child's prompt tokens.
+PRUNE_ARM_NAMES = ([f"merge_pruned{p}_{s}" for p in (10, 20, 30, 100) for s in ("concat", "right_aligned")]
+                   + [f"merge_random{p}_right_aligned" for p in (10, 20, 30)])
+FACTS_KEY.update({name: "real" for name in PRUNE_ARM_NAMES})
+
 # What the relay puts in front of a receiver, by arm. Chain wording; the layouts adapt it in relay_text().
 CACHE_RELAY = {
     "real": "the real KV cache of the earlier agents' whole stream (their system prompts, user messages and generated "
@@ -232,6 +237,19 @@ FANIN_RELAY = {
     "merge_concat_rev": "both children's real caches (replayed), concatenated in the REVERSE order (child 1 first, then child 0)",
     "merge_right_aligned_rev": "both children's real caches (replayed), put in the reverse slot order, then right-aligned (same positions as merge_right_aligned)",
 }
+
+
+def prune_relay_text(name):
+    """merge_pruned20_right_aligned / merge_random20_right_aligned -> what the aggregator is given."""
+    kind, strategy = name[len("merge_"):].split("_", 1)
+    chosen = "attends to most" if kind.startswith("pruned") else "keeps at random"
+    percent = kind.replace("pruned", "").replace("random", "")
+    placed = "concatenated" if strategy == "concat" else "each ending right before the aggregator"
+    return (f"every child's real cache (replayed) cut to its first 8 tokens, {percent}% of its prompt tokens that the "
+            f"pruning step {chosen}, and its whole answer; {placed}")
+
+
+FANIN_RELAY.update({name: prune_relay_text(name) for name in PRUNE_ARM_NAMES})
 
 
 def fanin_relay_text(name, relay):

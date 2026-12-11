@@ -23,6 +23,8 @@ class FaninArm:
     merge: Optional[str] = None         # paper 2: a MERGE_STRATEGIES name, applied to the real arm's saved children
     merge_bias: float = 0.0             # block_bias only: the bias on every child block but the last
     reverse_children: bool = False      # merge arms: put the saved children in the order (c_K-1, ..., c0) before merging
+    prune: Optional[str] = None         # Wave A: "top" or "random", cut every child's cache before the merge
+    prune_frac: float = 0.0             # Wave A: the share of each child's prompt tokens kept beside the first 8
 
     @property
     def uses_saved_children(self) -> bool:
@@ -76,7 +78,17 @@ MERGE_REV_ARMS = {
     "merge_concat_rev": ("concat", 0.0),
     "merge_right_aligned_rev": ("right_aligned", 0.0),
 }
-ALL_ARMS = tuple(KV_ARMS) + ("reverse_merge", "fanin_text_ids") + tuple(MERGE_ARMS) + tuple(MERGE_REV_ARMS)
+# Wave A (docs/reassessment/RESULTS_LOG.md R-064; lakv/fanin_prune.py): arm -> (merge strategy, prune mode, percent).
+# The 100 percent arms keep every token and exist only for the smoke gate: they must give the full merge's output.
+PRUNE_PERCENTS = (10, 20, 30)
+PRUNE_ARMS = {}
+for _p in PRUNE_PERCENTS + (100,):
+    for _strategy in ("concat", "right_aligned"):
+        PRUNE_ARMS[f"merge_pruned{_p}_{_strategy}"] = (_strategy, "top", _p)
+for _p in PRUNE_PERCENTS:
+    PRUNE_ARMS[f"merge_random{_p}_right_aligned"] = ("right_aligned", "random", _p)
+ALL_ARMS = (tuple(KV_ARMS) + ("reverse_merge", "fanin_text_ids") + tuple(MERGE_ARMS) + tuple(MERGE_REV_ARMS)
+            + tuple(PRUNE_ARMS))
 
 
 def fanin_arm(arm: str, relay: str) -> FaninArm:
@@ -95,6 +107,9 @@ def fanin_arm(arm: str, relay: str) -> FaninArm:
     if arm in MERGE_REV_ARMS:
         strategy, bias = MERGE_REV_ARMS[arm]
         return FaninArm(return_channel="kv", audit_mode="none", merge=strategy, merge_bias=bias, reverse_children=True)
+    if arm in PRUNE_ARMS:
+        strategy, mode, percent = PRUNE_ARMS[arm]
+        return FaninArm(return_channel="kv", audit_mode="none", merge=strategy, prune=mode, prune_frac=percent / 100)
     if arm not in KV_ARMS:
         raise NotImplementedError(f"fan-in arm {arm!r} does not exist (have: {sorted(ALL_ARMS)})")
     audit_mode, child_idx = KV_ARMS[arm]

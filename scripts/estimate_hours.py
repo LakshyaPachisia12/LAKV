@@ -126,6 +126,9 @@ FANIN_ARM_KINDS = {
     "real_sinks_only": "real",
     "real_top10_ctx": "real",
 }
+# Wave A pruned merges (R-064): replay of the saved children, then one aggregator turn. Same over-estimate as above.
+FANIN_ARM_KINDS.update({f"merge_pruned{p}_{s}": "real" for p in (10, 20, 30, 100) for s in ("concat", "right_aligned")})
+FANIN_ARM_KINDS.update({f"merge_random{p}_right_aligned": "real" for p in (10, 20, 30)})
 CACHE_KINDS = ("real", "none", "wrong", "zeroed", "random")
 
 
