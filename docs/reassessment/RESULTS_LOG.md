@@ -21,131 +21,40 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
-## R-063 meankey fill takes almost no attention: 0.008 (Qwen2.5) and 0.015 (Mistral) vs 0.48 / 0.59 for zeros (pre-registered in R-054)
+## R-064 Pre-registration: Wave A, prune each child's cache before the fan-in merge (K = 4, HotpotQA)
 
-**Run:** 2026-12-11, batch 3 step 7, `scripts/attention_mass.py --condition meankey --pct 20 --n 20`, `LAKV_wt\acl-batch3` (commit bb09256, clean).
+**Status: pre-registered 2026-12-11, before any run of any pruned arm and before any K = 4 run on questions 100-499. Code: branch `exp/acl-next` (`LAKV_wt\acl-next`), `lakv/fanin_prune.py`; queue `scripts/run_acl_wave_a.ps1`; analysis `scripts/analyze_wave_a.py`.**
 
-| Model | intact | zeroed | masked | meankey |
-|---|---|---|---|---|
-| Qwen2.5 | 0.132 | 0.479 | 0.000 | **0.008** |
-| Mistral | 0.135 | 0.587 | 0.000 | **0.015** |
+**Question:** the K = 4 drop of right_aligned is on all three models (R-043, R-058, R-061). Does removing low-attention context from each child before merging recover accuracy, and does it depend on the merge geometry?
 
-- **H-M1 supported** on both models: meankey is below both the zeroed and the intact value. Descriptive, n = 20, no test.
-- The filled range is about 19% of the keys. Baselines are the earlier runs of the same script.
-- **Not shown:** any accuracy effect of a meankey fill.
+**Pruning.** Per child, keep the first 8 tokens, plus ceil(p · prompt_len) of the other prompt tokens ranked by the attention the child's own answer tokens pay to them (mean over layers, heads and answer positions, one eager forward pass; the R-038 selector), plus the whole answer region. Kept tokens are re-based contiguously and their keys rotated to the new positions; values are unchanged. `random` keeps the same number of tokens, drawn uniformly (seeded by question and child).
 
----
+**Arms:** `merge_concat` and `merge_right_aligned` (full caches); `merge_pruned{p}_concat`, `merge_pruned{p}_right_aligned`; `merge_random{p}_right_aligned`; `real`, `real@text`, `none`.
 
-## R-062 Experiment C on 2Wiki (Qwen2.5, n=100): top-10% context +6 pp over answer only, p = 0.21, not shown (pre-registered in R-053)
+**Stage 1, choosing p** (Qwen2.5, K = 4, questions 400-499, n = 100; cell `wavea_dev_k4_qwen25`): p ∈ {10, 20, 30}. Rule: the p with the highest accuracy of `merge_pruned{p}_right_aligned`; a tie goes to the smaller p. Stage 2 runs with that p whatever stage 1 shows. Stage 1 numbers are never pooled with stage 2 and are not evidence for the claim.
 
-**Run:** 2026-12-11, batch 3 step 6, cell `deleg2_c_qwen25_2wiki`. Analysis `scripts/analyze_batch3.py deleg2wiki`.
+**Stage 2** (questions 100-399, n = 300, K = 4; cells `wavea_confirm_p{p}_k4_{qwen25,qwen3_8b}`), exact two-sided McNemar throughout, paired bootstrap CIs (10,000, seed 0):
 
-| Arm | EM | Relayed tokens / question | Out of turns |
-|---|---|---|---|
-| none | 24.0 | 0 | 0% |
-| real (answer only) | 41.0 | 40.0 | 0% |
-| real_sinks_only | 42.0 | 46.7 | 0% |
-| real_top10_ctx | 47.0 | 95.1 | 0% |
-| real_prefix | 46.0 | 493.9 | 4% |
-| real@text | 43.0 | 0 | 13% |
+- **Primary (the only confirmatory test), Qwen2.5:** `merge_pruned{p}_right_aligned` vs `merge_right_aligned`, α = 0.05. Supported if the difference is positive and p < 0.05.
+- **Key secondary, Qwen2.5, Holm over these two:** (S1) `merge_pruned{p}_concat` vs `merge_pruned{p}_right_aligned`; (S2) `merge_pruned{p}_concat` vs `merge_concat`. If S1 is significant in favour of concat, pruned concat is reported as the better merge at K = 4.
+- **Specificity condition, Qwen2.5:** a gain is attributed to attention-guided selection only if `merge_pruned{p}_right_aligned` also beats `merge_random{p}_right_aligned` (p < 0.05). If the primary passes and this does not, the claim is "shorter child caches help", not "attention-guided pruning helps".
+- **Secondary cross-model check, Qwen3-8B:** the same four contrasts with the same p, uncorrected, reported as a replication check. Its headroom below text at K = 4 on questions 0-99 was 5 points (Qwen2.5: 14), so a null there is expected to be uninformative.
+- **Descriptive:** pruned arms vs `real@text` and `none`; K = 3 at the same p (questions 100-199, both models; cells `wavea_k3_p{p}_{qwen25,qwen3_8b}`); relayed tokens per question; attention entropy (below).
 
-- **Primary, H-C5 `real_top10_ctx` vs `real`:** +6.0 pp [−2, +14], 11/5 discordant, p = 0.21. **Not shown on 2Wiki** (reading rule of R-053; the point estimate is positive, so not "refuted").
-- **Secondary:** sinks_only vs real +1.0 (p = 1.0); top10 vs prefix +1.0 (p = 1.0); prefix vs real +5.0 (p = 0.38); real@text vs real +2.0 (p = 0.85); real vs none +17.0 (p = 0.0046); top10 vs none +23.0 (p = 0.0001).
-- **Reading:** the whole-prefix arm is also only +5 over answer-only here (HotpotQA: +17), so there was little room for any context splice.
-- **Integrity:** no skipped question, no loops; empty answers only in sessions that ran out of turns.
-- **Limits:** one model, n = 100. Power was 0.24 for a 5-point effect.
+**Attention entropy (descriptive, Qwen2.5, questions 100-149, K = 2, 3, 4):** at the aggregator's last prompt token, per layer and head: entropy of attention over the relayed keys divided by log(number of relayed keys); entropy of the per-child attention shares divided by log K; mass on each child. Merges: concat, right_aligned, and their pruned versions at the chosen p. K = 2 children come from the `paper2-fanin` logs (same questions).
 
----
+**Power (n = 300, Monte Carlo):** at 20% discordance 0.85 for +8 pp and 0.46 for +5 pp; at 26% (right_aligned vs concat at K = 4 on questions 0-99) 0.75 and 0.36. A null is reported as "not shown" with its interval.
 
-## R-061 K = 3 and 4 children on Mistral (HotpotQA, n=100): right_aligned drops 13 pp at K = 4 (Holm p = 0.014) (pre-registered in R-052)
+**Gate:** 10-question smoke (questions 400-409): `merge_concat` = `real`; `merge_pruned100_concat` = `merge_concat` and `merge_pruned100_right_aligned` = `merge_right_aligned` (same generated token ids on every question); every pruned log has the exact kept counts; no skipped question or empty answer.
 
-**Run:** 2026-12-11, batch 3 steps 4–5, cells `p2_fanin_k{3,4}_mistral_n100`. Analysis `scripts/analyze_fanin_order_k.py scaling --model mistral`; K2-vs-K tests recomputed with `lakv.acl_stats`.
+**Disclosures:**
+- Questions 100-299 were scored in the K = 2 cells; none of 100-499 has been run at K = 4. 300-399 are the donor questions of the `wrong` arms: never scored in any matrix result, and Wave A has no donor arm. Questions 438 and 494 are also in the old tuning dev split.
+- Full-cache K = 4 runs exist only for questions 0-99, so reusing 0-299 would save no run time; no overlap with that cohort is used.
+- The selector uses the sender's own attention (information the sender has) and costs one extra forward pass per child; this is not a free method.
+- Qwen3-8B children hit their 128-token cap often at K = 4 (about half of questions on 0-99, R-058).
+- This design separates context dilution from merge geometry. It cannot isolate RoPE position collision.
 
-| Arm | K=2 | K=3 | K=4 |
-|---|---|---|---|
-| real = merge_concat | 31.0 | 31.0 | 19.0 |
-| merge_right_aligned | 39.0 | 34.0 | 26.0 |
-| real@text | 38.0 | 30.0 | 34.0 |
-| none | 27.0 | 27.0 | 27.0 |
-
-- **Primary, H-K5 (right_aligned lower than at K = 2), Holm over K=3, K=4:** K=4 +13.0 pp drop [+5, +22], 17/4, Holm p = 0.014, **supported**. K=3 +5.0 (15/10, p = 0.42), not supported.
-- Text does not drop significantly (K2→K3 p = 0.18, K2→K4 p = 0.48).
-- **Secondary:** right_aligned vs concat: K=3 +3.0 (p = 0.65), K=4 +7.0 (11/4, p = 0.12). Non-inferiority to text at −8 pp: K=3 passes (90% CI [−4, +12]), K=4 does not (90% CI [−15, −1]).
-- At K = 4, right_aligned (26) is at the `none` level (27).
-- **Gates:** merge_concat = real 100/100 at both K; none identical across K.
-
----
-
-## R-060 Fan-in on 2Wiki (n=300): right_aligned +4.3 / +5.0 pp over concat, neither passes Holm; equivalent to text within ±8 pp (pre-registered in R-051)
-
-**Run:** 2026-12-11, batch 3 steps 2–3, cells `p2_fanin_merge_{qwen25,qwen3_8b}_2wiki_n300`. Analysis `scripts/analyze_batch3.py fanin2wiki`.
-
-| Model | none | real (concat) | right_aligned | real@text | Token-limit hits |
-|---|---|---|---|---|---|
-| Qwen2.5 | 22.0 | 26.7 | 31.0 | 34.0 | 0% |
-| Qwen3-8B | 24.7 | 36.0 | 41.0 | 44.0 | 23.7% |
-
-- **Primary, H-F2 right_aligned vs real, Holm over the two models:** Qwen2.5 +4.3 pp [−0.3, +9.0], 32/19, p = 0.092; Qwen3-8B +5.0 pp [+0.7, +9.3], 29/14, p = 0.032, **Holm 0.063**; Qwen2.5 Holm 0.092. **Not supported on either model.** By the reading rule of R-051 the HotpotQA fan-in fix is reported as not replicating on 2Wiki.
-- **H-F3, right_aligned equivalent to text within ±8 pp:** supported on both (90% CI [−6.7, +0.7] and [−7.0, +1.0]).
-- **The fan-in loss itself is present:** text beats concat by +7.3 pp (Qwen2.5, p = 0.0038) and +8.0 pp (Qwen3-8B, p = 0.0049).
-- right_aligned vs none: +9.0 (p = 0.0016), +16.3 (p < 0.0001). concat vs none: +4.7 (p = 0.10), +11.3 (p = 0.0002).
-- **Reading:** the direction matches HotpotQA, the size is about half (HotpotQA: +13.4 and +11.7).
-- **Integrity:** 300 rows per arm, no empty, looping or skipped answers.
-
----
-
-## R-059 relay_scaling rerun, memory-safe (Qwen2.5, Mistral): receiver 4.5–5× faster at 1k tokens, 24–26× at 8k (pre-registered in R-050; replaces R-047)
-
-**Run:** 2026-12-11 00:45, batch 2 step 15, `results/relay_scaling_v2/` in `LAKV_wt\acl-main-upgrades`.
-
-| Model | Length | Cache receiver (s) | Text receiver (s) | Speed-up | Same first token |
-|---|---|---|---|---|---|
-| Qwen2.5 | 1000 | 0.032 | 0.143 | 4.5× | 5/5 |
-| Qwen2.5 | 2000 | 0.035 | 0.256 | 7.4× | 5/5 |
-| Qwen2.5 | 4000 | 0.035 | 0.499 | 14.3× | 5/5 |
-| Qwen2.5 | 8000 | 0.040 | 1.052 | 26.4× | 4/4 |
-| Mistral | 1000 | 0.031 | 0.161 | 5.1× | 5/5 |
-| Mistral | 2000 | 0.031 | 0.279 | 9.0× | 5/5 |
-| Mistral | 4000 | 0.036 | 0.542 | 15.2× | 5/5 |
-| Mistral | 8000 | 0.047 | 1.156 | 24.5× | 5/5 |
-
-- **Validity criteria met:** sdpa; worst peak allocated 15.6 / 16.6 GB (limit 20), reserved 16.2 / 17.0 GB; text time roughly doubles per doubling of length.
-- **Limits:** receiver prefill only (the sender pays about the same as a text receiver once); one GPU, sequential receivers, bf16, one prompt.
-
----
-
-## R-058 K = 3 and 4 children on Qwen3-8B (HotpotQA, n=100): right_aligned drops 14 pp at K = 4 (Holm p = 0.0052); the drop is model-general (pre-registered in R-049)
-
-**Run:** 2026-12-10/11, batch 2 steps 13–14, cells `p2_fanin_k{3,4}_qwen3_8b_n100` in `LAKV_wt\acl-main-upgrades`.
-
-| Arm | K=2 | K=3 | K=4 |
-|---|---|---|---|
-| real = merge_concat | 53.0 | 55.0 | 35.0 |
-| merge_right_aligned | 62.0 | 56.0 | 48.0 |
-| real@text | 61.0 | 59.0 | 53.0 |
-| none | 24.0 | 24.0 | 24.0 |
-
-- **Primary, H-K3 (right_aligned at K=4 lower than at K=2):** +14.0 pp drop [+6, +22], 17/3, Holm p = 0.0052, **supported**. K=3 +6.0 (p = 0.24).
-- Text also drops at K=4 (+8.0, 10/2, p = 0.039, Holm 0.077), so part of the loss may be the task getting harder to split, not only the cache.
-- **Secondary:** right_aligned vs concat: K=3 +1.0 (p = 1.0), K=4 +13.0 (18/5, p = 0.011). Non-inferiority to text at −8 pp: not shown at K=3 (90% CI [−11, +5]) or K=4 ([−12, +2]).
-- **Decision rule of R-049/R-052:** significant at K=4 on Qwen3-8B (here) and Mistral (R-061), and post hoc on Qwen2.5 → **the K=4 drop is model-general**. K=3 is not significant on the two confirmatory models.
-- **Gates:** merge_concat = real 100/100; none identical across K.
-
----
-
-## R-057 Experiment C replication (Mistral, Qwen3-8B, n=100): top-10% context +7 / +6 pp over answer only, Holm p = 0.13, not replicated (pre-registered in R-048)
-
-**Run:** 2026-12-10, batch 2 step 12, cells `deleg2_c_{mistral,qwen3_8b}_hotpot`. Analysis `scripts/analyze_delegation_context.py c`.
-
-| Model | none | real | sinks_only | top10_ctx | prefix |
-|---|---|---|---|---|---|
-| Mistral | 17.0 | 34.0 | 32.0 | 41.0 | 43.0 |
-| Qwen3-8B | 19.0 | 64.0 | 66.0 | 70.0 | 69.0 |
-
-- **Primary, H-C3 top10_ctx vs real, Holm over the two models:** Mistral +7.0 [+1, +13], 9/2, p = 0.065; Qwen3-8B +6.0 [+1, +12], 7/1, p = 0.070; **Holm 0.13. Not replicated** by the pre-registered rule. R-055 is the fresh-question test.
-- **sinks_only vs real:** −2.0 (Mistral, p = 0.75), +2.0 (Qwen3-8B, p = 0.50). The +8 seen on Qwen2.5 (R-044) does not appear on either model.
-- **top10_ctx vs prefix:** Mistral −2.0 (p = 0.63), Qwen3-8B +1.0 (p = 1.0), with 74 / 62 relayed tokens against 328 / 305.
-- Mistral prefix vs real +9.0 (p = 0.012, not in the primary family).
+**Limits:** one dataset, one seed, one primary model.
 
 ---
 
