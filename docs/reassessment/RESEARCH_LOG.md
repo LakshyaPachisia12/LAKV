@@ -11,7 +11,7 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 - Two sessions logged batches 2 and 3 at the same time. The second set (commit 295a966) is removed; the first (18f0920) is the record. The numbers agreed.
 - Backups checked by hash: batch 3, 52 of 52 files match; batch 2, the one unmatched file was being written by the running confirm run.
-- Wave A (prune children before the fan-in merge, K = 4) pre-registered as R-064, to be built on `exp/acl-next`.
+- Wave A (prune children before the fan-in merge, K = 4) pre-registered as R-064; built on `exp/acl-next` (commit 4887a13, CPU suite 2205 passed, queue dry run clean). Not yet run on GPU.
 
 ---
 
