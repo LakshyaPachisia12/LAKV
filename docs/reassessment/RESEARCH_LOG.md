@@ -823,3 +823,17 @@ match KVComm exactly. It is not built: it would need a tiny extra payload
 - Checked the junk: random answers are junk tokens; zeroed answers look like none. Four random rows read.
 - Queue is empty now (DONE). GPU showed 79% at 04:11, so something else is using it (not this queue). I started nothing.
 - Experiment Google Doc row added for this cell.
+
+## 11 Dec 2026 - batches 2 and 3 analysed and logged (R-057 to R-063); confirm run started
+
+- Batch 3 finished 08:54, all 7 steps OK. 52 of 52 result and log files match their backup in `LAKV_backup\acl_batch3_20261210_2011` by hash.
+  Batch 2: the one unmatched file was being written by the running confirm run.
+- `run_acl_confirm.ps1` (R-055) started 08:54:57. `exp/acl-batch3` is not merged; wait for the confirm run to finish.
+- What held: right_aligned drops at K=4 on all three models (R-058, R-061); right_aligned is equivalent to text on 2Wiki at K=2 (R-060);
+  meankey takes almost no attention (R-063); timing rerun is valid (R-059).
+- What did not: right_aligned over concat on 2Wiki fails Holm on both models (+4.3, +5.0; R-060). Top-10% context over answer-only is not
+  replicated on Mistral or Qwen3-8B (Holm 0.13, R-057) and not shown on 2Wiki (R-062).
+- Consequence for the paper: "right-alignment fixes K=2" is established on HotpotQA, directional on 2Wiki. The top-10% splice result is
+  established on Qwen2.5 + HotpotQA only until R-055 reports.
+- Consequence for planning: right_aligned vs concat is not significant at K=3 on any of the three models (R-043, R-058, R-061), so K=3 has
+  no gap for a pruning method to close relative to concat; K=4 is the cell with room.
