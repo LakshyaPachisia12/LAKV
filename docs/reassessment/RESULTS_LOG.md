@@ -21,6 +21,48 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-065 Pre-registration: Wave C, tasks without retrieval (GSM8K math, MMLU-Pro 10-way multiple choice)
+
+**Status: pre-registered 2026-12-11, before any Wave C run. Code: branch `exp/acl-wave-c` (`LAKV_wt\acl-wave-c`, commit 976221c); queue `scripts/run_acl_wave_c.ps1`; verifier `scripts/verify_wave_c.py`. No analysis script yet: it must implement exactly the tests below.**
+
+**Question:** the chain and fan-in results so far are all retrieval QA, where the relay carries evidence the receiver cannot see. Do they hold on tasks with no passages, where every chain agent sees the whole question and the relay carries only another agent's reasoning?
+
+**Datasets.**
+- GSM8K test, questions 0-299 (donors 300-399). Exact match on the number.
+- MMLU-Pro test, only items with exactly 10 options (9,981 of 12,032), in question_id order then shuffled once (seed 20261211; the raw split is sorted by category). Questions 0-299 (donors 300-399). Exact match on the letter A-J; an output with no readable letter is wrong. Chance is 10%.
+
+**Models and settings.** Qwen2.5-7B (template v2_neutral_c) and Qwen3-8B (v2_neutral_b, thinking off), protocol v2, greedy, every agent 512 new tokens. Templates are the HotpotQA-tuned frozen ones; the GSM8K and MMLU-Pro prompt texts were not tuned.
+
+**Statistics.** Exact two-sided McNemar on paired questions, paired bootstrap CIs (10,000, seed 0). Equivalence is the margin fixed on 7 Dec (A2): the 90% paired bootstrap CI lies inside ±5 points.
+
+**Part 1, content-matched chain** (`b1_{gsm8k,mmlupro}_{qwen25,qwen3_8b}_n300`; arms real, real@text, wrong, wrong@text).
+- **Primary, 4 cells:** real (cache) vs real@text are equivalent within ±5 points. Each of the four model x dataset cells is reported separately; the claim "same answers through either channel on non-retrieval tasks" needs all four.
+- **Secondary:** wrong vs wrong@text, same equivalence test. real vs wrong on each channel (McNemar, Holm over the two channels within a cell).
+- A wrong arm's question with no donor within 5% in both channels is left out of every comparison that involves a wrong arm; the count is reported. If more than 25% of a cell's questions have no donor, its wrong-arm results are descriptive only.
+- **Ceiling:** if real is above 90% in a cell, equivalence there is reported with that caveat (little room to differ). Per-question agreement between the two channels is reported alongside.
+
+**Part 2, zero-key check on GSM8K** (`c1_gsm8k_{intact,zeroed10,masked10}_{qwen25,qwen3_8b}_n100`; questions 0-99; the last 10% of the relayed cache zero-filled at every hop, with or without an attention mask over those slots; intact and none for reference).
+- **Primary, Qwen2.5:** masked10 beats zeroed10 (McNemar, alpha 0.05). On HotpotQA, 10% zeroed fell to the no-cache level and masking did not (R-030).
+- **Prediction, Qwen3-8B (QK-norm, R-032):** zeroed10 ≈ masked10. Reported with the CI; n=100 is too small to promise equivalence at ±5.
+- A null on Qwen2.5 is possible without contradicting R-030: here the receiver can solve the problem from the question alone, so damage to the relay may matter less. intact vs none says how much the relay matters at all, and is reported first.
+
+**Part 3, fan-in on MMLU-Pro** (`p2_fanin_mmlupro_{qwen25,qwen3_8b}_n300`; arms real, merge_right_aligned, real@text, none). Child 0 gets the stem and options A-E, child 1 the stem and F-J; the aggregator gets the stem only.
+- **Primary, Holm over the two models:** merge_right_aligned > real, as on HotpotQA (R-035 and the Qwen2.5 n=300 cell).
+- **Secondary:** merge_right_aligned vs real@text, and real vs real@text.
+- **Descriptive:** every arm vs none; accuracy split by which half holds the gold letter (A-E or F-J). Under plain concatenation child 1 sits nearer the aggregator, so a recency effect predicts real does better on F-J gold than on A-E gold, and right-aligned narrows that gap. The share of each predicted letter is reported too.
+
+**Gate (10 questions each, 400-409, Qwen2.5):** content-matched real and real@text on both datasets, zeroed and masked on GSM8K, and the fan-in with an added merge_concat arm. Must hold: no skipped question; merge_concat gives the real arm's token ids on 10/10; child 0 reads A-E, child 1 F-J, the aggregator no options; the cache is damaged on every zeroed/masked question; an answer is parsed on at least 80% of intact outputs; token-limit hits at most 50%; real at least 3/10 (GSM8K) and 2/10 (MMLU-Pro).
+
+**Disclosures:**
+- Scoring fix made while building this: GSM8K gold answers with thousands separators ("2,125") could never match. 4 of questions 0-299 are affected (146, 201, 230, 249), none of questions 0-99.
+- The MMLU-Pro prompts (chain, child, aggregator) were written for this wave and tried only on a tiny random-weight model.
+- The smoke gate runs no wrong arm (it needs the 100-question donor pool); that path is tested on CPU only.
+- Wave C has no run-time measurements yet; the queue's hour estimates are guesses.
+
+**Limits:** two models, one seed, one fan-in split (by option letter, so each child sees half the answers: a different kind of split from the passage split).
+
+---
+
 ## R-064 Pre-registration: Wave A, prune each child's cache before the fan-in merge (K = 4, HotpotQA)
 
 **Status: pre-registered 2026-12-11, before any run of any pruned arm and before any K = 4 run on questions 100-499. Code: branch `exp/acl-next` (`LAKV_wt\acl-next`), `lakv/fanin_prune.py`; queue `scripts/run_acl_wave_a.ps1`; analysis `scripts/analyze_wave_a.py`.**

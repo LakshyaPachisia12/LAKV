@@ -831,3 +831,12 @@ match KVComm exactly. It is not built: it would need a tiny extra payload
 - Checked the junk: random answers are junk tokens; zeroed answers look like none. Four random rows read.
 - Queue is empty now (DONE). GPU showed 79% at 04:11, so something else is using it (not this queue). I started nothing.
 - Experiment Google Doc row added for this cell.
+
+## 11 Dec 2026 - Wave C built and pre-registered (R-065): GSM8K and MMLU-Pro
+
+- Branch `exp/acl-wave-c` (worktree `LAKV_wt\acl-wave-c`, cut from `exp/acl-next`), commit 976221c. CPU only; nothing launched. `acl-next`, `acl-main-upgrades` and the GPU were not touched while R-055 and Wave A run.
+- Cells: content-matched chain on both datasets x Qwen2.5 and Qwen3-8B (n=300); zero-key check on GSM8K (n=100, intact / 10% zeroed / 10% masked); fan-in on MMLU-Pro (n=300, children split the options A-E / F-J).
+- Choices I made that the request did not fix: 512 tokens for MMLU-Pro too; "C1 zero-key check" = the 10% dose of the C1 curve, with and without the mask; MMLU-Pro restricted to 10-option items and shuffled with a fixed seed.
+- Found and fixed: GSM8K gold answers with commas could never score (4 of questions 0-299).
+- Tests: full suite 2,276 passed and 1 failed (a test that lists every prompt set); updated, and it passes. Queue dry run clean. The smoke gate was rehearsed end to end on a tiny CPU model: structural checks pass.
+- To run after Wave A (user runs it): `scripts/run_acl_wave_c.ps1 -WaitForPid <Wave A queue pid>`; about 28 h estimated, `-StopAfter 5` for the GSM8K half.
