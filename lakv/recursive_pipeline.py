@@ -624,8 +624,13 @@ class RecursiveKVPipeline:
             merged_layers.append((torch.cat(ks, dim=2), torch.cat(vs, dim=2)))
         return tuple(merged_layers)
 
-    def _get_rope_theta(self) -> float:
-        """The theta used to shift cached keys, which needs unscaled RoPE."""
+    def _get_rope_theta(self):
+        """What _rope_shift_k needs to shift cached keys: theta for unscaled RoPE, the model's own inverse frequencies
+        for llama3 RoPE. Any other scaled type is refused."""
+        config = self.model.config
+        rope = getattr(config, "rope_parameters", None) or getattr(config, "rope_scaling", None) or {}
+        if rope.get("rope_type", rope.get("type")) == "llama3":
+            return self.model.model.rotary_emb.inv_freq.detach().float()
         require_unscaled_rope(self.model.config)
         if hasattr(self.model.config, 'rope_theta'):
             return self.model.config.rope_theta

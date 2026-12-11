@@ -1,4 +1,5 @@
-"""llama3 RoPE (Llama-3.1): the D3 relay is right on the generate() path, and shifting cached keys is refused.
+"""llama3 RoPE (Llama-3.1): the D3 relay is right on the generate() path; the fan-in merge shifts cached keys with the
+model's own frequencies, and the other places that shift keys refuse it.
 
 A tiny random Llama on CPU. Its RoPE settings are the ones published for Llama-3.1, except for a smaller
 original_max_position_embeddings. The real config was not checked: the repo is gated."""
@@ -18,7 +19,7 @@ from arm_parity_fakes import STOP_IDS, VOCAB, RoundTripTokenizer, fake_question 
 from harness.arm_parity import (HopCaches, cache_difference, force_stop_at_step,  # noqa: E402
                                 teacher_forced_cache)
 from harness.condition_runner import FixedBudgetEvaluator  # noqa: E402
-from lakv.anchor_table import require_unscaled_rope  # noqa: E402
+from lakv.anchor_table import AnchorTable, require_unscaled_rope  # noqa: E402
 from lakv.pipeline import LAKVPipeline  # noqa: E402
 from lakv.protocol import relayed_turn_ids, resolve_switches  # noqa: E402
 from lakv.recursive_pipeline import RecursiveKVPipeline  # noqa: E402
@@ -120,9 +121,33 @@ def test_require_unscaled_rope():
             require_unscaled_rope(config)
 
 
-@pytest.mark.parametrize("layout", [RecursiveKVPipeline, RLMKVSession, LAKVPipeline],
-                         ids=["fanin", "delegation", "chain_offset_correction"])
-def test_every_place_that_shifts_cached_keys_refuses_llama3(layout):
+def _keys_at(model, ids, start):
+    positions = torch.arange(start, start + ids.shape[1]).unsqueeze(0)
+    with torch.no_grad():
+        out = model(input_ids=ids, position_ids=positions, use_cache=True)
+    return [layer.keys for layer in out.past_key_values.layers]
+
+
+@pytest.mark.parametrize("shift", [1, 7, 300, -5])
+def test_fanin_key_shift_equals_computing_the_keys_at_the_shifted_positions(shift):
+    """What the fan-in merge relies on, with llama3 frequencies: shifting cached keys = running at the new positions."""
+    model = make_tiny_llama()
+    ids = torch.randint(3, VOCAB - 3, (1, 11), generator=torch.Generator().manual_seed(1))
+    freqs = RecursiveKVPipeline._get_rope_theta(SimpleNamespace(model=model))
+    for cached, direct in zip(_keys_at(model, ids, 10), _keys_at(model, ids, 10 + shift)):
+        assert torch.allclose(AnchorTable._rope_shift_k(cached, shift=shift, theta=freqs), direct, atol=TOLERANCE)
+
+
+def test_shifting_llama3_keys_from_theta_alone_would_be_wrong():
+    model = make_tiny_llama()
+    ids = torch.randint(3, VOCAB - 3, (1, 11), generator=torch.Generator().manual_seed(1))
+    cached, direct = _keys_at(model, ids, 10)[0], _keys_at(model, ids, 310)[0]
+    wrong = AnchorTable._rope_shift_k(cached, shift=300, theta=LLAMA3_ROPE["rope_theta"])
+    assert not torch.allclose(wrong, direct, atol=1e-3)
+
+
+@pytest.mark.parametrize("layout", [RLMKVSession, LAKVPipeline], ids=["delegation", "chain_offset_correction"])
+def test_the_other_places_that_shift_cached_keys_still_refuse_llama3(layout):
     fake = SimpleNamespace(model=make_tiny_llama())
     with pytest.raises(NotImplementedError, match="scaled RoPE"):
         layout._get_rope_theta(fake)

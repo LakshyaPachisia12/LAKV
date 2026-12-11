@@ -37,11 +37,11 @@ CHAIN_GENERATIONS = 3    # Reasoner, Verifier, Finalizer
 
 # ── assumptions (not measured) ──────────────────────────────────────────────────────────────────────────────────
 # Parameters in billions. Decode is memory-bound, so time per token is taken as proportional to the weights.
-MODEL_PARAMS_B = {"qwen25": 7.6, "llama31": 8.0, "mistral": 7.25, "qwen3_4b": 4.0, "qwen3_8b": 8.2}
+MODEL_PARAMS_B = {"qwen25": 7.6, "llama31": 8.0, "qwen25_14b": 14.7, "mistral": 7.25, "qwen3_4b": 4.0, "qwen3_8b": 8.2}
 REFERENCE_PARAMS_B = 7.6  # Qwen2.5-7B, the model of the smoke run
 
 # Speed of each machine relative to the 4090 (1.0). Machine B's GPU is not decided yet.
-MACHINE_SPEED = {"A": 1.0, "B": 1.0}
+MACHINE_SPEED = {"A": 1.0, "B": 1.0, "C": 1.0}   # C (Modal): assumed 4090 speed, not measured
 
 # Generation calls per question of one delegation session, by arm kind: mean root turns + mean llm_query calls,
 # from the pre-v2 RLM+KV runs (CLAUDE.md legacy finding 18, run_20260916_203322). Not measured under protocol v2.

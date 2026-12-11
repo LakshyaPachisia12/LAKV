@@ -402,8 +402,10 @@ class AnchorTable:
     def _rope_shift_k(k: torch.Tensor, shift: int, theta: float = 1_000_000.0) -> torch.Tensor:
         """Apply a constant RoPE shift to key tensor along the rotary dimension.
 
-        Only correct for unscaled RoPE: the frequencies come from theta alone. Every caller gets theta from a
-        _get_rope_theta method, which calls require_unscaled_rope first."""
+        `theta` is either the RoPE base (unscaled RoPE: the frequencies come from theta alone) or, as a tensor, the
+        model's own inverse frequencies (llama3 RoPE, whose rescaled frequencies do not depend on the position, so a
+        constant shift is still a rotation). Every caller gets it from a _get_rope_theta method, which refuses every
+        RoPE type it cannot supply the right frequencies for."""
         if shift == 0:
             return k
         d = k.shape[-1]
@@ -412,7 +414,12 @@ class AnchorTable:
 
         kf = k.float()
         half = d // 2
-        inv_freq = 1.0 / (theta ** (torch.arange(0, half, device=k.device, dtype=torch.float32) / half))
+        if isinstance(theta, torch.Tensor):
+            if theta.numel() != half:
+                raise ValueError(f"got {theta.numel()} RoPE frequencies for a head of size {d}")
+            inv_freq = theta.to(device=k.device, dtype=torch.float32)
+        else:
+            inv_freq = 1.0 / (theta ** (torch.arange(0, half, device=k.device, dtype=torch.float32) / half))
         angle = float(shift) * inv_freq
         cos = torch.cos(angle).view(1, 1, 1, half)
         sin = torch.sin(angle).view(1, 1, 1, half)

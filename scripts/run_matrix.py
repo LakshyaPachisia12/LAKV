@@ -138,11 +138,25 @@ def settings_relay(cell, relay):
     return relay
 
 
+def cell_question_ids(cell):
+    """The cell's questions: n consecutive test questions starting at `offset` (default 0, the first n)."""
+    ids = get_question_ids(cell["dataset"], "test")
+    offset = cell.get("offset", 0)
+    if offset:
+        ids = ids[offset:offset + cell["n"]]
+        if len(ids) != cell["n"]:
+            raise ValueError(f"{cell['id']}: offset {offset} + n {cell['n']} runs past the end of the test questions")
+        return ids
+    return ids[:cell["n"]]
+
+
 def run_cell(cell, model_name, smoke, dry_run):
     """Run every arm of a cell. Returns the arms that the harness cannot run."""
     blocked = []
     finished_params = []
-    question_ids = get_question_ids(cell["dataset"], "test")[:cell["n"]]
+    question_ids = cell_question_ids(cell)
+    if cell.get("offset"):
+        print(f"  questions {question_ids[0]}-{question_ids[-1]} (offset {cell['offset']}, n {cell['n']})")
     if smoke:
         question_ids = question_ids[:SMOKE_N]
     folder = os.path.join("results", "matrix_smoke" if smoke else "matrix", cell["id"])

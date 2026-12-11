@@ -1,0 +1,14 @@
+{
+  "text": {
+    "prompt_template": "v2_neutral_c",
+    "max_new_tokens": 512,
+    "few_shot": 0,
+    "_note": "not tuned: inherited by decision on 2026-12-11 (RESULTS_LOG R-056), before any run of this model"
+  },
+  "cache": {
+    "prompt_template": "v2_neutral_c",
+    "max_new_tokens": 512,
+    "few_shot": 0,
+    "_note": "not tuned: inherited by decision on 2026-12-11 (RESULTS_LOG R-056), before any run of this model"
+  }
+}

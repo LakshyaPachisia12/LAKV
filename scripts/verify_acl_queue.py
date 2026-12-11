@@ -144,10 +144,15 @@ def smoke_fanin_order(n):
         print("  note  no finished right_aligned log in paper2-fanin: agreement check skipped (the analysis step does it at n=300)")
 
 
-def smoke_delegation_c(n, model_name=QWEN25, dataset="hotpotqa", arms=("real_sinks_only", "real_top10_ctx")):
+def smoke_delegation_c(n, model_name=QWEN25, dataset="hotpotqa", arms=("real_sinks_only", "real_top10_ctx"), first_qid=None):
+    """first_qid: check the log rows of questions first_qid .. first_qid+n-1 (a cell with an offset), not the n lowest."""
     print(f"delegation C ({model_name}, {dataset}, arms {list(arms)})")
     for arm in arms:
-        rows = first_n(log_rows(ROOT, model_name, "delegation_v2", arm, dataset=dataset), n)
+        rows = log_rows(ROOT, model_name, "delegation_v2", arm, dataset=dataset)
+        if first_qid is None:
+            rows = first_n(rows, n)
+        elif rows is not None:
+            rows = {q: rows[q] for q in range(first_qid, first_qid + n) if q in rows}
         if not row_hygiene(f"{arm} ({model_name.split('/')[-1]})", rows, n, delegation=True):
             continue
         if arm not in ("real_sinks_only", "real_top10_ctx"):
@@ -191,6 +196,9 @@ def verify_rows(cell_id, n=None, smoke=False):
         rows = read_jsonl(folder / (arm.replace("@", "_") + ".jsonl"))
         qids = {r["qid"] for r in rows} if rows else set()
         check(len(qids) == want, f"{arm}: {len(qids)} unique qids (want {want})")
+        offset = cell.get("offset", 0)
+        if offset and not smoke:
+            check(qids == set(range(offset, offset + want)), f"{arm}: qids are exactly {offset}-{offset + want - 1}")
         none_correct = [r["qid"] for r in (rows or []) if r.get("correct") is None]
         check(not none_correct, f"{arm}: every row is scored  {none_correct[:5]}")
 
@@ -230,6 +238,18 @@ def verify_scaling(model, subdir="relay_scaling"):
           "all receiver times are finite")
 
 
+def smoke_confirm(n):
+    """The gate of the confirmatory run (R-055): the smoke rows are questions offset .. offset+n-1, and the splices are exact."""
+    cell = matrix_cells()["deleg2_c_confirm_mistral"]
+    offset = cell["offset"]
+    verify_rows(cell["id"], n, smoke=True)
+    folder = ROOT / "results" / "matrix_smoke" / cell["id"]
+    for arm in cell["arms"]:
+        qids = sorted(r["qid"] for r in (read_jsonl(folder / f"{arm}.jsonl") or []))
+        check(qids == list(range(offset, offset + n)), f"{arm}: smoke qids are exactly {offset}-{offset + n - 1} (got {qids[:3]}...)")
+    smoke_delegation_c(n, MISTRAL, "hotpotqa", tuple(cell["arms"]), first_qid=offset)
+
+
 def verify_meankey(model):
     path = ROOT / "results" / "attention_mass" / f"{model}_hotpotqa_meankey20.summary.json"
     check(path.exists(), f"{path.relative_to(ROOT)} exists")
@@ -240,9 +260,10 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("smoke")
     s.add_argument("--n", type=int, default=10)
-    s.add_argument("--set", choices=["a", "b", "c"], default="a",
+    s.add_argument("--set", choices=["a", "b", "c", "d"], default="a",
                    help="a: the first gate (Qwen2.5 order / K=3 / C). b: Mistral and Qwen3-8B C, Qwen3-8B K=3 and K=4. "
-                        "c (batch 3): Qwen2.5 2Wiki fan-in, Mistral K=3, Qwen2.5 2Wiki delegation C")
+                        "c (batch 3): Qwen2.5 2Wiki fan-in, Mistral K=3, Qwen2.5 2Wiki delegation C. "
+                        "d: the confirmatory delegation run, Mistral questions 100-109")
     c = sub.add_parser("cell")
     c.add_argument("cell_id")
     t = sub.add_parser("trunc")
@@ -265,6 +286,8 @@ def main():
         smoke_fanin_2wiki(args.n, QWEN25)
         smoke_fanin_k(args.n, MISTRAL, 3)
         smoke_delegation_c(args.n, QWEN25, "2wiki", ("real", "real_sinks_only", "real_top10_ctx", "real_prefix", "none"))
+    elif args.cmd == "smoke" and args.set == "d":
+        smoke_confirm(args.n)
     elif args.cmd == "smoke":
         smoke_cells(args.n)
         smoke_fanin_k(args.n, QWEN25, 3)

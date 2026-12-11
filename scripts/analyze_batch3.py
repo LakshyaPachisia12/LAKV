@@ -92,13 +92,44 @@ def analyse_deleg(args):
     print("\nReading rule (pre-registered, R-053): real_top10_ctx vs real is the only confirmatory test; not significant = 'not shown on 2Wiki'.")
 
 
+def gold_group(titles, gold_titles):
+    """child0_only / child1_only / both, for two round-robin children (passage i goes to child i % 2); None if no gold title is found."""
+    held = {i % 2 for i, t in enumerate(titles) if t in set(gold_titles)}
+    if not held:
+        return None
+    return "both" if len(held) == 2 else f"child{held.pop()}_only"
+
+
+def analyse_gold(args):
+    """Descriptive subgroup table for R-051: accuracy by which child holds the gold passages."""
+    from datasets import load_dataset
+    ds = load_dataset("framolfese/2WikiMultihopQA")["validation"]
+    arms = ("real", "merge_right_aligned", "real@text", "none")
+    print(f"{'model':<12}{'gold held by':<14}{'n':>5}{'concat':>9}{'right-al':>10}{'text':>8}{'none':>8}   right_aligned - concat")
+    for key, (_, label) in MODELS.items():
+        data = {arm: outcomes(args.new_root, f"p2_fanin_merge_{key}_2wiki_n300", arm) for arm in arms}
+        if any(v is None for v in data.values()):
+            print(f"{label}: not complete")
+            continue
+        qids = sorted(set.intersection(*[set(v) for v in data.values()]))
+        groups = {q: gold_group(ds[q]["context"]["title"], ds[q]["supporting_facts"]["title"]) for q in qids}
+        for g in ("child0_only", "child1_only", "both"):
+            sub = [q for q in qids if groups[q] == g]
+            if not sub:
+                continue
+            acc = [100 * np.mean([data[a][q] for q in sub]) for a in arms]
+            c = compare_paired(data["merge_right_aligned"], data["real"], seed=args.seed, qids=sub)
+            print(f"{label:<12}{g:<14}{len(sub):>5}{acc[0]:>9.1f}{acc[1]:>10.1f}{acc[2]:>8.1f}{acc[3]:>8.1f}   "
+                  f"{100 * c.diff:+.1f}pp  CI [{100 * c.ci95[0]:+.1f}, {100 * c.ci95[1]:+.1f}]  {c.a_only}/{c.b_only}  p={c.p_mcnemar:.3f}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=["fanin2wiki", "deleg2wiki"])
+    ap.add_argument("what", choices=["fanin2wiki", "deleg2wiki", "gold2wiki"])
     ap.add_argument("--new_root", default=str(ROOT))
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
-    (analyse_fanin if args.what == "fanin2wiki" else analyse_deleg)(args)
+    {"fanin2wiki": analyse_fanin, "deleg2wiki": analyse_deleg, "gold2wiki": analyse_gold}[args.what](args)
 
 
 if __name__ == "__main__":

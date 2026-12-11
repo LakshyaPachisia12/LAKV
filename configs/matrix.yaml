@@ -24,10 +24,12 @@
 machines:
   A: "college RTX 4090 (24 GB)"
   B: "new GPU system (TBD - fill in model and memory)"
+  C: "Modal cloud GPU (scripts/modal_runner.py): L40S 48 GB for 8B, A100 80 GB for 14B"
 
 models:
   qwen25: {name: Qwen/Qwen2.5-7B-Instruct, machine: A}
-  llama31: {name: meta-llama/Llama-3.1-8B-Instruct, machine: A}
+  llama31: {name: meta-llama/Llama-3.1-8B-Instruct, machine: C}   # moved from A on 11 Dec: nothing had been run
+  qwen25_14b: {name: Qwen/Qwen2.5-14B-Instruct, machine: C}
   mistral: {name: mistralai/Mistral-7B-Instruct-v0.3, machine: B}
   qwen3_4b: {name: Qwen/Qwen3-4B, machine: A}
   qwen3_8b: {name: Qwen/Qwen3-8B, machine: B}
@@ -39,7 +41,7 @@ models:
 tuning:
   - {model: qwen25, mode: full, est_hours: 6.9}
   - {model: mistral, mode: full, est_hours: 6.6}
-  - {model: llama31, mode: light, inherit: qwen25, est_hours: 1.6}
+  # llama31 is not tuned (R-056): it inherits fixed settings, see configs/frozen/.
   - {model: qwen3_4b, mode: light, inherit: qwen25, est_hours: 0.8}
   - {model: qwen3_8b, mode: light, inherit: mistral, est_hours: 1.6}
 
@@ -113,6 +115,9 @@ cells:
   # Same arms and splice code on two more models (RESULTS_LOG.md R-048): does the top-10% context result replicate?
   - {id: deleg2_c_mistral_hotpot, tier: 3, model: mistral, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: [real_sinks_only, real_top10_ctx], est_hours: 0.8}
   - {id: deleg2_c_qwen3_8b_hotpot, tier: 3, model: qwen3_8b, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: [real_sinks_only, real_top10_ctx], est_hours: 0.5}
+  # Confirmatory test (RESULTS_LOG.md R-055): real_top10_ctx vs real on FRESH questions 100-299, never used by delegation v2.
+  - {id: deleg2_c_confirm_mistral, tier: 3, model: mistral, layout: delegation_v2, dataset: hotpotqa, n: 200, offset: 100, arms: [real, real_top10_ctx, real_prefix, none], est_hours: 3.5}
+  - {id: deleg2_c_confirm_qwen3_8b, tier: 3, model: qwen3_8b, layout: delegation_v2, dataset: hotpotqa, n: 200, offset: 100, arms: [real, real_top10_ctx, real_prefix, none], est_hours: 1.0}
   - {id: deleg2_n5a_qwen25_hotpot, tier: 3, model: qwen25, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: [real_context], est_hours: 0.5}
   - {id: deleg2_n5a_mistral_hotpot, tier: 3, model: mistral, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: [real_context], est_hours: 0.5}
   - {id: deleg2_n5a_qwen3_8b_hotpot, tier: 3, model: qwen3_8b, layout: delegation_v2, dataset: hotpotqa, n: 100, arms: [real_context], est_hours: 0.5}
@@ -176,6 +181,14 @@ cells:
   - {id: p2_fanin_k4_mistral_n100, tier: 4, model: mistral, layout: fanin, dataset: hotpotqa, n: 100, arms: [real, merge_concat, merge_right_aligned, real@text, none], est_hours: 1.4, overrides: {n_children: 4}}
   - {id: deleg2_c_qwen25_2wiki, tier: 3, model: qwen25, layout: delegation_v2, dataset: 2wiki, n: 100, arms: [real, real_sinks_only, real_top10_ctx, real_prefix, real@text, none], est_hours: 0.5}
   - {id: p2_fanin_merge_qwen25, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 100, arms: [real, merge_concat, real@text, merge_right_aligned, merge_reencode, merge_reencode_evidence, merge_bias_b1, merge_bias_b2, merge_bias_b4], est_hours: 1.5}
+
+  # ---------- Cloud cells (machine C, RESULTS_LOG.md R-056): a fourth model family and a larger model ----------
+  # No dev grid: both models inherit v2_neutral_c with max_new_tokens 512 (configs/frozen/), fixed before any run.
+  # Same arms as the three finished models' b1_* and p2_fanin_merge_*_n300 cells. est_hours are rough guesses.
+  - {id: b1_llama31_hotpot, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 3.5, overrides: {content_matched: true}}
+  - {id: p2_fanin_merge_llama31_n300, tier: 4, model: llama31, layout: fanin, dataset: hotpotqa, n: 300, arms: [real, merge_concat, merge_right_aligned, merge_reencode, real@text], est_hours: 3.5}
+  - {id: b1_qwen25_14b_hotpot, tier: 4, model: qwen25_14b, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 5.0, overrides: {content_matched: true}}
+  - {id: p2_fanin_merge_qwen25_14b_n300, tier: 4, model: qwen25_14b, layout: fanin, dataset: hotpotqa, n: 300, arms: [real, merge_concat, merge_right_aligned, merge_reencode, real@text], est_hours: 5.0}
 
 # Grid sweeps live in configs/grids/ (C1 dose curve, C2 graded need).
 grids:
