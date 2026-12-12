@@ -118,6 +118,10 @@ FANIN_ARM_KINDS = {
     # ACL order-swap arms (R-033): replay of the saved children, reversed
     "merge_concat_rev": "real",
     "merge_right_aligned_rev": "real",
+    # KIVI fan-in arms (R-067): the same replay, plus quantizing each child
+    "merge_concat_kivi": "real",
+    "merge_right_aligned_kivi": "real",
+    "merge_right_aligned_kivi_rev": "real",
     # X4 delegation arm: a real session, the splice is longer (the child's prompt too)
     "real_prefix": "real",
     # N5a delegation arm: a real session, splice = the child's prompt region without its answer

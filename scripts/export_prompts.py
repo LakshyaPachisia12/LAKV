@@ -55,6 +55,7 @@ FACTS_KEY = {"real": "real", "none": "none", "wrong": "wrong", "zeroed": "zeroed
              "merge_reencode_evidence": "real", "merge_bias_b1": "real", "merge_bias_b2": "real",
              "merge_bias_b4": "real", "merge_left_aligned": "real", "merge_right_gap500": "real",
              "merge_right_gap1000": "real", "merge_concat_rev": "real", "merge_right_aligned_rev": "real",
+             "merge_concat_kivi": "real", "merge_right_aligned_kivi": "real", "merge_right_aligned_kivi_rev": "real",
              # X4 delegation arms: the real sub-call's content reaches the root in both
              "real_prefix": "real", "real_context": "real", "real_sinks_only": "real", "real_top10_ctx": "real", "real_bare@text": "text_real"}
 
@@ -231,6 +232,9 @@ FANIN_RELAY = {
     "merge_right_gap1000": "both children's real caches (replayed), right-aligned, then both moved 1000 positions further from the aggregator",
     "merge_concat_rev": "both children's real caches (replayed), concatenated in the REVERSE order (child 1 first, then child 0)",
     "merge_right_aligned_rev": "both children's real caches (replayed), put in the reverse slot order, then right-aligned (same positions as merge_right_aligned)",
+    "merge_concat_kivi": "both children's real caches (replayed), each quantized to 4 bits (KIVI-style) and restored, then concatenated",
+    "merge_right_aligned_kivi": "both children's real caches (replayed), each quantized to 4 bits (KIVI-style) and restored, then right-aligned",
+    "merge_right_aligned_kivi_rev": "as merge_right_aligned_kivi, with the children in the reverse slot order",
 }
 
 

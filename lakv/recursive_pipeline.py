@@ -72,6 +72,7 @@ from lakv.anchor_table import AnchorTable, question_key, require_unscaled_rope
 from lakv.cache_corruption import is_corruption_mode, stable_seed
 from lakv.causal_audit import apply_causal_audit, KVAuditPool
 from lakv.confidence import ConfidenceStats, stats_from_logits
+from lakv.kv_compressor import KVCompressor
 from lakv.protocol import ProtocolSwitches, relay_tail, relayed_turn_ids, strip_leading_bos
 
 
@@ -206,6 +207,16 @@ def merge_extra_shifts(strategy: str, lengths: List[int], bias: float = 0.0) -> 
 def slice_kv(kv: tuple, end: int) -> tuple:
     """The first `end` slots of every layer's K and V."""
     return tuple((k[:, :, :end, :], v[:, :, :end, :]) for (k, v) in kv)
+
+
+def quantize_child_kv(kv: tuple, mode: str) -> Tuple[tuple, int, int]:
+    """One child's cache as the aggregator would receive it: quantized with KVCompressor(mode) and restored, on its
+    own, before any position shift. Returns (restored cache in the original dtype, original bytes, compressed bytes)."""
+    compressor = KVCompressor(mode)
+    message = compressor.compress(kv)
+    restored = compressor.decompress(message, device=kv[0][0].device)
+    restored = tuple((k.to(kv[i][0].dtype), v.to(kv[i][1].dtype)) for i, (k, v) in enumerate(restored))
+    return restored, message.original_bytes, message.compressed_bytes
 
 
 def block_bias_spans(lengths: List[int], bias: float, n_layers: int) -> Dict[int, tuple]:
@@ -998,12 +1009,15 @@ class RecursiveKVPipeline:
         return rebuild_cache(self.model, self.child_forward_calls(turn), self.device)
 
     def run_merge_from_saved(self, question: str, children: List[dict], strategy: str,
-                             bias: float = 0.0, reverse_children: bool = False) -> RecursiveRunResult:
+                             bias: float = 0.0, reverse_children: bool = False,
+                             compression: Optional[str] = None) -> RecursiveRunResult:
         """The aggregator's turn after merging the saved children's caches with `strategy` (MERGE_STRATEGIES).
 
         reverse_children: merge the same children in the order (c_K-1, ..., c0) (the ACL order-invariance arms). Only the
         merge input order changes; the logged agents keep their original order, and merge_log["child_order"] says which
-        saved child went into each merge slot."""
+        saved child went into each merge slot.
+
+        compression: a KVCompressor mode applied to each child's cache separately before the merge (R-067)."""
         if strategy not in MERGE_STRATEGIES:
             raise ValueError(f"unknown merge strategy {strategy!r} (have {MERGE_STRATEGIES})")
         switches = self.config.switches
@@ -1014,6 +1028,12 @@ class RecursiveKVPipeline:
         order = list(reversed(range(len(children)))) if reverse_children else list(range(len(children)))
         merge_children = [children[i] for i in order]
         kvs = [self.rebuild_child_kv(child) for child in merge_children]
+        sizes = None
+        if compression is not None:
+            quantized = [quantize_child_kv(kv, compression) for kv in kvs]
+            kvs = [q[0] for q in quantized]
+            sizes = {"compression": compression, "original_bytes": sum(q[1] for q in quantized),
+                     "compressed_bytes": sum(q[2] for q in quantized)}
         if strategy == "reencode_evidence":
             kvs = [slice_kv(kv, len(child["prompt_ids"])) for kv, child in zip(kvs, merge_children)]
         lengths = [int(kv[0][0].shape[2]) for kv in kvs]
@@ -1039,6 +1059,8 @@ class RecursiveKVPipeline:
                      "gap": int(bias) if strategy == "right_gap" else None,
                      "child_cache_lens": lengths, "extra_shifts": extra, "child_order": order,
                      "reencoded_findings": findings is not None}
+        if sizes is not None:
+            merge_log.update(sizes)
         return RecursiveRunResult(answer=answer, child_texts=[child.get("output", "") for child in children],
                                   hop_stats=[], audit_logs=[merge_log], confidence=confidence, agents=agents)
 

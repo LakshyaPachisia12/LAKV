@@ -23,6 +23,8 @@ class FaninArm:
     merge: Optional[str] = None         # paper 2: a MERGE_STRATEGIES name, applied to the real arm's saved children
     merge_bias: float = 0.0             # block_bias only: the bias on every child block but the last
     reverse_children: bool = False      # merge arms: put the saved children in the order (c_K-1, ..., c0) before merging
+    compression: Optional[str] = None   # merge arms: a KVCompressor mode; each child's cache is quantized and restored
+                                        # on its own, before the merge (what a sender would transmit)
 
     @property
     def uses_saved_children(self) -> bool:
@@ -76,7 +78,16 @@ MERGE_REV_ARMS = {
     "merge_concat_rev": ("concat", 0.0),
     "merge_right_aligned_rev": ("right_aligned", 0.0),
 }
-ALL_ARMS = tuple(KV_ARMS) + ("reverse_merge", "fanin_text_ids") + tuple(MERGE_ARMS) + tuple(MERGE_REV_ARMS)
+# KIVI 4-bit x fan-in (RESULTS_LOG R-067): the saved children, each quantized with B_int4_kivi's scheme (K per channel,
+# V per head, 4 bits), then merged. arm -> (merge strategy, reverse the children).
+KIVI_MODE = "uniform_int4_kivi_k_channel"
+MERGE_KIVI_ARMS = {
+    "merge_concat_kivi": ("concat", False),
+    "merge_right_aligned_kivi": ("right_aligned", False),
+    "merge_right_aligned_kivi_rev": ("right_aligned", True),
+}
+ALL_ARMS = (tuple(KV_ARMS) + ("reverse_merge", "fanin_text_ids") + tuple(MERGE_ARMS) + tuple(MERGE_REV_ARMS)
+            + tuple(MERGE_KIVI_ARMS))
 
 
 def fanin_arm(arm: str, relay: str) -> FaninArm:
@@ -95,6 +106,10 @@ def fanin_arm(arm: str, relay: str) -> FaninArm:
     if arm in MERGE_REV_ARMS:
         strategy, bias = MERGE_REV_ARMS[arm]
         return FaninArm(return_channel="kv", audit_mode="none", merge=strategy, merge_bias=bias, reverse_children=True)
+    if arm in MERGE_KIVI_ARMS:
+        strategy, reverse = MERGE_KIVI_ARMS[arm]
+        return FaninArm(return_channel="kv", audit_mode="none", merge=strategy, reverse_children=reverse,
+                        compression=KIVI_MODE)
     if arm not in KV_ARMS:
         raise NotImplementedError(f"fan-in arm {arm!r} does not exist (have: {sorted(ALL_ARMS)})")
     audit_mode, child_idx = KV_ARMS[arm]

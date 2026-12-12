@@ -189,6 +189,10 @@ cells:
   - {id: p2_fanin_merge_llama31_n300, tier: 4, model: llama31, layout: fanin, dataset: hotpotqa, n: 300, arms: [real, merge_concat, merge_right_aligned, merge_reencode, real@text], est_hours: 3.5}
   - {id: b1_qwen25_14b_hotpot, tier: 4, model: qwen25_14b, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 5.0, overrides: {content_matched: true}}
   - {id: p2_fanin_merge_qwen25_14b_n300, tier: 4, model: qwen25_14b, layout: fanin, dataset: hotpotqa, n: 300, arms: [real, merge_concat, merge_right_aligned, merge_reencode, real@text], est_hours: 5.0}
+  # KIVI 4-bit x right-aligned fan-in (RESULTS_LOG R-067). real first: every merge arm replays its children; merge_concat is the
+  # replay gate (must equal real). The _kivi arms quantize each child's cache on its own before the merge.
+  - {id: kivi_fanin_qwen25_n300, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 300, optional: true, arms: [real, merge_concat, merge_right_aligned, merge_right_aligned_rev, merge_concat_kivi, merge_right_aligned_kivi, merge_right_aligned_kivi_rev], est_hours: 4.0}
+  - {id: kivi_fanin_qwen3_8b_n300, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 300, optional: true, arms: [real, merge_concat, merge_right_aligned, merge_right_aligned_rev, merge_concat_kivi, merge_right_aligned_kivi, merge_right_aligned_kivi_rev], est_hours: 4.5}
 
 # Grid sweeps live in configs/grids/ (C1 dose curve, C2 graded need).
 grids:
