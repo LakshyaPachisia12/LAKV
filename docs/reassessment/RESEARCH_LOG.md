@@ -7,6 +7,16 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-12: Wave A closed out (R-068); KIVI x fan-in committed (R-067); GSM8K half of Wave C running
+
+- **Wave A result:** the primary hypothesis failed. Pruning each child's cache by 20% (p chosen by stage 1: 20%, a 33/33 tie broken to the smaller p) moves right_aligned at K = 4 by +1.0 pp [-2.3, +4.3], p = 0.69 (Qwen2.5, n = 300). Specificity vs random pruning was +4.0, p = 0.058. Pruned concat beat full concat (+5.3, Holm 0.0074) but is still about 22 points below text. All KV merges stay about 19 points under text at K = 4.
+- **Reading (mine):** this argues against context dilution as the cause of right_aligned's K = 4 drop. It does not "rule it out": one p, one selector, one model, power 0.46 for +5 pp. Pruning does help concat, so dilution may matter for that merge. RoPE position collision is still untested.
+- **Decided (user):** cancel Wave A steps 5-6 (Qwen3-8B K = 4, K = 3). The entropy step (7) also not run. No further Wave A GPU work.
+- **Wave C:** `b1_gsm8k_qwen25_n300` is writing (real and real@text done, 300 rows each; `wrong` at 50 rows at 07:32). GSM8K donor-pool match rate to be checked before the MMLU-Pro half is queued.
+- **KIVI (R-067):** code committed on `exp/acl-main-upgrades`, pre-registration on `feat/mask-relay`; queue command uses `-WaitForPid 25236`. Not launched by me.
+
+---
+
 ## 2026-12-11: duplicate R-057 to R-063 removed; backups checked; Wave A pre-registered (R-064)
 
 - Two sessions logged batches 2 and 3 at the same time. The second set (commit 295a966) is removed; the first (18f0920) is the record. The numbers agreed.
@@ -848,3 +858,9 @@ match KVComm exactly. It is not built: it would need a tiny extra payload
 - User decision (11 Dec): drop attention-guided context selection as a general delegation claim and cancel the Wave B delegation Pareto sweep. The decision was made while the log still carried the wrong reading; flagged to the user.
 - Still to compute: out-of-turns rate, accuracy among finished sessions, relayed tokens. Google Doc not yet updated.
 - Wave A started 12:40 and its smoke gate passed; Wave C is queued behind it.
+
+## 11 Dec 2026 - KIVI x right-aligned fan-in built and pre-registered (R-067)
+
+- Built in `LAKV_wt\acl-main-upgrades` on CPU; not queued or launched until Wave A step 4 is in.
+- Choices I made: quantize each child separately before the merge; added `merge_concat` (replay gate) and `merge_concat_kivi` (does the right-aligned gain survive 4 bits); equivalence margin 5 points.
+- User decision (11 Dec): Wave B delegation Pareto sweep cancelled.

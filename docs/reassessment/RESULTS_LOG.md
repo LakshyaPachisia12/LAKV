@@ -21,6 +21,66 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-068 Wave A (R-064) result: pruning each child's cache by 20% does not recover right_aligned at K = 4 on Qwen2.5 (primary +1.0 pp, p = 0.69)
+
+**Run:** `LAKV_wt\acl-next`, queue `run_acl_wave_a.ps1 -StopAfter 4`, finished 12 Dec 01:23. Cells `wavea_dev_k4_qwen25` (stage 1) and `wavea_confirm_p20_k4_qwen25` (stage 2). Analysis: `python scripts/analyze_wave_a.py confirm` (read-only; selection was `select`, `results/wave_a/selected_p.json`). Qwen2.5-7B-Instruct, HotpotQA, K = 4, frozen settings. Exact two-sided McNemar, 10,000 paired bootstrap resamples. All as pre-registered in R-064.
+
+**Stage 1 (selection only, not evidence; questions 400-499, n = 100):** merge_concat 19.0, merge_right_aligned 30.0; pruned 10/20/30 concat 21.0 / 24.0 / 21.0; pruned 10/20/30 right_aligned 31.0 / 33.0 / 33.0. Tie rule gives **p = 20%**.
+
+**Stage 2 (questions 100-399, n = 300):**
+
+| Arm | Accuracy |
+|---|---|
+| real@text | 46.7 |
+| merge_pruned20_right_aligned | 28.0 |
+| merge_right_aligned | 27.0 |
+| merge_pruned20_concat | 25.0 |
+| merge_random20_right_aligned | 24.0 |
+| none | 20.3 |
+| merge_concat | 19.7 |
+| real | 19.7 |
+
+| Test | Difference [95% CI] | Discordant | p |
+|---|---|---|---|
+| **Primary:** pruned20 vs full right_aligned | +1.0 [-2.3, +4.3] | 14 / 11 | 0.69 |
+| S1: pruned concat vs pruned right_aligned | -3.0 [-7.7, +1.7] | 20 / 29 | 0.25 (Holm 0.25) |
+| S2: pruned concat vs full concat | +5.3 [+2.0, +9.0] | 22 / 6 | 0.0037 (Holm 0.0074) |
+| Specificity: pruned vs random20 right_aligned | +4.0 [+0.3, +8.0] | 23 / 11 | 0.058 |
+| Descriptive: pruned right_aligned vs text | -18.7 [-24.0, -13.3] | 11 / 67 | < 0.0001 |
+| Descriptive: pruned right_aligned vs none | +7.7 [+2.3, +13.0] | 46 / 23 | 0.0076 |
+| Descriptive: full right_aligned vs text | -19.7 [-25.0, -14.3] | 10 / 69 | < 0.0001 |
+
+**Verdict: the primary hypothesis failed** (needed a positive difference with p < 0.05; got +1.0, p = 0.69). The specificity condition cannot be met either. Removing 20% of each child's context (keeping the first 8 tokens, the top-attended tokens and the whole answer region) does not move right_aligned at K = 4. This argues against the idea that extra context tokens or distractor text in the children are what pull right_aligned down at K = 4.
+
+**What it does show:** pruning 20% does help plain concat (+5.3, Holm 0.0074), but the pruned concat is still below pruned right_aligned (S1 not significant) and about 22 points below text. So the K = 4 gap to text (about 19 points for every KV merge) is not closed by pruning.
+
+**What it does not show:**
+- It does not rule out all context effects: one p (20%), one model, one selector (R-038 attention), n = 300. Power for +5 pp was 0.46, so a true effect of a few points is not excluded (CI -2.3 to +4.3).
+- It does not identify the cause of the K = 4 drop. R-064 said this design cannot isolate RoPE position collision, and that remains open.
+- The `real` arm (19.7) equals `merge_concat` (19.7) as the replay gate requires, and is no better than `none` (20.3).
+- The pruned-vs-random contrast (+4.0, p = 0.058) is borderline; do not cite it as attention-guided selection beating random.
+
+**Not run (cancelled by the user, 12 Dec):** Qwen3-8B K = 4 confirmation (`wavea_confirm_p20_k4_qwen3_8b`) and the K = 3 cells (`wavea_k3_p20_*`). The R-064 Qwen3-8B check was pre-registered as likely uninformative (5 points of headroom). The attention-entropy descriptive run was part of the queue steps after 4 and is also not run.
+
+**Paper status:** negative result for pruning as a fix; usable as a "dilution is not the explanation" ablation, worded as in the limits above.
+
+---
+
+## R-067 Pre-registration: does 4-bit KIVI quantization keep right-aligned fan-in's accuracy and order invariance?
+
+**Status: pre-registered 2026-12-11, before any run. Not yet launched. The user will queue it behind the GSM8K half of Wave C (see RESEARCH_LOG 12 Dec). Code: worktree `LAKV_wt\acl-main-upgrades` (branch `exp/acl-main-upgrades`); queue `scripts/run_kivi_fanin.ps1`; verifier `scripts/verify_kivi_fanin.py`; analysis `scripts/analyze_kivi_fanin.py`.**
+
+- **Cells:** `kivi_fanin_qwen25_n300`, `kivi_fanin_qwen3_8b_n300`: HotpotQA test questions 0-299, fan-in with K = 2, frozen settings.
+- **Arms:** `real` (makes the children), `merge_concat` (replay gate, must equal `real`), `merge_right_aligned`, `merge_right_aligned_rev`, `merge_concat_kivi`, `merge_right_aligned_kivi`, `merge_right_aligned_kivi_rev`. In the `_kivi` arms each child's cache is quantized on its own with `B_int4_kivi`'s scheme (K per channel, V per head, 4 bits, nibble-packed), restored to bf16, then merged.
+- **Primary, one per model:** `merge_right_aligned_kivi` - `merge_right_aligned`, equivalence within 5 points (90% paired bootstrap CI). Exact McNemar with Holm over the two models is run alongside. Verdict: **preserved** if equivalent; **cost** if not equivalent and significantly negative; otherwise **inconclusive**.
+- **Order invariance, per model:** `merge_right_aligned_kivi` vs `..._kivi_rev`. It commutes if accuracy is equivalent within 5 points and the share of identical answers is no more than 3 points below the bf16 pair's. Because each child is quantized separately, reversing the children only reorders key slots, so I expect this to hold by construction; it is a check, not a risky prediction.
+- **Secondary (descriptive):** `merge_right_aligned_kivi` - `merge_concat_kivi` (does right-aligning still help after quantization); `merge_concat_kivi` - `merge_concat`; compression ratio.
+- **Power:** limited. With no true difference, the chance of passing the 5-point equivalence test at n = 300 is about 0.7 if the two arms disagree on 10% of questions and about 0.45 if they disagree on 15%. So "inconclusive" is a likely outcome and will be reported as such.
+- **Gate:** 10 questions on Qwen2.5: `merge_concat` equals `real`, the `_kivi` arms log a 3-4x compression ratio, the others none, and the quantized arm gets at least one answer right.
+- **Limits:** one dataset, one seed, K = 2, quantize-and-restore in one process (no transfer is measured).
+
+---
+
 ## R-066 Delegation, 200 fresh questions: top-10% context vs answer only is not confirmed on either model (pre-registered in R-055)
 
 **Run:** `LAKV_wt\acl-main-upgrades\scripts\run_acl_confirm.ps1`, 11 Dec 2026, finished 12:40. Results `LAKV_wt\acl-main-upgrades\results\matrix\deleg2_c_confirm_{mistral,qwen3_8b}`. HotpotQA test questions 100-299.
