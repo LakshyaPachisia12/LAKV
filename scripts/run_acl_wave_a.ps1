@@ -13,10 +13,12 @@ Log: LAKV_backup\acl_wave_a_<stamp>.log. Rerunning the same command after an int
    4  stage 2 PRIMARY: Qwen2.5, questions 100-399, at the selected p                                         ~5.0 h
    5  stage 2 cross-model check: Qwen3-8B, same questions and p                                              ~6.5 h
    6  K = 3 at the same p, questions 100-199, both models (descriptive)                                      ~3.2 h
-   7  attention entropy at K = 2, 3, 4, Qwen2.5, questions 100-149                                           ~0.5 h
+   7  attention entropy at K = 2, 3, 4, Qwen2.5, questions 100-149 (-SkipK3: K = 2 and 4 only)             ~0.5 h
    8  print the analysis (CPU)                                                                               seconds
 Hours are estimates from the earlier K=3/4 cells. Steps 4 onward use the p from step 3; nobody chooses it by hand.
 -StopAfter 4 gives the primary result only (about 7.5 h).
+-SkipK3: step 7 runs K = 2 and K = 4 only. K = 3 needs the K = 3 cells of step 6 (real-arm logs, questions 100-149); without them
+   the K = 3 command stops with a missing log. Use it when step 6 was not run.
 
 -WaitForPid <id>: wait for that process to exit, then until no python process uses the GPU and under 3 GB VRAM is in use.
 
@@ -25,6 +27,7 @@ powershell -ExecutionPolicy Bypass -File C:\Users\Student5\Projects\LAKV_wt\acl-
 #>
 param(
     [switch]$DryRun,
+    [switch]$SkipK3,
     [int]$StartAt = 1,
     [int]$StopAfter = 0,
     [int]$WaitForPid = 0
@@ -80,14 +83,15 @@ $Steps += Cell-Step 6 'step06_k3_descriptive'         '~3.2 h' @('wavea_k3_p{P}_
 # K=2 children are the ones the finished n=300 cell logged (read only); K=3 and K=4 come from steps 6 and 4.
 $K2Logs = Join-Path (Split-Path $Root -Parent) 'paper2-fanin\logs\run_condition'
 $entropyCmds = @()
-foreach ($k in 2, 3, 4) {
+$entropyKs = if ($SkipK3) { @(2, 4) } else { @(2, 3, 4) }
+foreach ($k in $entropyKs) {
     $argList = @('scripts/fanin_attention.py', '--model', $Qwen25, '--n', '50', '--first_qid', '100', '--n_children', "$k",
                  '--selected_p', 'results/wave_a/selected_p.json',
                  '--strategies', 'concat', 'right_aligned', 'pruned_concat', 'pruned_right_aligned')
     if ($k -eq 2) { $argList += @('--log_root', $K2Logs) }
     $entropyCmds += New-Cmd "attention entropy K=$k" $argList
 }
-$Steps += New-Step 7 'step07_attention_entropy' '~0.5 h' $entropyCmds @(, @('scripts/verify_acl_queue.py', 'entropy')) @() @('results\fanin_attention')
+$Steps += New-Step 7 'step07_attention_entropy' '~0.5 h' $entropyCmds @(, @(@('scripts/verify_acl_queue.py', 'entropy') + @(if ($SkipK3) { '--ks'; '2'; '4' }))) @() @('results\fanin_attention')
 $Steps += New-Step 8 'step08_analysis' 'seconds' `
     @((New-Cmd 'analysis K=4' @('scripts/analyze_wave_a.py', 'confirm')), (New-Cmd 'analysis K=3' @('scripts/analyze_wave_a.py', 'k3'))) `
     @() @() @()

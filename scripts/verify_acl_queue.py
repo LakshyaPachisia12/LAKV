@@ -308,10 +308,10 @@ def verify_selected():
         check(p in (10, 20, 30), f"selected p is one of 10, 20, 30 (got {p})")
 
 
-def verify_entropy(model="Qwen2.5-7B-Instruct", n=50, first_qid=100):
-    """The attention-entropy diagnostic has a summary over n questions for K = 2, 3 and 4."""
+def verify_entropy(model="Qwen2.5-7B-Instruct", n=50, first_qid=100, ks=(2, 3, 4)):
+    """The attention-entropy diagnostic has a summary over n questions for each K in ks (default 2, 3 and 4)."""
     import json
-    for k in (2, 3, 4):
+    for k in ks:
         path = ROOT / "results" / "fanin_attention" / f"{model}_n{n}_k{k}_q{first_qid}.summary.json"
         if check(path.exists(), f"{path.name} exists"):
             got = json.loads(path.read_text(encoding="utf-8")).get("n")
@@ -337,7 +337,8 @@ def main():
     t = sub.add_parser("trunc")
     t.add_argument("--out_dir", default="results/acl_trunc15")
     sub.add_parser("selected")
-    sub.add_parser("entropy")
+    e = sub.add_parser("entropy")
+    e.add_argument("--ks", type=int, nargs="+", default=[2, 3, 4], help="which K values to check (2 and 4 when step 6 was skipped)")
     mk = sub.add_parser("meankey")
     mk.add_argument("--model", required=True)
     r = sub.add_parser("scaling")
@@ -370,7 +371,7 @@ def main():
     elif args.cmd == "selected":
         verify_selected()
     elif args.cmd == "entropy":
-        verify_entropy()
+        verify_entropy(ks=tuple(args.ks))
     elif args.cmd == "meankey":
         verify_meankey(args.model)
     elif args.cmd == "scaling":
