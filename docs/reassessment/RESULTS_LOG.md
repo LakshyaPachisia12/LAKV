@@ -21,6 +21,84 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-069 Wave C, GSM8K half (R-065 parts 1 and 2): cache and text relay give the same answers; a wrong cache leaves the direct-answer floor; masking recovers Qwen2.5 from zero-fill but not fully
+
+**Run:** `LAKV_wt\acl-wave-c` (branch `exp/acl-wave-c`, commit 976221c), queue `run_acl_wave_c.ps1`, steps 2-5 finished 13 Dec 11:29 (queue log: step 3 969.6 min, step 4 150.6 min, step 5 219.4 min). Cells `b1_gsm8k_{qwen25,qwen3_8b}_n300` and `c1_gsm8k_{intact,zeroed10,masked10}_{qwen25,qwen3_8b}_n100`. GSM8K test, questions 0-299 (zero-key: 0-99); donors are questions 300-399. Qwen2.5-7B (template v2_neutral_c) and Qwen3-8B (v2_neutral_b, thinking off), greedy, 512 new tokens per agent, passage-free: every agent sees the whole question. Exact two-sided McNemar, 10,000 paired bootstrap resamples (seed 0). Analysis done in scratch scripts on the finished cells (not committed) using `lakv.acl_stats.compare_paired`; there is still no `analyze_wave_c.py`.
+
+### Part 1: content-matched chain (n = 300)
+
+| Arm | Qwen2.5 EM (scored) | Qwen3-8B EM (scored) |
+|---|---|---|
+| real (cache) | 91.3 (274/300) | 93.0 (279/300) |
+| real@text | 91.3 (274/300) | 93.0 (279/300) |
+| wrong (cache) | 25.4 (75/295) | 32.4 (97/299) |
+| wrong@text | 25.1 (74/295) | 32.8 (98/299) |
+
+| Paired test | Qwen2.5 | Qwen3-8B |
+|---|---|---|
+| **Primary:** real vs real@text, diff [95% CI] (90% CI), discordant, p | 0.0 [-1.0, +1.0] ([-0.7, +0.7]), 1/1, p = 1.0 | 0.0 [0.0, 0.0] ([0.0, 0.0]), 0/0, p = 1.0 |
+| Per-question agreement real vs real@text | 298/300 | 300/300 |
+| Secondary: wrong vs wrong@text (90% CI) | +0.3 [0.0, +1.0] ([0.0, +1.0]), 1/0, p = 1.0 | -0.3 [-1.7, +0.7] ([-1.3, +0.7]), 1/2, p = 1.0 |
+| real vs wrong, diff [95% CI], discordant, p | +65.8 [+60.3, +71.2], 195/1, p = 3.9e-57 (n = 295) | +60.5 [+54.5, +66.6], 186/5, p = 1.3e-48 (n = 299) |
+| real@text vs wrong@text | +66.1 [+60.7, +71.5], 195/0, p = 4.0e-59 | +60.2 [+54.2, +66.2], 185/5, p = 2.6e-48 |
+
+Holm over the two channels within a cell: every real-vs-wrong adjusted p is below 1e-45.
+
+**Pre-registered verdicts (R-065):**
+- **Primary (real vs real@text equivalent within ±5, 90% CI): met in both cells.** Real is above 90% in both, so the pre-registered ceiling caveat applies: there was little room to differ. The agreement figures (298/300, 300/300) are reported for that reason.
+- **Secondary (wrong vs wrong@text equivalent):** met in both cells (90% CIs inside ±5).
+- **Secondary (real vs wrong):** significant in both cells and both channels.
+- The claim "same answers through either channel on a non-retrieval task" needs all four cells (GSM8K and MMLU-Pro, both models). Two of four are in.
+
+**Donor match (wrong arms):** Qwen2.5 295/300 matched; unmatched qids 55, 56, 79, 269, 285 (four at hop 1, 285 at hop 2: "no donor within 5% of the target length in both channels"), the same five in both channels. Qwen3-8B 299/300; unmatched qid 56 (hop 1). Skipped before any model call, left out of every wrong-arm comparison; both are far below the 25% limit. Real got qid 56 right on both models. Eligible donors per hop: median 12 (range 1-22) on Qwen2.5, median 10 (range 1-23) on Qwen3-8B; 590/590 donor cache rebuild checksums matched on Qwen2.5; no question was its own donor.
+
+**Donor-copy check (do the wrong arms just repeat the donor's answer?):** matched each incorrect answer to the gold answer of the hop-1 and hop-2 donor questions (GSM8K gold from the local `openai/gsm8k` cache), against a chance level of "equals a random donor-pool gold".
+
+| Arm | Incorrect | Equals hop-2 donor gold | Equals hop-1 donor gold | Either | Chance |
+|---|---|---|---|---|---|
+| Qwen2.5 wrong | 220 | 4 (1.8%) | 3 (1.4%) | 7 (3.2%) | 1.0% |
+| Qwen2.5 wrong@text | 221 | 4 (1.8%) | 3 (1.4%) | 7 (3.2%) | 1.0% |
+| Qwen3-8B wrong | 202 | 4 (2.0%) | 1 (0.5%) | 5 (2.5%) | 1.0% |
+| Qwen3-8B wrong@text | 201 | 4 (2.0%) | 0 (0.0%) | 4 (2.0%) | 1.0% |
+
+The excess over chance is 1-2 points on 4-7 answers; it is not evidence of leakage and not what produces the floor. All incorrect answers were numeric.
+
+**Truncation, parse failures, refusals (questions 0-299, any agent at 512 tokens):** Qwen2.5 real 17 (5.7%), real@text 16 (5.3%), wrong 19 (6.3%), wrong@text 19 (6.3%); Qwen3-8B real 24 (8.0%), real@text 24 (8.0%), wrong 28 (9.3%), wrong@text 26 (8.7%). The first agent hits the cap most (16 / 24 questions); the Finalizer never did. No empty parsed answer in any arm, no unclosed `<think>`, and a regex for refusal phrases (my own, not validated) matched nothing. On Qwen3-8B, truncated questions were mostly right under real (19/24) but almost all wrong under wrong (2/28); not investigated.
+
+### Part 2: zero-key check (n = 100, questions 0-99)
+
+| Model | intact | none | zeroed10 | masked10 |
+|---|---|---|---|---|
+| Qwen2.5 | 89.0 | 31.0 | 38.0 | 71.0 |
+| Qwen3-8B | 94.0 | 29.0 | 82.0 | 81.0 |
+
+| Paired test (diff, 95% CI, discordant, p) | Qwen2.5 | Qwen3-8B |
+|---|---|---|
+| intact vs none (reported first, as pre-registered) | +58.0 [+48, +68], 59/1, p = 1.1e-16 | +65.0 [+55, +75], 67/2, p = 8.2e-18 |
+| intact vs zeroed10 | +51.0 [+41, +61], 52/1, p = 1.2e-14 | +12.0 [+5, +20], 14/2, p = 0.0042 |
+| **Primary (Qwen2.5): masked10 vs zeroed10** | **+33.0 [+22, +44], 37/4, p = 1.0e-07** | +1.0 [0, +3], 1/0, p = 1.0 |
+| intact vs masked10 | +18.0 [+10, +26], 19/1, p = 4.0e-05 | +13.0 [+6, +21], 15/2, p = 0.0024 |
+| zeroed10 vs none | +7.0 [-3, +18], 18/11, p = 0.27 | +53.0 [+42, +63], 55/2, p = 2.3e-14 |
+| masked10 vs none | +40.0 [+29, +50], 42/2, p = 1.1e-10 | +52.0 [+41, +62], 54/2, p = 4.4e-14 |
+
+**Pre-registered verdicts:**
+- **Primary (Qwen2.5, masked10 beats zeroed10): confirmed**, +33 pp, p = 1.0e-07. Zero-filling 10% of the cache slots takes Qwen2.5 from 89% to 38%, which is not distinguishable from no cache (zeroed10 vs none +7, p = 0.27). Masking those slots restores 33 of the 51 points lost.
+- **Prediction (Qwen3-8B, zeroed10 about masked10): held**, 82 vs 81, +1 [0, +3]. n = 100 is too small to promise equivalence at ±5, as pre-registered; the 95% CI does lie inside ±5.
+- The pre-registered worry (the receiver can answer from the question alone, so relay damage might matter less) did not apply on Qwen2.5: intact vs none is +58 and zeroing nearly removes that.
+
+**Direct-answer floor:** `none` is 31.0 / 29.0; the wrong arms (25-33%) sit in the same range. The receiver reads the whole question and the Finalizer is told to output only a number, so a cache with no usable reasoning leaves roughly what the model gets without a worked chain. The `none` arm is in the zero-key cells only (n = 100), not in the n = 300 chain cells.
+
+**What this does not show:**
+- Masking does not remove the whole zero-fill cost. A gap of 18 (Qwen2.5) and 13 (Qwen3-8B) points to intact remains after masking. The reading that this is information lost with the dropped 10% of slots is plausible but untested: no arm separates lost content from other effects of the mask, and the zeroed slots are the last 10% of the relayed cache at each hop, not specifically "math tokens". Do not cite it as established.
+- The two n = 300 cells are above 90% on real, so equivalence there says little about how the channels compare when the task is harder; MMLU-Pro cells are not run yet.
+- The wrong-arm floor on Qwen3-8B (32.4%) is higher than on Qwen2.5 (25.4%); not tested whether that difference is real.
+- One dataset, two models, one seed, templates tuned on HotpotQA.
+- GSM8K gold with thousands separators was fixed in scoring (R-065 disclosure): qids 146, 201, 230, 249 are in 0-299, none in 0-99.
+
+**Paper status:** supports "relay channel does not matter for answers on a passage-free task" (2 of 4 cells) and extends the zero-fill sensitivity pattern (R-007) to GSM8K. Not final until the MMLU-Pro half is in.
+
+---
+
 ## R-068 Wave A (R-064) result: pruning each child's cache by 20% does not recover right_aligned at K = 4 on Qwen2.5 (primary +1.0 pp, p = 0.69)
 
 **Run:** `LAKV_wt\acl-next`, queue `run_acl_wave_a.ps1 -StopAfter 4`, finished 12 Dec 01:23. Cells `wavea_dev_k4_qwen25` (stage 1) and `wavea_confirm_p20_k4_qwen25` (stage 2). Analysis: `python scripts/analyze_wave_a.py confirm` (read-only; selection was `select`, `results/wave_a/selected_p.json`). Qwen2.5-7B-Instruct, HotpotQA, K = 4, frozen settings. Exact two-sided McNemar, 10,000 paired bootstrap resamples. All as pre-registered in R-064.

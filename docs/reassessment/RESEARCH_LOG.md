@@ -7,6 +7,16 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-13: Wave C GSM8K half finished and logged (R-069); KIVI running; MMLU-Pro queued behind it
+
+- **Held (pre-registered):** real vs real@text equivalent within ±5 on GSM8K, both models (Qwen2.5 91.3 vs 91.3, 298/300 identical outcomes; Qwen3-8B 93.0 vs 93.0, 300/300). Ceiling caveat applies (both above 90%). Masked10 beats zeroed10 on Qwen2.5 (+33 pp, p = 1e-07); Qwen3-8B zeroed10 about masked10 (82 vs 81).
+- **Wrong cache:** 25.4% (Qwen2.5) and 32.4% (Qwen3-8B), about the no-cache level (`none` 31 / 29 in the zero-key cells). Donor-copy check: 2.0-3.2% of incorrect answers equal a donor's gold against 1.0% chance, so the floor is the receiver answering from the question, not copying. Donor match 295/300 and 299/300.
+- **Wording decision (mine, flagged to the user):** the user's summary said masking "eliminates" zero-key damage and that the remaining 13-18 pp gap is "genuine content loss from dropping 10% of math tokens". The log says masking restores 33 of the 51 points lost on Qwen2.5, and that the content-loss reading is plausible but untested (no arm separates it from other mask effects; the zeroed slots are the last 10% of the cache at each hop, not specifically math tokens).
+- **Queue state:** KIVI (R-067) running since 11:38 on 13 Dec (PID 14900); MMLU-Pro half of Wave C queued behind it with `-StartAt 6 -WaitForPid 14900` (PID 35744). Partial KIVI arms not read.
+- **Not logged to a Doc yet for MMLU-Pro or KIVI:** nothing to log until those finish.
+
+---
+
 ## 2026-12-12: Wave A closed out (R-068); KIVI x fan-in committed (R-067); GSM8K half of Wave C running
 
 - **Wave A result:** the primary hypothesis failed. Pruning each child's cache by 20% (p chosen by stage 1: 20%, a 33/33 tie broken to the smaller p) moves right_aligned at K = 4 by +1.0 pp [-2.3, +4.3], p = 0.69 (Qwen2.5, n = 300). Specificity vs random pruning was +4.0, p = 0.058. Pruned concat beat full concat (+5.3, Holm 0.0074) but is still about 22 points below text. All KV merges stay about 19 points under text at K = 4.
