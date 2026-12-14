@@ -56,6 +56,7 @@ FACTS_KEY = {"real": "real", "none": "none", "wrong": "wrong", "zeroed": "zeroed
              "merge_bias_b4": "real", "merge_left_aligned": "real", "merge_right_gap500": "real",
              "merge_right_gap1000": "real", "merge_concat_rev": "real", "merge_right_aligned_rev": "real",
              "merge_concat_kivi": "real", "merge_right_aligned_kivi": "real", "merge_right_aligned_kivi_rev": "real",
+             "merge_right_aligned_int8": "real", "merge_right_aligned_kivi_konly": "real", "merge_right_aligned_kivi_vonly": "real",
              # X4 delegation arms: the real sub-call's content reaches the root in both
              "real_prefix": "real", "real_context": "real", "real_sinks_only": "real", "real_top10_ctx": "real", "real_bare@text": "text_real"}
 
@@ -235,6 +236,9 @@ FANIN_RELAY = {
     "merge_concat_kivi": "both children's real caches (replayed), each quantized to 4 bits (KIVI-style) and restored, then concatenated",
     "merge_right_aligned_kivi": "both children's real caches (replayed), each quantized to 4 bits (KIVI-style) and restored, then right-aligned",
     "merge_right_aligned_kivi_rev": "as merge_right_aligned_kivi, with the children in the reverse slot order",
+    "merge_right_aligned_int8": "both children's real caches (replayed), each quantized to 8 bits and restored, then right-aligned",
+    "merge_right_aligned_kivi_konly": "as merge_right_aligned_kivi, but only the keys are quantized (values stay bf16)",
+    "merge_right_aligned_kivi_vonly": "as merge_right_aligned_kivi, but only the values are quantized (keys stay bf16)",
 }
 
 

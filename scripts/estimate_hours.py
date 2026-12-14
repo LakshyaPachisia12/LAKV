@@ -122,6 +122,10 @@ FANIN_ARM_KINDS = {
     "merge_concat_kivi": "real",
     "merge_right_aligned_kivi": "real",
     "merge_right_aligned_kivi_rev": "real",
+    # R-072 ablation arms: the same replay, each child quantized another way
+    "merge_right_aligned_int8": "real",
+    "merge_right_aligned_kivi_konly": "real",
+    "merge_right_aligned_kivi_vonly": "real",
     # X4 delegation arm: a real session, the splice is longer (the child's prompt too)
     "real_prefix": "real",
     # N5a delegation arm: a real session, splice = the child's prompt region without its answer

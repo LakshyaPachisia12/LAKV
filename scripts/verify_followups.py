@@ -1,0 +1,51 @@
+"""Checks used by scripts/run_followups.ps1 (R-071 to R-073). CPU only, no model. Exit code 0 = every check passed.
+
+  python scripts/verify_followups.py smoke [--n 10]   after the smoke run of ctrl512_fanin_k4_qwen3_8b_n100
+  python scripts/verify_followups.py cell <cell_id>   after a full cell: every arm holds n unique, scored qids
+
+smoke asserts: n unique scored rows per arm; merge_concat scored the same as real on every question (the replay gate);
+no row skipped. A cell with no real arm of its own (reencode_*, kivi_ablate_*) is checked by `cell` only.
+"""
+import argparse
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(HERE))
+
+import verify_acl_queue as base  # noqa: E402
+from lakv.acl_io import read_jsonl  # noqa: E402
+
+SMOKE_CELL = "ctrl512_fanin_k4_qwen3_8b_n100"
+
+
+def smoke(n):
+    base.verify_rows(SMOKE_CELL, n=n, smoke=True)
+    folder = ROOT / "results" / "matrix_smoke" / SMOKE_CELL
+    real = {r["qid"]: r["correct"] for r in read_jsonl(folder / "real.jsonl") or []}
+    concat = {r["qid"]: r["correct"] for r in read_jsonl(folder / "merge_concat.jsonl") or []}
+    differs = [q for q in real if real[q] != concat.get(q)]
+    base.check(bool(real) and not differs, f"merge_concat scored like real on all {len(real)} questions  {differs[:5]}")
+    rows = read_jsonl(folder / "merge_right_aligned.jsonl") or []
+    base.check(all(r.get("skip_reason") is None for r in rows), "merge_right_aligned: no skipped row")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("what", choices=["smoke", "cell"])
+    ap.add_argument("cell_id", nargs="?")
+    ap.add_argument("--n", type=int, default=10)
+    args = ap.parse_args(argv)
+    base.failures.clear()
+    if args.what == "smoke":
+        smoke(args.n)
+    else:
+        base.verify_rows(args.cell_id)
+    print("PASS" if not base.failures else f"FAIL: {len(base.failures)} check(s)")
+    return 1 if base.failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

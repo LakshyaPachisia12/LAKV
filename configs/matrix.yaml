@@ -193,6 +193,20 @@ cells:
   # replay gate (must equal real). The _kivi arms quantize each child's cache on its own before the merge.
   - {id: kivi_fanin_qwen25_n300, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 300, optional: true, arms: [real, merge_concat, merge_right_aligned, merge_right_aligned_rev, merge_concat_kivi, merge_right_aligned_kivi, merge_right_aligned_kivi_rev], est_hours: 4.0}
   - {id: kivi_fanin_qwen3_8b_n300, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 300, optional: true, arms: [real, merge_concat, merge_right_aligned, merge_right_aligned_rev, merge_concat_kivi, merge_right_aligned_kivi, merge_right_aligned_kivi_rev], est_hours: 4.5}
+  # ---- R-071 to R-073 (pre-registered 2026-12-14): three follow-ups to the K = 4 and KIVI results ----
+  # R-071: the K = 4 drop of right_aligned with the child token cap raised from 128 to 512 (Qwen3-8B's children hit 128 on ~half
+  # of questions at K = 3/4, R-058). Questions 0-99, same split as the 128-token cells p2_fanin_k4_{model}_n100 to pair against.
+  - {id: ctrl512_fanin_k4_qwen3_8b_n100, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 100, optional: true, arms: [real, merge_concat, merge_right_aligned, real@text], est_hours: 3.5, overrides: {n_children: 4, max_new_tokens: 512}}
+  - {id: ctrl512_fanin_k4_mistral_n100, tier: 4, model: mistral, layout: fanin, dataset: hotpotqa, n: 100, optional: true, arms: [real, merge_concat, merge_right_aligned, real@text], est_hours: 3.0, overrides: {n_children: 4, max_new_tokens: 512}}
+  # R-072 part A: merge_reencode at K = 3 and 4. No real arm here: it replays the children logged by p2_fanin_k{3,4}_{model}_n100's
+  # real arm (same model, settings and n_children, so the same log). Pair against that cell's rows.
+  - {id: reencode_k3_qwen25_n100, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 100, optional: true, arms: [merge_reencode], est_hours: 0.6, overrides: {n_children: 3}}
+  - {id: reencode_k4_qwen25_n100, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 100, optional: true, arms: [merge_reencode], est_hours: 0.7, overrides: {n_children: 4}}
+  - {id: reencode_k3_qwen3_8b_n100, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 100, optional: true, arms: [merge_reencode], est_hours: 0.6, overrides: {n_children: 3}}
+  - {id: reencode_k4_qwen3_8b_n100, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 100, optional: true, arms: [merge_reencode], est_hours: 0.7, overrides: {n_children: 4}}
+  # R-073: why 4-bit KIVI costs 5 points on Qwen3-8B (R-070). Replays kivi_fanin_qwen3_8b_n300's saved children; pair against that
+  # cell's merge_right_aligned and merge_right_aligned_kivi rows.
+  - {id: kivi_ablate_qwen3_8b_n300, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 300, optional: true, arms: [merge_right_aligned_int8, merge_right_aligned_kivi_konly, merge_right_aligned_kivi_vonly], est_hours: 2.0}
 
 # Grid sweeps live in configs/grids/ (C1 dose curve, C2 graded need).
 grids:

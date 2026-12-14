@@ -211,11 +211,22 @@ def slice_kv(kv: tuple, end: int) -> tuple:
 
 def quantize_child_kv(kv: tuple, mode: str) -> Tuple[tuple, int, int]:
     """One child's cache as the aggregator would receive it: quantized with KVCompressor(mode) and restored, on its
-    own, before any position shift. Returns (restored cache in the original dtype, original bytes, compressed bytes)."""
+    own, before any position shift. Returns (restored cache in the original dtype, original bytes, compressed bytes).
+
+    `mode` may end in ":k_only" or ":v_only" (R-072, an isolation ablation): the whole cache is still quantized, but only
+    that half is replaced by its restored values; the other half stays exactly as the child built it. The byte counts are
+    then those of the full quantization and do not describe what a sender would transmit."""
+    mode, _, only = mode.partition(":")
+    if only not in ("", "k_only", "v_only"):
+        raise ValueError(f"unknown component {only!r} (have k_only, v_only)")
     compressor = KVCompressor(mode)
     message = compressor.compress(kv)
     restored = compressor.decompress(message, device=kv[0][0].device)
     restored = tuple((k.to(kv[i][0].dtype), v.to(kv[i][1].dtype)) for i, (k, v) in enumerate(restored))
+    if only == "k_only":
+        restored = tuple((k, kv[i][1]) for i, (k, _) in enumerate(restored))
+    elif only == "v_only":
+        restored = tuple((kv[i][0], v) for i, (_, v) in enumerate(restored))
     return restored, message.original_bytes, message.compressed_bytes
 
 

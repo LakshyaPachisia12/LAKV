@@ -86,8 +86,16 @@ MERGE_KIVI_ARMS = {
     "merge_right_aligned_kivi": ("right_aligned", False),
     "merge_right_aligned_kivi_rev": ("right_aligned", True),
 }
+# Why does 4-bit KIVI cost accuracy on Qwen3-8B (R-070)? RESULTS_LOG R-072: right-aligned merge of the saved children, each
+# quantized with another scheme. arm -> KVCompressor mode, optionally ":k_only" / ":v_only" (see quantize_child_kv).
+ABLATE_MERGE = "right_aligned"
+MERGE_ABLATE_ARMS = {
+    "merge_right_aligned_int8": "uniform_int8",
+    "merge_right_aligned_kivi_konly": KIVI_MODE + ":k_only",
+    "merge_right_aligned_kivi_vonly": KIVI_MODE + ":v_only",
+}
 ALL_ARMS = (tuple(KV_ARMS) + ("reverse_merge", "fanin_text_ids") + tuple(MERGE_ARMS) + tuple(MERGE_REV_ARMS)
-            + tuple(MERGE_KIVI_ARMS))
+            + tuple(MERGE_KIVI_ARMS) + tuple(MERGE_ABLATE_ARMS))
 
 
 def fanin_arm(arm: str, relay: str) -> FaninArm:
@@ -110,6 +118,8 @@ def fanin_arm(arm: str, relay: str) -> FaninArm:
         strategy, reverse = MERGE_KIVI_ARMS[arm]
         return FaninArm(return_channel="kv", audit_mode="none", merge=strategy, reverse_children=reverse,
                         compression=KIVI_MODE)
+    if arm in MERGE_ABLATE_ARMS:
+        return FaninArm(return_channel="kv", audit_mode="none", merge=ABLATE_MERGE, compression=MERGE_ABLATE_ARMS[arm])
     if arm not in KV_ARMS:
         raise NotImplementedError(f"fan-in arm {arm!r} does not exist (have: {sorted(ALL_ARMS)})")
     audit_mode, child_idx = KV_ARMS[arm]
