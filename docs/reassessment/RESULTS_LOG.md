@@ -83,7 +83,7 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 **Power:** n = 100; a gap near -10 points will often give an interval too wide to call either way, and then the result is reported as "not shown".
 
-**Limits:** one dataset, one seed, two models; each pair of cells is compared across separate runs (different questions would not be an issue, same 0-99; different generation lengths in the children are the treatment).
+**Limits:** one dataset, one seed, two models. The 128 and 512 cells are separate runs on the same questions 0-99, so the paired comparison between them is valid, but the children differ in length by design.
 
 ---
 
