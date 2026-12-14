@@ -7,6 +7,10 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-14 (late): three follow-up experiments pre-registered (R-071 to R-073) and queued
+
+Motivated by R-070 and by a gap found while reading R-058: the K = 3/4 children are capped at 128 tokens on Qwen3-8B and Mistral, and `merge_reencode` was never run beyond K = 2. R-071: K = 4 with a 512-token cap (Qwen3-8B, Mistral). R-072: `merge_reencode` at K = 3/4 (Qwen2.5, Qwen3-8B). R-073: int8 and keys-only / values-only 4-bit ablation of the KIVI cost on Qwen3-8B. Code on `exp/acl-main-upgrades` (new arms, cells, `run_followups.ps1`, `analyze_followups.py`, `verify_followups.py`, `tests/test_followup_arms.py`); CPU suite 2169 passed, queue dry run clean. About 11 GPU hours; the replay cells run first and the smoke gate guards only the two 512-token cells. Not launched yet. Qwen3-14B on Modal was left out (needs a model key, frozen settings and a pre-registration first).
+
 ## 2026-12-14: KIVI x fan-in finished and logged (R-070); MMLU-Pro Qwen3-8B running
 
 KIVI result: Qwen2.5 preserved (+1.0 pp, equivalent), Qwen3-8B costs 5.0 pp (p = 0.0237, Holm 0.0474, marginal). Order invariance commutes on both. The right_aligned gain over concat survives quantization on both models (+14.0 and +6.7 pp). Wording for the paper: report the split, not "KIVI is free". The Qwen3-8B hit-limit rate of 107/300 is shared by all arms (same saved children) and was not examined further. MMLU-Pro Qwen3-8B chain (`b1_mmlupro_qwen3_8b_n300`) is on the GPU now; nothing from it has been read.

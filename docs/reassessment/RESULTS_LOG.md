@@ -21,6 +21,72 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-073 Pre-registration: why does 4-bit KIVI cost 5 points on Qwen3-8B? int8, keys-only and values-only ablation
+
+**Status: pre-registered 2026-12-14, before any run of any ablation arm. Code: `LAKV_wt\acl-main-upgrades` (branch `exp/acl-main-upgrades`), `harness/fanin_arms.py::MERGE_ABLATE_ARMS`, `lakv/recursive_pipeline.py::quantize_child_kv`; queue `scripts/run_followups.ps1` (step 5); analysis `scripts/analyze_followups.py --part 73`.**
+
+**Question:** R-070 found that 4-bit KIVI costs 5.0 pp (p = 0.0237, Holm 0.0474) in right_aligned fan-in on Qwen3-8B and nothing on Qwen2.5. Is that a bit-width effect, and does it sit in the keys or the values?
+
+**Cell:** `kivi_ablate_qwen3_8b_n300`, HotpotQA test questions 0-299, K = 2. It replays the children saved by `kivi_fanin_qwen3_8b_n300` (same model, same settings), so every arm is paired with that cell's `merge_right_aligned` (bf16) and `merge_right_aligned_kivi` on the same 300 questions. All three arms right-align; each child is quantized alone and restored before the merge.
+
+**Arms:** `merge_right_aligned_int8` (uniform 8-bit, per head); `merge_right_aligned_kivi_konly` (the full KIVI quantization is applied, but only the keys are replaced by their restored values, the values stay bf16); `merge_right_aligned_kivi_vonly` (the reverse). The byte counts logged for the two isolation arms are those of the full quantization and do not describe a transmitted message.
+
+**Primary:** `merge_right_aligned_int8` vs `merge_right_aligned` (bf16), equivalence within +-5 points (90% paired bootstrap CI). Equivalent: "the cost is a 4-bit effect". Not shown equivalent: reported as such, with the interval.
+
+**Secondary (localization, descriptive):** `..._konly` and `..._vonly` each vs bf16, exact McNemar and bootstrap CIs. Rule: the cost is "in the keys" if konly is significantly below bf16 (p < 0.05) and vonly is equivalent within 5 points; "in the values" for the reverse; "in both halves" if both are significantly below; otherwise "not localized". No correction across the two (descriptive).
+
+**Prediction (written before the run):** int8 equivalent; the cost sits in the keys (Qwen3 applies a norm to the keys, so a rounding error in them moves the attention logits). I hold this at about 55%, not higher.
+
+**Power:** at n = 300 and about 10% discordance, the chance that a true zero difference passes the 5-point equivalence test is about 0.75. A 4-bit effect of 5 points is at the edge of what n = 300 resolves, so "not localized" is a likely outcome.
+
+**Limits:** one model, one dataset, one seed, K = 2. The ablation separates keys from values but not channels or layers. Quantize-and-restore in one process; no transfer is measured.
+
+---
+
+## R-072 Pre-registration: does merge_reencode fix the K = 3 and K = 4 fan-in loss?
+
+**Status: pre-registered 2026-12-14, before any run of a reencode arm at K = 3 or 4. Cells `reencode_k{3,4}_{qwen25,qwen3_8b}_n100` (branch `exp/acl-main-upgrades`); queue `scripts/run_followups.ps1` (steps 1-4); analysis `scripts/analyze_followups.py --part 72`.**
+
+**Question:** right_aligned drops significantly from K = 2 to K = 4 on three models (R-043, R-058, R-061), and pruning each child did not fix it (R-068). `merge_reencode` (the concatenated cache, plus the children's outputs re-encoded after it) matched right_aligned at K = 2 (R-013, R-016) but has never been run at K = 3 or 4. Does it hold up as the number of children grows?
+
+**Design:** HotpotQA test questions 0-99. Each cell has only the `merge_reencode` arm and replays the children logged by the real arm of `p2_fanin_k{K}_{model}_n100` (same model, settings and K), so it pairs question by question with that cell's `real`, `merge_concat`, `merge_right_aligned`, `real@text` and `none`.
+
+**Primary (the only confirmatory test):** Qwen2.5, K = 4: `merge_reencode` vs `merge_right_aligned`, exact two-sided McNemar, alpha = 0.05. Supported if the difference is positive and p < 0.05.
+
+**Secondary (descriptive, no correction):** the same contrast on Qwen3-8B at K = 4 and on both models at K = 3; `merge_reencode` vs `real@text` (non-inferior if the lower end of the 95% CI is above -8 points, as in R-058); `merge_reencode` vs `real`.
+
+**Prediction (before the run):** reencode is at least as good as right_aligned at K = 4, because it re-reads the children's conclusions as text instead of relying on cache positions; I do not expect it to pass the primary test at n = 100 (about 40% chance). A positive point estimate with p above 0.05 will be reported as "not shown".
+
+**Power:** at n = 100 only differences of about 12 points or more are detectable at 80% power. Most of these contrasts will be underpowered by design; the cells are cheap (about 0.6 h each) and a positive result would be followed by an n = 300 cell.
+
+**Disclosures:** `merge_reencode` adds the children's outputs as extra tokens, so it is not a free repair (about 330 tokens at K = 2, R-014); the token cost at K = 3 and 4 is reported from the logs. K = 4 on Qwen3-8B has its children capped at 128 tokens (see R-071).
+
+**Limits:** one dataset, one seed, n = 100.
+
+---
+
+## R-071 Pre-registration: is the K = 4 drop of right_aligned a token-cap artefact? K = 4 with the child cap raised from 128 to 512
+
+**Status: pre-registered 2026-12-14, before any run. Cells `ctrl512_fanin_k4_{qwen3_8b,mistral}_n100` (branch `exp/acl-main-upgrades`); queue `scripts/run_followups.ps1` (steps 6-8); analysis `scripts/analyze_followups.py --part 71`.**
+
+**Question:** on Qwen3-8B the children hit the 128-token cap on 37% of questions at K = 2 and about half at K = 3 and 4 (R-058). Mistral's frozen cap is also 128. Part of the K = 4 drop could be cut-off children. (Qwen2.5's frozen cap is 448 and its children hit it on 1 of 300 questions, so it is not tested here.)
+
+**Design:** HotpotQA test questions 0-99, K = 4. Arms `real`, `merge_concat`, `merge_right_aligned`, `real@text`, with every agent allowed 512 new tokens (all other frozen settings unchanged). The 128-token reference cells are `p2_fanin_k4_{model}_n100` (Qwen3-8B in this worktree, Mistral in `LAKV_wt\acl-batch3`) on the same questions.
+
+**Primary, per model (Holm over the two):** `merge_right_aligned` vs `real@text` at 512, non-inferiority margin -8 points (the lower end of the 95% paired-bootstrap CI above -8). Reading rule: if the 512 gap is non-inferior and the 128 gap was not, "the K = 4 shortfall against text closes with the larger cap"; if the 512 gap is still not non-inferior, "the shortfall persists at 512"; if the 128 gap was already within the margin, "no shortfall to explain on this model".
+
+**Descriptive:** right_aligned and text at 512 vs 128 (McNemar); right_aligned vs concat at 512; the share of questions where a child hit its cap, 128 vs 512; the replay gate (`merge_concat` equals `real`).
+
+**Prediction (before the run):** the shortfall narrows but does not close (about 60% that it persists on at least one model). The text arm also gets 512 tokens, so a cap effect that hits both arms equally would not change their gap.
+
+**Why the comparison is to text and not to K = 2:** there is no K = 2 fan-in cell at 512 tokens, so a K = 2-to-K = 4 comparison at 512 is not available; this design answers whether the right_aligned-versus-text shortfall survives a larger cap, not whether the K-scaling slope does.
+
+**Power:** n = 100; a gap near -10 points will often give an interval too wide to call either way, and then the result is reported as "not shown".
+
+**Limits:** one dataset, one seed, two models; each pair of cells is compared across separate runs (different questions would not be an issue, same 0-99; different generation lengths in the children are the treatment).
+
+---
+
 ## R-070 KIVI 4-bit x right-aligned fan-in (R-067 result): quantization is free on Qwen2.5 but costs 5 points on Qwen3-8B; order invariance survives on both
 
 **Run:** `LAKV_wt\acl-main-upgrades` (branch `exp/acl-main-upgrades`, commit 8fba016), queue `scripts/run_kivi_fanin.ps1`, finished 13 Dec (cell files last written 15:21 Qwen2.5 and 19:36 Qwen3-8B). Cells `kivi_fanin_qwen25_n300` and `kivi_fanin_qwen3_8b_n300`, HotpotQA test questions 0-299, K = 2, frozen settings, `B_int4_kivi` applied to each child's cache before the merge (compression ratio 3.97x on both). Analysis: `python scripts/analyze_kivi_fanin.py` (CPU only, loads no model). Backup: `LAKV_backup\kivi_fanin_20261212_0738`. Pre-registration: R-067 (unchanged).
