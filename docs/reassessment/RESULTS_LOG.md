@@ -21,6 +21,47 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-070 KIVI 4-bit x right-aligned fan-in (R-067 result): quantization is free on Qwen2.5 but costs 5 points on Qwen3-8B; order invariance survives on both
+
+**Run:** `LAKV_wt\acl-main-upgrades` (branch `exp/acl-main-upgrades`, commit 8fba016), queue `scripts/run_kivi_fanin.ps1`, finished 13 Dec (cell files last written 15:21 Qwen2.5 and 19:36 Qwen3-8B). Cells `kivi_fanin_qwen25_n300` and `kivi_fanin_qwen3_8b_n300`, HotpotQA test questions 0-299, K = 2, frozen settings, `B_int4_kivi` applied to each child's cache before the merge (compression ratio 3.97x on both). Analysis: `python scripts/analyze_kivi_fanin.py` (CPU only, loads no model). Backup: `LAKV_backup\kivi_fanin_20261212_0738`. Pre-registration: R-067 (unchanged).
+
+| Arm | Qwen2.5-7B EM | Qwen3-8B EM |
+|---|---|---|
+| real | 35.3 | 46.3 |
+| merge_concat (replay gate) | 35.3 | 46.3 |
+| merge_right_aligned (bf16) | 48.7 | 58.0 |
+| merge_right_aligned_rev (bf16) | 49.0 | 57.7 |
+| merge_concat_kivi | 35.7 | 46.3 |
+| **merge_right_aligned_kivi** | **49.7** | **53.0** |
+| merge_right_aligned_kivi_rev | 50.7 | 53.0 |
+
+**Primary (kivi vs bf16 right_aligned, TOST +-5 pp, 90% CI):**
+- **Qwen2.5:** +1.0 pp, 95% CI [-1.7, +4.0], 90% CI [-1.3, +3.3], discordant 11/8, exact McNemar p = 0.648. **Equivalent: PRESERVED.**
+- **Qwen3-8B:** -5.0 pp, 95% CI [-9.0, -1.0], 90% CI [-8.3, -1.7], discordant 12/27, exact McNemar p = 0.0237. Not shown equivalent.
+- **Holm over the two models:** Qwen3-8B 0.0474, Qwen2.5 0.648. Under R-067's rule Qwen3-8B is **COST (significantly worse)**. The Holm p is just under 0.05, so this verdict is marginal.
+
+**Order invariance (forward kivi vs reversed kivi):**
+- Qwen2.5: -1.0 pp, 90% CI [-2.3, 0.0], discordant 1/4, p = 0.375, equivalent. Same answer 97.0% (kivi) vs 98.3% (bf16 pair), a drop of 1.3 points, inside the 3-point limit. **Commutes.**
+- Qwen3-8B: 0.0 pp, 0 discordant, equivalent. Same answer 99.3% in both. **Commutes.**
+
+**Secondary (descriptive):**
+- Right-aligning still helps after quantization: kivi right_aligned vs kivi concat is +14.0 pp on Qwen2.5 (95% CI [+9.0, +19.0], 53/11, p < 1e-6) and +6.7 pp on Qwen3-8B ([+2.3, +11.0], 31/11, p = 0.0029).
+- The right_aligned gain over concat is +13.3 pp (Qwen2.5) and +11.7 pp (Qwen3-8B) in bf16, so the gain shrinks by about 5 points on Qwen3-8B after quantization.
+- `merge_concat_kivi` vs `merge_concat`: +0.3 pp (p = 1.0) and 0.0 pp (p = 1.0). Quantization does nothing to concat, which sits at the `real` level anyway.
+
+**Integrity checks:**
+- 300 rows in every arm of both cells, one git commit (8fba016) throughout.
+- The replay gate holds: `merge_concat` equals `real` on both models (35.3 / 46.3).
+- `hit_limit` flags are identical across all seven arms of a cell (Qwen2.5: 1/300; Qwen3-8B: 107/300), which fits the arms replaying the same saved children. So the Qwen3-8B truncation affects every arm equally and does not drive the kivi-vs-bf16 gap. I did not read raw outputs for this entry.
+
+**Interpretation:** on Qwen2.5 a 4-bit KIVI cache loses nothing in right_aligned fan-in at n = 300. On Qwen3-8B it loses 5 points, which is the edge of what the test can resolve. The Qwen3-8B 90% CI [-8.3, -1.7] excludes zero but also reaches inside the 5-point margin, so the true cost is between about 2 and 8 points. Reversing the child order stays harmless after quantization on both models, as predicted by construction.
+
+**Does not show:** that KIVI is free in general; the two models disagree. It does not show why Qwen3-8B suffers more (no mechanism tested; Qwen3-8B also has the 36% limit-hit rate in its children). One dataset, one seed, K = 2, quantize-and-restore in one process, no transfer measured.
+
+**Paper status:** usable as a two-model result with the split stated plainly: "preserved on Qwen2.5, a 5-point cost on Qwen3-8B (Holm p = 0.047)". Do not state it as "KIVI preserves right_aligned".
+
+---
+
 ## R-069 Wave C, GSM8K half (R-065 parts 1 and 2): cache and text relay give the same answers; a wrong cache leaves the direct-answer floor; masking recovers Qwen2.5 from zero-fill but not fully
 
 **Run:** `LAKV_wt\acl-wave-c` (branch `exp/acl-wave-c`, commit 976221c), queue `run_acl_wave_c.ps1`, steps 2-5 finished 13 Dec 11:29 (queue log: step 3 969.6 min, step 4 150.6 min, step 5 219.4 min). Cells `b1_gsm8k_{qwen25,qwen3_8b}_n300` and `c1_gsm8k_{intact,zeroed10,masked10}_{qwen25,qwen3_8b}_n100`. GSM8K test, questions 0-299 (zero-key: 0-99); donors are questions 300-399. Qwen2.5-7B (template v2_neutral_c) and Qwen3-8B (v2_neutral_b, thinking off), greedy, 512 new tokens per agent, passage-free: every agent sees the whole question. Exact two-sided McNemar, 10,000 paired bootstrap resamples (seed 0). Analysis done in scratch scripts on the finished cells (not committed) using `lakv.acl_stats.compare_paired`; there is still no `analyze_wave_c.py`.
@@ -146,7 +187,7 @@ The excess over chance is 1-2 points on 4-7 answers; it is not evidence of leaka
 
 ## R-067 Pre-registration: does 4-bit KIVI quantization keep right-aligned fan-in's accuracy and order invariance?
 
-**Status: pre-registered 2026-12-11, before any run. Not yet launched. The user will queue it behind the GSM8K half of Wave C (see RESEARCH_LOG 12 Dec). Code: worktree `LAKV_wt\acl-main-upgrades` (branch `exp/acl-main-upgrades`); queue `scripts/run_kivi_fanin.ps1`; verifier `scripts/verify_kivi_fanin.py`; analysis `scripts/analyze_kivi_fanin.py`.**
+**Status: pre-registered 2026-12-11, before any run. Run 12-13 Dec; result in R-070 (Qwen2.5 preserved, Qwen3-8B cost). Code: worktree `LAKV_wt\acl-main-upgrades` (branch `exp/acl-main-upgrades`); queue `scripts/run_kivi_fanin.ps1`; verifier `scripts/verify_kivi_fanin.py`; analysis `scripts/analyze_kivi_fanin.py`.**
 
 - **Cells:** `kivi_fanin_qwen25_n300`, `kivi_fanin_qwen3_8b_n300`: HotpotQA test questions 0-299, fan-in with K = 2, frozen settings.
 - **Arms:** `real` (makes the children), `merge_concat` (replay gate, must equal `real`), `merge_right_aligned`, `merge_right_aligned_rev`, `merge_concat_kivi`, `merge_right_aligned_kivi`, `merge_right_aligned_kivi_rev`. In the `_kivi` arms each child's cache is quantized on its own with `B_int4_kivi`'s scheme (K per channel, V per head, 4 bits, nibble-packed), restored to bf16, then merged.

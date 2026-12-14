@@ -7,6 +7,10 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-14: KIVI x fan-in finished and logged (R-070); MMLU-Pro Qwen3-8B running
+
+KIVI result: Qwen2.5 preserved (+1.0 pp, equivalent), Qwen3-8B costs 5.0 pp (p = 0.0237, Holm 0.0474, marginal). Order invariance commutes on both. The right_aligned gain over concat survives quantization on both models (+14.0 and +6.7 pp). Wording for the paper: report the split, not "KIVI is free". The Qwen3-8B hit-limit rate of 107/300 is shared by all arms (same saved children) and was not examined further. MMLU-Pro Qwen3-8B chain (`b1_mmlupro_qwen3_8b_n300`) is on the GPU now; nothing from it has been read.
+
 ## 2026-12-13: Wave C GSM8K half finished and logged (R-069); KIVI running; MMLU-Pro queued behind it
 
 - **Held (pre-registered):** real vs real@text equivalent within ±5 on GSM8K, both models (Qwen2.5 91.3 vs 91.3, 298/300 identical outcomes; Qwen3-8B 93.0 vs 93.0, 300/300). Ceiling caveat applies (both above 90%). Masked10 beats zeroed10 on Qwen2.5 (+33 pp, p = 1e-07); Qwen3-8B zeroed10 about masked10 (82 vs 81).
