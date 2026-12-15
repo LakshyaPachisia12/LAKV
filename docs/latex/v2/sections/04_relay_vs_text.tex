@@ -12,12 +12,12 @@ content, not from having a cache of the right shape.\footnote{An earlier version
 \S\ref{sec:zero}; with length-matched donors it disappears.}
 
 \paragraph{Cache and text are equivalent when they carry the same content.} Against the same-content text arm, the
-cache is equivalent within the $\pm$5-point margin on all four settings, and every 90\% interval lies inside $\pm$2
+cache is equivalent within the $\pm$5-point margin on all six settings, and every 90\% interval lies inside $\pm$2
 points (Table~\ref{tab:equiv}). A wrong cache and the same wrong content as text are likewise indistinguishable. The
 receiver gives the same final answer in about 96\% of questions, while re-reading 13--22$\times$ fewer tokens
 (Figure~\ref{fig:pareto}): with the cache, the receiver's prefill is its own prompt (177--228 tokens); with the same
-content as text it is the whole stream (3{,}043--3{,}963 tokens). \todo{equivalence margin fixed after these four cells;
-the two 2Wiki cells (Mistral, Qwen3) are the pre-registered test: \pending{results}.}
+content as text it is the whole stream (3{,}043--3{,}963 tokens). \todo{equivalence margin fixed after the first four cells;
+the Mistral 2Wiki cell (margin fixed before it ran) is equivalent too (Table~\ref{tab:equiv}); Qwen3-8B 2Wiki is equivalent too.}
 
 \paragraph{The usual text baseline drops evidence.} The common comparison relays the previous agent's \emph{message}.
 That arm trails the cache by 2.3--7.6 points (52.7 vs 56.7, Qwen2.5; 41.7 vs 49.3, Mistral; 54.0 vs 60.7, Qwen3-8B), but
@@ -43,8 +43,8 @@ Qwen2.5 HotpotQA & 56.7 & 56.3 & $+0.3$ [$-0.7$, $+1.3$] \\
 Qwen2.5 2Wiki & 45.0 & 45.3 & $-0.3$ [$-0.7$, $0.0$] \\
 Mistral HotpotQA & 49.3 & 49.3 & $0.0$ [$-0.7$, $+1.0$] \\
 Qwen3-8B HotpotQA & 60.7 & 60.0 & $+0.7$ [$0.0$, $+1.7$] \\
-\pending{Mistral 2Wiki} & & & \\
-\pending{Qwen3-8B 2Wiki} & & & \\
+Mistral 2Wiki & 39.3 & 39.7 & $-0.3$ [$-1.0$, $+0.3$] \\
+Qwen3-8B 2Wiki & 57.7 & 57.0 & $+0.7$ [$0.0$, $+1.3$] \\
 \bottomrule
 \end{tabular}
 \caption{Exact match (\%), $n=300$, chain. Two one-sided tests with a $\pm$5-point margin: equivalent in every row.}

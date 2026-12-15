@@ -1,5 +1,5 @@
 % Draft 7 Dec 2026. Sources: RESULTS_LOG R-013 (screen, n=100), R-016 (n=300 Qwen2.5 + Mistral), R-019 obs. 2
-% (abstention), X3 (p2_fanin_x3_qwen25_n300 + scripts/fanin_attention.py, pending), F3 (Qwen3-8B fan-in, pending).
+% (abstention), X3 (p2_fanin_x3_qwen25_n300 + scripts/fanin_attention.py, pending), F3 (Qwen3-8B fan-in, R-035).
 \section{Fan-in: The Far Block Is Under-Read}
 \label{sec:fanin}
 
@@ -34,7 +34,9 @@ when the children differ by under 91 tokens, 31\% vs 47\% when they differ by mo
 under-reads whichever block ends \emph{earlier relative to the other}, however far both are from the query. An attention
 probe agrees for concatenation (mass 0.22 on the earlier block vs 0.31 on the later one) and right alignment (0.29 vs
 0.28). The mean over heads does not show the shared-start imbalance, so the accuracy split is our evidence for it.
-\pending{Qwen3-8B fan-in.}
+Qwen3-8B shows the same loss and the same fix ($n=300$): concatenation 46.3\%, right-aligned 58.0\% (45 vs 10
+  discordant, $p=2	imes10^{-6}$), same-content text 56.3\%; right-aligned is indistinguishable from text (+1.7, $p=0.56$).
+  QK-norm does not protect against this loss, which is a positions effect, not a zero-fill effect.
 
 \paragraph{Relation to parallel encoding.} Position reuse for independently encoded contexts is established~\citep{pcw2023,ape2025}; Parallel-Synthesis aligns agents' caches at a shared start and then needs a trained mapper. Our
 contribution here is the diagnosis in agent fan-in with generated reasoning (which block is lost, that the loss is
