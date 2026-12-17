@@ -21,6 +21,52 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-080 Result: on Qwen3-8B at K = 4, n = 300, merge_reencode beats right_aligned and is equivalent to text
+
+**Run:** cell `p2_fanin_k4_qwen3_8b_q100_n300` (branch `exp/acl-main-upgrades`, commit cc1371e), queue `run_followups2.ps1` steps 7-8, 2026-12-17 10:45-16:28 (step 8 331 min). Backup: `LAKV_backup\followups2_20261217_1041\step08_q3_k4_q100_n300`. Analysis: `python scripts/analyze_followups2.py --part 80`. Fixed loader (R-079); questions 239 and 276 (two children) are handled correctly.
+
+| Arm | Accuracy (n = 300) |
+|---|---|
+| real | 33.0 |
+| merge_concat | 33.0 |
+| merge_right_aligned | 46.0 |
+| merge_reencode | 55.0 |
+| real@text | 54.3 |
+
+A child hit the 128-token cap on 46% of questions (shared by all cache arms).
+
+| Comparison | Diff | 95% CI | Discordant | McNemar p |
+|---|---|---|---|---|
+| **Primary A:** reencode vs right_aligned | +9.0 | [+4.7, +13.3] | 37/10 | 0.0001 |
+| **Primary B:** reencode vs text | +0.7 | [-3.3, +4.7]; 90% [-2.7, +4.0] | 19/17 | 0.87 |
+| right_aligned vs text (desc.) | -8.3 | [-13.7, -3.0] | 21/46 | 0.0031 |
+| right_aligned vs concat (desc.) | +13.0 | [+7.7, +18.3] | 56/17 | <0.0001 |
+
+**Verdicts:**
+- Primary A is supported (predicted at 60%).
+- Primary B is **equivalent** within ±5 points (TOST, 90% CI inside ±5; predicted at 45%).
+- The pre-registered Holm correction across both models' Primary A is **not yet computable**: R-077 (the Qwen2.5 cell) did not run (see below). Primary A alone survives any Holm adjustment over two tests (0.0001 × 2).
+
+**Integrity checks:**
+- Replay gate: merge_concat equals real on all 300 questions.
+- Every arm has exactly the 300 questions 100-399, all scored.
+- Aggregator outputs scanned in every arm:
+  - Nothing empty, no repetition loops, no CJK or other garbage.
+  - Answers over 150 characters: 1-11 per arm (real and concat 11, reencode 7, right_aligned 5, text 1).
+
+**Interpretation:**
+- R-075's K = 4 picture on Qwen3-8B (n = 100: +8, p = 0.057) replicates at n = 300 on new questions and new children.
+- Reencoding the children's text closes the K = 4 shortfall of right_aligned against text.
+- right_aligned is significantly below text at K = 4 (-8.3), confirming R-058's shortfall on a second question set.
+
+**What this does not show:**
+- merge_reencode is not a KV-relay efficiency win: it encodes the same fresh tokens as the text arm (420 vs 420 at K = 4, R-075 update). The equivalence is "text plus caches equals text", not "cheaper than text".
+- One model, one dataset, one seed. The 128-token cap truncates a child on about half the questions.
+
+**Paper status:** usable as the second-model replication of the K = 4 reencode result. Pair it with R-077 when that runs, and keep the token-cost caveat next to it.
+
+---
+
 ## R-080 Pre-registration: the R-077 replication on a second model (Qwen3-8B, K = 4, questions 100-399, new children)
 
 **Status: pre-registered 2026-12-17, before any run. Cell `p2_fanin_k4_qwen3_8b_q100_n300` (branch `exp/acl-main-upgrades`); queue `run_followups2.ps1` steps 7 (10-question smoke gate, merge_concat == real) and 8; analysis `analyze_followups2.py --part 80`. Runs with the fixed loader (R-079).**

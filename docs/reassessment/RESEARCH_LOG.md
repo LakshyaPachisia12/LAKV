@@ -7,6 +7,18 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-17 (evening): round 2 ran; only R-080 completed, steps 1-6 failed on a Windows memory error
+
+The queue ran 10:41-16:28.
+- **Steps 1-6 failed** within about 3 minutes, all with `OSError: The paging file is too small (os error 1455)` while memory-mapping model weights. Only the two Qwen2.5 question-27 cells finished.
+  - The machine has no paging file: the commit limit equals its 128 GB of RAM, and automatic management is off. A short spike in committed memory while one model unloaded and the next loaded is the likely cause.
+  - From 10:45 on, loads worked, so steps 7-8 (R-080) ran normally.
+- **R-080 result** (see RESULTS_LOG): reencode beats right_aligned on Qwen3-8B K = 4 (+9.0, p = 0.0001) and is equivalent to text (+0.7, 90% CI [-2.7, +4.0]). Outputs checked, replay gate held.
+- **Still to run:** R-077, R-078 and R-079 (steps 1-6, about 6.6 h). The cross-model Holm in R-080 waits for R-077.
+- **Fix before rerunning:** enable a paging file (system-managed, needs admin and a reboot). Then rerun the queue: finished cells and step 8 are skipped.
+
+---
+
 ## 2026-12-17 (later): round 2 pre-registered (R-077 to R-079), a loader bug found, queue built
 
 Three findings while designing the next experiments. (1) From the logs: merge_reencode encodes exactly the text arm's fresh tokens plus the caches, so its K = 4 "fix" is the text route with caches attached; R-075 updated. (2) A real bug: for questions with fewer children than K (question 27 at K = 3/4; 239, 276, 466 in Wave A), every replaying merge arm took the real aggregator's record as an extra child. Fixed in `saved_child_records`; the affected rows are rerun (R-079). (3) Saved children can be imported across worktrees, which makes the n = 300 reencode replication (questions 100-399, Wave A's children) and Mistral K = 3/4 reencode cheap replay cells. Queued in `run_followups2.ps1` (about 6.5 h): question-27 reruns first, then R-077 (reencode replication; primaries: beats right_aligned, equivalent to text), then R-078 (KIVI value fixes: V per token, and 4-bit K + int8 V; primary: k4v8 equivalent to bf16 on Qwen3-8B). `qid_range` ported from acl-next. CPU suite 2193 passed; queue dry run clean. Not launched. Not built: a Qwen3-8B K = 4 n = 300 cell (needs new children, about 5 h) and the Modal 14B/Llama runs (need model keys and money).
