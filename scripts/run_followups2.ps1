@@ -43,6 +43,12 @@ $PythonExe   = 'C:\Users\Student5\Projects\LAKV\.venv\Scripts\python.exe'
 $PollSeconds = 60
 $MinFreeGB   = 15
 $MaxIdleMiB  = 3000
+# This PC has no paging file, so the commit limit equals RAM. On 2026-12-17 a Dell SupportAssist diagnostic briefly took
+# 86 GB and every model load failed with "os error 1455". Wait for free commit before a job, and retry a job that dies
+# on 1455 (run_matrix resumes per question, so a retry repeats nothing).
+$MinFreeCommitGB  = 40
+$MaxPagingRetries = 5
+$RetryWaitSeconds = 300
 $GpuScripts  = @('run_matrix.py', 'attention_mass.py', 'timing_control.py', 'search_optuna.py', 'sweep_grid.py', 'run.py',
                  'profile_slow_hop.py', 'fanin_attention.py', 'relay_scaling.py')
 $Stamp       = (Get-Date).ToString('yyyyMMdd_HHmm')
@@ -138,6 +144,44 @@ function Wait-GpuFree {
 }
 
 function Get-FreeGB { [math]::Round((Get-PSDrive -Name C).Free / 1GB, 1) }
+
+function Get-FreeCommitGB { [math]::Round((Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory / 1MB, 1) }
+
+function Wait-CommitFree {
+    $first = $true
+    while ((Get-FreeCommitGB) -lt $MinFreeCommitGB) {
+        if ($first) {
+            Write-Log ("  waiting for memory: {0} GB commit free, need {1} GB (checks every {2} s)" -f (Get-FreeCommitGB), $MinFreeCommitGB, $PollSeconds)
+            $first = $false
+        }
+        Start-Sleep -Seconds $PollSeconds
+    }
+}
+
+function Get-LineCount([string]$Path) {
+    if (-not (Test-Path $Path)) { return 0 }
+    return @(Get-Content $Path).Count
+}
+
+function Invoke-PythonRetry([string[]]$ArgList, [string]$OutFile, [string]$Label) {
+    # Invoke-Python, retried when the run died on the Windows paging-file error (os error 1455)
+    $attempt = 0
+    while ($true) {
+        Wait-CommitFree
+        $before = Get-LineCount $OutFile
+        $code = Invoke-Python $ArgList $OutFile
+        if ($code -eq 0 -or -not $OutFile) { return $code }
+        $newText = (@(Get-Content $OutFile) | Select-Object -Skip $before) -join "`n"
+        if ($newText -notmatch 'os error 1455|paging file is too small') { return $code }
+        if ($attempt -ge $MaxPagingRetries) {
+            Write-Log "  paging-file error again; giving up on $Label after $MaxPagingRetries retries"
+            return $code
+        }
+        $attempt++
+        Write-Log ("  paging-file error (os error 1455) in {0}; {1} GB commit free; retry {2} of {3} in {4} s" -f $Label, (Get-FreeCommitGB), $attempt, $MaxPagingRetries, $RetryWaitSeconds)
+        Start-Sleep -Seconds $RetryWaitSeconds
+    }
+}
 
 function Invoke-Python([string[]]$ArgList, [string]$OutFile) {
     # returns the exit code; console output goes to the screen and (if OutFile) to the file
@@ -274,7 +318,7 @@ try {
         $ok = $true; $codes = @()
         foreach ($cmd in $step.Commands) {
             Write-Log "  RUN $($cmd.Label)"
-            $code = Invoke-Python $cmd.Args $outFile
+            $code = Invoke-PythonRetry $cmd.Args $outFile $cmd.Label
             $codes += $code
             if ($code -ne 0) { $ok = $false; Write-Log "  exit code $code for $($cmd.Label)"; if ($step.GateVerify.Count -gt 0) { break } }
         }
