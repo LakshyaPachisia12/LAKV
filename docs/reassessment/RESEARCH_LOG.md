@@ -7,6 +7,12 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-17 (later): round 2 pre-registered (R-077 to R-079), a loader bug found, queue built
+
+Three findings while designing the next experiments. (1) From the logs: merge_reencode encodes exactly the text arm's fresh tokens plus the caches, so its K = 4 "fix" is the text route with caches attached; R-075 updated. (2) A real bug: for questions with fewer children than K (question 27 at K = 3/4; 239, 276, 466 in Wave A), every replaying merge arm took the real aggregator's record as an extra child. Fixed in `saved_child_records`; the affected rows are rerun (R-079). (3) Saved children can be imported across worktrees, which makes the n = 300 reencode replication (questions 100-399, Wave A's children) and Mistral K = 3/4 reencode cheap replay cells. Queued in `run_followups2.ps1` (about 6.5 h): question-27 reruns first, then R-077 (reencode replication; primaries: beats right_aligned, equivalent to text), then R-078 (KIVI value fixes: V per token, and 4-bit K + int8 V; primary: k4v8 equivalent to bf16 on Qwen3-8B). `qid_range` ported from acl-next. CPU suite 2193 passed; queue dry run clean. Not launched. Not built: a Qwen3-8B K = 4 n = 300 cell (needs new children, about 5 h) and the Modal 14B/Llama runs (need model keys and money).
+
+---
+
 ## 2026-12-17: follow-up queue finished (R-074 to R-076); Wave A step 7 finished
 
 All 8 follow-up steps ran and passed verification (started 15 Dec 07:52, ended 14:29). Results: R-074 the K=4 shortfall against text persists with the child cap at 512 (not a cap artefact); R-075 `merge_reencode` beats right_aligned at K=4 on Qwen2.5 (+12 pp, p=0.017, the pre-registered primary, which I had put at 40%) and is near text on all four cells, but it is not free (extra tokens, not measured here); R-076 int8 is free and the 4-bit KIVI cost on Qwen3-8B is in the values, not the keys (I predicted keys; wrong). Wave A step 7 attention entropy is logged as descriptive only. Nothing is running on the GPU now. Next candidates: reencode at n=300 plus token cost and Mistral; a better V quantizer for KIVI; Modal 14B and Llama (not yet set up); MMLU-Pro status not checked.

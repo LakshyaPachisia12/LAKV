@@ -21,6 +21,62 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-079 Correction (pre-registered 2026-12-17): the two-child loader bug in every K >= 3 merge arm, measured by rerunning question 27
+
+**Status: pre-registered 2026-12-17, before the rerun. Fix: `harness/fanin_runner.py::saved_child_records` (branch `exp/acl-main-upgrades`). Cells `fix2c_*` (8 cells, question 27 only); queue `scripts/run_followups2.ps1` step 1; analysis `scripts/analyze_followups2.py --part 79`.**
+
+**The bug (found 2026-12-17 while preparing R-077):** a question with fewer passage groups than K runs with fewer children; question 27 has 2 children at K = 3 and 4, so its real-arm row is `[child, child, aggregator]`. `load_saved_children` sliced `agents[:K]`, so every merge arm that replays saved children (merge_concat, merge_right_aligned, merge_reencode, and the pruned arms of Wave A) merged the **real aggregator's record (its prompt and its answer, 97-121 tokens) as a third child**. K = 2 cells are not affected. Affected: question 27 in every K >= 3 merge arm on questions 0-99 (R-058, R-061, R-074, R-075), and questions 239 and 276 in Wave A's K = 4 cells on questions 100-399 (R-068; question 466 is in the stage-1 questions 400-499). The text arm, the real arm and `none` are not affected (they do not replay). The replay gate (merge_concat == real) passed on question 27 anyway, so the gate did not catch it.
+
+**Size bound before the rerun:** one question per n = 100 cell moves any arm by at most 1 point and any paired difference by at most 2; for the K = 4 primaries (R-074, R-075) question 27 is not a discordant pair today (both arms wrong on Qwen2.5 and Qwen3-8B, both right on Mistral).
+
+**Procedure:** rerun question 27 with the fixed loader for every merge arm of every reported K >= 3 cell; swap the fixed rows in; recompute R-074 and R-075 with the same code (`analyze_followups.py`, wrapped). The fixed merge_concat must equal the real arm on question 27 (replay gate). Wave A's pruned arms are in `acl-next` and are not rerun: R-068 is reported with a sensitivity analysis that drops questions 239 and 276.
+
+**Reading rule:** report the corrected numbers in place of the old ones in the paper. If any pre-registered verdict of R-058, R-061, R-074 or R-075 changes, say so in that entry.
+
+**Prediction:** at most two of the 22 rerun outcomes change and no verdict changes (90%).
+
+---
+
+## R-078 Pre-registration: do two value fixes remove the 4-bit KIVI cost on Qwen3-8B?
+
+**Status: pre-registered 2026-12-17, before any run of either arm. Code: `lakv/recursive_pipeline.py::quantize_child_kv` ("KMODE|VMODE" mixed modes, exact transmitted bytes from `half_bytes`), arms in `harness/fanin_arms.py::MERGE_ABLATE_ARMS`; cells `kivi_vfix_{qwen3_8b,qwen25}_n300`; queue `run_followups2.ps1` steps 5-6; analysis `analyze_followups2.py --part 78`.**
+
+**Question:** R-076 put the Qwen3-8B 4-bit cost in the values (values-only 4-bit -4.3 points, keys-only 0.0). Two fixes: `merge_right_aligned_kivi_full` (KIVI's own recipe: K per channel, **V per token**, both 4-bit) and `merge_right_aligned_k4v8` (KIVI's 4-bit keys, values as int8 per head).
+
+**Design:** HotpotQA test questions 0-299, K = 2, right_aligned, replaying the children of `kivi_fanin_{model}_n300`, so every arm pairs with that cell's bf16 `merge_right_aligned` and `merge_right_aligned_kivi`.
+
+**Primary (Qwen3-8B):** `merge_right_aligned_k4v8` vs bf16, equivalent within +-5 points (90% paired bootstrap CI). **Secondary:** `kivi_full` vs bf16 (same test); `kivi_full` vs `kivi` (McNemar). **Descriptive:** Qwen2.5, both arms vs bf16; compression ratios from the logs (k4v8 is expected near 2.6x; kivi_full below KIVI's 3.97x, because per-token scales cost bytes).
+
+**Prediction:** k4v8 equivalent (85%; it differs from the free keys-only arm only by int8 values, and int8 was free in R-076). kivi_full equivalent (45%; on the sequential chain, finding 5 in CLAUDE.md, V per token did not help).
+
+**Power:** keys-only vs bf16 had 8 discordant pairs in 300, so if k4v8 behaves alike the 90% CI is about +-2 points and the test has high power (about 0.95).
+
+**Limits:** one dataset, one seed, K = 2. Quantize-and-restore in one process; no transfer is timed.
+
+---
+
+## R-077 Pre-registration: does merge_reencode replicate on 300 new questions, and does it hold on Mistral?
+
+**Status: pre-registered 2026-12-17, before any run. Cells `reencode_k4_qwen25_q100_n300` (questions 100-399), `reencode_k{3,4}_mistral_n100` (branch `exp/acl-main-upgrades`); children imported from `LAKV_wt\acl-next` (Wave A's `wavea_confirm_p20_k4_qwen25` real arm) and `LAKV_wt\acl-batch3` (`p2_fanin_k{3,4}_mistral_n100` real arms) by `scripts/import_saved_children.py` (backup `LAKV_backup\import_children_20261217_101842`); queue `run_followups2.ps1` steps 2-4; analysis `analyze_followups2.py --part 77`. These runs use the fixed loader (R-079).**
+
+**Question:** R-075's primary (reencode beats right_aligned at K = 4 on Qwen2.5, +12 points, p = 0.017) was on n = 100. Does it replicate on 300 other questions? And is reencode equivalent to text, which is what the token accounting below says it should be?
+
+**What reencode is (measured from the logs, 2026-12-17):** the reencode aggregator encodes exactly the text arm's fresh tokens (Qwen2.5 K = 4: 512.3 vs 512.2; Qwen3-8B K = 4: 420.0 vs 419.9) **plus** the children's caches (about 2,400-2,500 relayed slots). So reencode = the text arm + the caches. It saves no prefill against text; it can only add something if the caches add information.
+
+**Design:** Qwen2.5, K = 4, questions 100-399. Arms `merge_reencode` and `merge_concat` (the replay gate: it must equal Wave A's real arm on every question), paired with Wave A's `merge_right_aligned`, `real@text`, `real` and `none` on the same questions.
+
+**Primary A (confirmatory):** reencode vs right_aligned, exact McNemar, alpha 0.05; supported if positive and p < 0.05. **Primary B (confirmatory, a separate claim, no correction across A and B):** reencode vs real@text, equivalent within +-5 points (90% CI). **Sensitivity:** A without questions 239 and 276 (Wave A's right_aligned rows there carry the R-079 bug). **Descriptive:** Mistral K = 3/4 (questions 0-99) reencode vs right_aligned and vs text, with the R-079 fixed rows; replay gates.
+
+**If the replay gate fails** on any question, the primaries are not interpreted until the cause is found.
+
+**Predictions:** A supported (65%; expect shrinkage from +12). B equivalent (40%; the R-075 point estimates vs text were -2 to +5, and the test needs a tight interval).
+
+**Power:** A: about 0.6 for a true +5 points and about 0.85 for +7 at n = 300. B: about 0.5 if the true difference is 0.
+
+**What this can and cannot show:** if B holds, the paper says "at K = 4, re-encoding the children's text recovers text-relay accuracy; the merged caches add nothing measurable on top". That is a statement about text, not a KV-relay win. Questions 300-399 are outside the 0-299 test split (as in R-064).
+
+---
+
 ## R-076 KIVI ablation on Qwen3-8B (R-073 result): int8 is free; the 4-bit cost sits in the values, not the keys (my prediction was wrong)
 
 **Run:** `LAKV_wt\acl-main-upgrades`, queue `scripts/run_followups.ps1` step 5 (121 min, passed `verify_followups.py`), cell `kivi_ablate_qwen3_8b_n300`, questions 0-299, K = 2, paired with `kivi_fanin_qwen3_8b_n300`. Analysis: `python scripts/analyze_followups.py --part 73`. Backup: `LAKV_backup\followups_20261215_0737\step05_kivi_ablate_qwen3_8b`. Pre-registration: R-073 (unchanged).
@@ -66,6 +122,8 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 **Does not show:** (1) reencode is **not free**: it adds the children's outputs as extra tokens (R-014: about 330 at K=2), and the cost at K=3/4 is not recorded in these result rows, so I have not computed it; do not claim a speed or token saving. (2) It is partly a hybrid with the text route, so "KV relay matches text at K=4" must be stated as "with the children's text re-encoded". (3) n=100, so only the one pre-registered primary is confirmatory; the rest are descriptive. One dataset, one seed, two models; Mistral not run.
 
 **Paper status:** the best fix for the K=4 limit so far. Needs an n=300 replication and a token-cost accounting before being a headline.
+
+**Update 2026-12-17 (token cost, from the per-question logs; and a bug):** the reencode aggregator encodes the same fresh tokens as the text arm (Qwen2.5 K=3/4: 428/512 vs 428/512; Qwen3-8B K=3/4: 357/420 vs 356/420), plus all the children's caches; right_aligned encodes 109-119 fresh tokens. So reencode is "text plus caches": it saves no prefill against text, and its parity with text says the caches add nothing measurable once the children's text is present. The reading above ("a cache-position problem that re-reading the text repairs") stands, but the paper must not describe reencode as a KV-relay result. Separately, question 27 (two children) carried the R-079 loader bug in every arm here except text; R-079 reruns it. Replication on 300 new questions: R-077.
 
 ---
 
