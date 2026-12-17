@@ -7,6 +7,29 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-17 (night): R-081 built and pre-registered (content-matched fan-in control at K = 2/3/4)
+
+Chosen after reviewing every open reviewer point against what has run:
+- The K-scaling table is the paper's most exposed weakness.
+- Its only comparison is with conclusions-only text, so the reviewers' own confound applies to it.
+- `fanin_text_ids` replays saved children and costs about 1 GPU hour for all three models and K = 2/3/4.
+
+**Built:**
+- 11 cells.
+- A token-for-token reproduction gate against audit_checks' K = 2 rows.
+- Queue steps 9-12, appended to `run_followups2.ps1`. Steps 7-8 now skip themselves because R-080 is complete.
+- Analysis `--part 81`.
+- 22 tests. The CPU suite has 2217 passing; the dry run is clean.
+
+Two Wave A two-child questions (239, 276) are rerun with the fixed loader so the Qwen2.5 K = 4 references are clean.
+
+Not chosen for now:
+- 14B: needs disk space or cloud keys.
+- Cross-weight agents: about 1.5 days of code.
+- More K = 4 fixes: Wave A pruning failed, and reencode costs what text costs.
+
+---
+
 ## 2026-12-17 (evening): round 2 ran; only R-080 completed, steps 1-6 failed on a Windows memory error
 
 The queue ran 10:41-16:28.

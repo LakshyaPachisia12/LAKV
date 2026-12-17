@@ -21,6 +21,66 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-081 Pre-registration: is the K >= 3 fan-in loss specific to KV relay? The content-matched text control at K = 2, 3, 4
+
+**Status: pre-registered 2026-12-17 evening, before any run. Branch `exp/acl-main-upgrades`, commit 9f10f76. Cells `ctm_k{2,3,4}_*` and `fix2c_wavea_k4_qwen25_q{239,276}`; queue `run_followups2.ps1` steps 9-12; analysis `python scripts/analyze_followups2.py --part 81`.**
+
+**Why:**
+- The reviewers' central objection was a confound: the cache carried more evidence than the text it was compared with. For the chain we answered it with a content-matched text arm, and cache equals text there.
+- For fan-in at K >= 3 we still compare the cache only with conclusions-only text (`real@text`, the children's outputs).
+- The content-matched arm `fanin_text_ids` has run only at K = 2 (Qwen2.5, n = 100). It gives the aggregator the exact token stream the merged cache holds (each child's prompt with its passages, its output and its stop token), as input ids re-encoded jointly.
+- So the paper cannot yet say whether the K = 4 shortfall (right_aligned 29.5 vs text 47.8 on Qwen2.5, n = 400; 46.5 vs 54.0 on Qwen3-8B; 26 vs 34 on Mistral) belongs to KV relay or to reading that much evidence at all.
+
+**Design:**
+- `fanin_text_ids` replays the real arm's saved children. No children are generated; only the aggregator's input differs.
+- K = 2: questions 0-299, all three models. References come from `paper2-fanin` `p2_fanin_merge_*_n300`; children were checked identical, 300/300 per model.
+- K = 3: questions 0-99, three models.
+- K = 4: questions 0-399 for Qwen2.5 and Qwen3-8B, 0-99 for Mistral. References come from this worktree's `p2_fanin_k4_*_n100`, `p2_fanin_k4_qwen3_8b_q100_n300` (R-080) and acl-next Wave A (Qwen2.5, questions 100-399), and acl-batch3 (Mistral).
+- Every merge reference uses the fixed loader:
+  - question 27 from the `fix2c_*` cells (R-079);
+  - Wave A's two-child questions 239 and 276 rerun in `fix2c_wavea_*`, with merge_concat as the replay gate against Wave A's real arm.
+
+**Gate (step 9):**
+- Qwen2.5 K = 2 `fanin_text_ids` on questions 0-99 must reproduce `LAKV_wt\audit_checks` fanin_diag_qwen25's rows token for token (aggregator gen_ids and score).
+- The basis for expecting exact reproduction: same children, same library versions, and the stream code is unchanged since that run (git diff 3914a65..HEAD only adds code).
+- If the gate fails, the queue stops before steps 10-12.
+
+**Primary:**
+- At K = 4, per model, `fanin_text_ids` vs `merge_right_aligned` (the best cache merge): exact McNemar, Holm over the three models.
+- TOST within ±5 points (90% CI) is reported with each comparison.
+
+**Reading rule (fixed now):**
+- **KV-specific:** text_ids above right_aligned with Holm p < 0.05 on at least 2 of 3 models. Separately built caches lose to the same tokens read jointly at K = 4.
+- **Shared:** right_aligned equivalent to text_ids within ±5, or significantly above it, on at least 2 of 3 models, and text_ids above on none. The shortfall against conclusions-only text is then not specific to KV relay.
+- **Mixed:** anything else; report per model.
+
+**Secondary (descriptive, no correction):**
+- S1: text_ids vs merge_concat. Same layout and positions, joint vs separate encoding.
+- S2: text_ids minus right_aligned at K = 2, 3, 4 (the slope).
+- S3: text_ids vs real@text (all evidence vs conclusions only).
+- Fresh tokens the aggregator reads per arm.
+- Sensitivity: the Qwen primaries on questions 100-399 only.
+
+**Predictions:**
+- Qwen2.5 K = 4: text_ids about 35, above right_aligned (29.5).
+- Qwen3-8B: about 45, near right_aligned (46.5).
+- Mistral: about 24, near right_aligned (26).
+- Reading: Shared 40%, KV-specific 30%, Mixed 30%.
+- At K = 2: text_ids a few points below right_aligned (known on Qwen2.5 at n = 100: 49 vs 53).
+
+**Power:**
+- n = 400 with about 20-25% discordant pairs gives about 0.6 power for a true 5-point difference and about 0.9 for 8 points.
+- TOST ±5 at n = 400 shows equivalence only if the observed difference is within about ±1.5 points.
+- At n = 100 (Mistral) equivalence cannot be shown, so "Shared" in practice needs both Qwen models.
+
+**Limits:**
+- The stream is K separate chat turns concatenated (each child's system prompt and passages), an unusual input; it is exactly what the cache holds, which is the point of the control, but it is not how a text pipeline would be designed.
+- One dataset, one seed; the 128-token child cap on Qwen3-8B and Mistral (R-074: does not change the K = 4 arms).
+
+**Cost:** one prefill per question (0.7 s per question at K = 2 on Qwen2.5); about 1 GPU hour in total.
+
+---
+
 ## R-080 Result: on Qwen3-8B at K = 4, n = 300, merge_reencode beats right_aligned and is equivalent to text
 
 **Run:** cell `p2_fanin_k4_qwen3_8b_q100_n300` (branch `exp/acl-main-upgrades`, commit cc1371e), queue `run_followups2.ps1` steps 7-8, 2026-12-17 10:45-16:28 (step 8 331 min). Backup: `LAKV_backup\followups2_20261217_1041\step08_q3_k4_q100_n300`. Analysis: `python scripts/analyze_followups2.py --part 80`. Fixed loader (R-079); questions 239 and 276 (two children) are handled correctly.
