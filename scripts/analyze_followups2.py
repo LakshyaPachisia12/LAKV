@@ -1,8 +1,8 @@
-"""The pre-registered tests of R-077 (merge_reencode on 300 new questions and on Mistral), R-078 (KIVI value fixes) and the
+"""The pre-registered tests of R-077 (merge_reencode on 300 new questions and on Mistral), R-080 (the same on Qwen3-8B), R-078 (KIVI value fixes) and the
 R-079 correction (question 27 rerun with the two-child loader fix). Reads finished cells and per-question logs; loads no
 model.
 
-  python scripts/analyze_followups2.py [--part 77|78|79|tokens|all]
+  python scripts/analyze_followups2.py [--part 77|78|79|80|tokens|all]
 
 Roots: this worktree (R-077 cells, R-078 cells, fix2c_* cells, kivi_fanin_*), LAKV_wt\\acl-next (Wave A K = 4 cell on
 questions 100-399, the arms R-077 pairs against) and LAKV_wt\\acl-batch3 (the Mistral K = 3/4 cells).
@@ -163,6 +163,45 @@ def part77(seed):
                                                                  qids=qids).line("re", "text", margin=EQUIV))
 
 
+# ---- R-080: the same replication on Qwen3-8B (new children, questions 100-399) ----------------------------------------
+
+Q3_CELL = "p2_fanin_k4_qwen3_8b_q100_n300"
+
+
+def part80(seed):
+    print("=" * 100 + "\nR-080: Qwen3-8B, K = 4, questions 100-399 (new children; same questions as R-077's Qwen2.5 cell)")
+    data, missing = af.load(str(ROOT), Q3_CELL, ("real", "merge_concat", "merge_right_aligned", "merge_reencode", "real@text"))
+    if missing:
+        print(f"not complete (missing {missing})")
+        return
+    qids = sorted(set.intersection(*[set(v) for v in data.values()]))
+    print(f"n={len(qids)}")
+    for arm in ("real", "merge_concat", "merge_right_aligned", "merge_reencode", "real@text"):
+        print(f"  {arm:<22} {acc(data[arm], qids):5.1f}")
+    print(f"  share of questions where a child hit its cap: {af.limit_rate(str(ROOT), Q3_CELL):.0f}%")
+    gate = [q for q in qids if data["merge_concat"][q] != data["real"][q]]
+    print(f"  replay gate (merge_concat == real): {'OK' if not gate else 'FAIL on ' + str(gate[:10])}")
+    vs_ra = compare_paired(data["merge_reencode"], data["merge_right_aligned"], seed=seed, qids=qids)
+    vs_text = compare_paired(data["merge_reencode"], data["real@text"], seed=seed, qids=qids)
+    print("  [PRIMARY A] reencode vs right_aligned: " + vs_ra.line("re", "ra"))
+    print("  [PRIMARY B] reencode vs real@text:     " + vs_text.line("re", "text", margin=EQUIV))
+    print("  [desc] right_aligned vs real@text:     " + compare_paired(data["merge_right_aligned"], data["real@text"], seed=seed,
+                                                                      qids=qids).line("ra", "text"))
+    print("  [desc] right_aligned vs concat:        " + compare_paired(data["merge_right_aligned"], data["merge_concat"],
+                                                                      seed=seed, qids=qids).line("ra", "concat"))
+    print(f"Primary A: {'SUPPORTED' if vs_ra.diff > 0 and vs_ra.p_mcnemar < 0.05 else 'NOT SHOWN'}; "
+          f"Primary B: {'EQUIVALENT' if vs_text.equivalent(EQUIV) else 'NOT shown equivalent'} to text within 5 points")
+    if gate:
+        print("WARNING: the replay gate failed; do not interpret the primaries until this is explained.")
+    # Holm over the two models' Primary A (R-077 Qwen2.5 and R-080 Qwen3-8B), as pre-registered in R-080
+    new, miss_n = af.load(str(ROOT), "reencode_k4_qwen25_q100_n300", ("merge_reencode",))
+    base, miss_b = af.load(str(NEXT), WAVEA, ("merge_right_aligned",))
+    if not miss_n and not miss_b:
+        q25 = sorted(set(new["merge_reencode"]) & set(base["merge_right_aligned"]))
+        p25 = compare_paired(new["merge_reencode"], base["merge_right_aligned"], seed=seed, qids=q25).p_mcnemar
+        print("Holm over models, Primary A:", {k: round(v, 4) for k, v in af.holm({"qwen25": p25, "qwen3_8b": vs_ra.p_mcnemar}).items()})
+
+
 # ---- R-078: KIVI value fixes ---------------------------------------------------------------------------------------
 
 def compression_ratio(model_dir_glob, arm):
@@ -239,13 +278,15 @@ def tokens():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--part", default="all", choices=["77", "78", "79", "tokens", "all"])
+    ap.add_argument("--part", default="all", choices=["77", "78", "79", "80", "tokens", "all"])
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
     if a.part in ("79", "all"):
         part79(a.seed)
     if a.part in ("77", "all"):
         part77(a.seed)
+    if a.part in ("80", "all"):
+        part80(a.seed)
     if a.part in ("78", "all"):
         part78(a.seed)
     if a.part in ("tokens", "all"):

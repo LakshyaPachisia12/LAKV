@@ -186,3 +186,26 @@ def test_the_new_cells_hold_the_pre_registered_arms():
     for cid in fix:
         assert c[cid]["offset"] == 27 and c[cid]["n"] == 1 and c[cid]["overrides"]["n_children"] in (3, 4)
         assert set(c[cid]["arms"]) <= {"merge_concat", "merge_right_aligned", "merge_reencode"}
+
+
+def test_the_r080_cell_matches_r077_questions_and_frozen_settings():
+    c = cells()
+    cell = c["p2_fanin_k4_qwen3_8b_q100_n300"]
+    assert (cell["model"], cell["n"], cell["qid_range"]) == ("qwen3_8b", 300, [100, 399])
+    assert cell["qid_range"] == c["reencode_k4_qwen25_q100_n300"]["qid_range"]
+    assert cell["overrides"] == {"n_children": 4}                      # frozen 128-token cap, like p2_fanin_k4_qwen3_8b_n100
+    assert cell["arms"] == ["real", "merge_concat", "merge_right_aligned", "merge_reencode", "real@text"]
+    assert cell["arms"][0] == "real"                                   # the replay arms need the real arm's children first
+
+
+def test_smoke_verify_accepts_a_cell(tmp_path, monkeypatch):
+    import verify_followups as vf
+    monkeypatch.setattr(vf.base, "verify_rows", lambda *a, **k: None)
+    monkeypatch.setattr(vf, "ROOT", tmp_path)
+    folder = tmp_path / "results" / "matrix_smoke" / "x"
+    write(folder / "real.jsonl", [{"qid": 1, "correct": 1}, {"qid": 2, "correct": 0}])
+    write(folder / "merge_concat.jsonl", [{"qid": 1, "correct": 1}, {"qid": 2, "correct": 1}])
+    write(folder / "merge_right_aligned.jsonl", [{"qid": 1, "skip_reason": None}])
+    vf.base.failures.clear()
+    vf.smoke(2, "x")
+    assert len(vf.base.failures) == 1                                  # merge_concat differs from real on question 2

@@ -232,6 +232,10 @@ cells:
   - {id: fix2c_ctrl512_k4_qwen3_8b, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 1, offset: 27, optional: true, arms: [merge_concat, merge_right_aligned], est_hours: 0.05, overrides: {n_children: 4, max_new_tokens: 512}}
   - {id: fix2c_ctrl512_k4_mistral, tier: 4, model: mistral, layout: fanin, dataset: hotpotqa, n: 1, offset: 27, optional: true, arms: [merge_concat, merge_right_aligned], est_hours: 0.05, overrides: {n_children: 4, max_new_tokens: 512}}
   - {id: kivi_vfix_qwen25_n300, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 300, optional: true, arms: [merge_right_aligned_kivi_full, merge_right_aligned_k4v8], est_hours: 1.2}
+  # R-080: the R-077 replication on a second model. Qwen3-8B, K = 4, questions 100-399 (the same questions as R-077's Qwen2.5
+  # cell), frozen settings (128-token cap; R-074 showed the cap does not explain the K = 4 gap). New children: the real arm
+  # runs first, merge_concat is the replay gate, the merge arms replay the real arm's children with the fixed loader (R-079).
+  - {id: p2_fanin_k4_qwen3_8b_q100_n300, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 300, qid_range: [100, 399], optional: true, arms: [real, merge_concat, merge_right_aligned, merge_reencode, real@text], est_hours: 6.5, overrides: {n_children: 4}}
 
 # Grid sweeps live in configs/grids/ (C1 dose curve, C2 graded need).
 grids:

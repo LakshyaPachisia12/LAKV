@@ -6,8 +6,9 @@ Second round of follow-ups (R-077 to R-079): the question-27 reruns for the two-
 Same machinery as run_followups.ps1: skip a finished step, wait for a free GPU, check >= 15 GB free on C:, verify row counts, copy results and logs to
 C:\Users\Student5\Projects\LAKV_backup\followups2_<stamp>\<step_name>\. Log: LAKV_backup\followups2_<stamp>.log
 Rerunning the same command after an interruption resumes from the finished questions. The hour figures are guesses.
-Every cell replays saved children (no new children are generated). Run scripts/import_saved_children.py once before (done 2026-12-17; it is idempotent).
+Steps 1-6 replay saved children (no new children). Run scripts/import_saved_children.py once before (done 2026-12-17; it is idempotent).
 Step 1 is small and goes first: it reruns question 27 with the fixed loader and doubles as a smoke test of the replay.
+Steps 7-8 (R-080) generate new Qwen3-8B children; the smoke gate (step 7) stops the queue before step 8 if merge_concat != real.
 
    1  fix2c_* (8 cells, question 27 only, every merge arm of the reported K >= 3 cells)   ~0.3 h
    2  reencode_k4_qwen25_q100_n300   (merge_reencode + merge_concat gate, questions 100-399)  ~2.0 h
@@ -15,6 +16,8 @@ Step 1 is small and goes first: it reruns question 27 with the fixed loader and 
    4  reencode_k4_mistral_n100       ~0.9 h
    5  kivi_vfix_qwen3_8b_n300        (KIVI full = V per token; K 4-bit + V int8)  ~1.4 h
    6  kivi_vfix_qwen25_n300          ~1.2 h
+   7  smoke gate: p2_fanin_k4_qwen3_8b_q100_n300, questions 100-109; merge_concat == real. Fail = exit 1   ~0.2 h
+   8  p2_fanin_k4_qwen3_8b_q100_n300 (real, merge_concat, merge_right_aligned, merge_reencode, real@text; questions 100-399)  ~6.5 h
 Afterwards: python scripts/analyze_followups2.py
 
 -WaitForPid <id>: wait for that process to exit, then until no python process uses the GPU and under 3 GB VRAM is in use.
@@ -75,6 +78,12 @@ $Steps += Cell-Step 3 'step03_reencode_k3_mistral'      '~0.8 h' @('reencode_k3_
 $Steps += Cell-Step 4 'step04_reencode_k4_mistral'      '~0.9 h' @('reencode_k4_mistral_n100')
 $Steps += Cell-Step 5 'step05_kivi_vfix_qwen3_8b'       '~1.4 h' @('kivi_vfix_qwen3_8b_n300')
 $Steps += Cell-Step 6 'step06_kivi_vfix_qwen25'         '~1.2 h' @('kivi_vfix_qwen25_n300')
+# R-080: new children, so a 10-question smoke gate first (merge_concat must equal real); if it fails the queue stops before step 8
+$Q3Cell = 'p2_fanin_k4_qwen3_8b_q100_n300'
+$Steps += New-Step 7 'step07_smoke_gate_q3_k4_q100' '~0.2 h' `
+    @(New-Cmd "smoke $Q3Cell (questions 100-109)" @('scripts/run_matrix.py', '--cell', $Q3Cell, '--smoke', '--smoke_n', '10')) `
+    @() @($Q3Cell) @("results\matrix_smoke\$Q3Cell") @(, @('scripts/verify_followups.py', 'smoke', '--n', '10', '--cell', $Q3Cell))
+$Steps += Cell-Step 8 'step08_q3_k4_q100_n300'          '~6.5 h' @($Q3Cell)
 
 # ---- helpers ----------------------------------------------------------------------------------------------------
 function Write-Log {

@@ -21,9 +21,9 @@ from lakv.acl_io import read_jsonl  # noqa: E402
 SMOKE_CELL = "ctrl512_fanin_k4_qwen3_8b_n100"
 
 
-def smoke(n):
-    base.verify_rows(SMOKE_CELL, n=n, smoke=True)
-    folder = ROOT / "results" / "matrix_smoke" / SMOKE_CELL
+def smoke(n, cell=SMOKE_CELL):
+    base.verify_rows(cell, n=n, smoke=True)
+    folder = ROOT / "results" / "matrix_smoke" / cell
     real = {r["qid"]: r["correct"] for r in read_jsonl(folder / "real.jsonl") or []}
     concat = {r["qid"]: r["correct"] for r in read_jsonl(folder / "merge_concat.jsonl") or []}
     differs = [q for q in real if real[q] != concat.get(q)]
@@ -37,10 +37,11 @@ def main(argv=None):
     ap.add_argument("what", choices=["smoke", "cell"])
     ap.add_argument("cell_id", nargs="?")
     ap.add_argument("--n", type=int, default=10)
+    ap.add_argument("--cell", default=SMOKE_CELL, help="smoke only: the cell whose smoke run to check")
     args = ap.parse_args(argv)
     base.failures.clear()
     if args.what == "smoke":
-        smoke(args.n)
+        smoke(args.n, args.cell)
     else:
         base.verify_rows(args.cell_id)
     print("PASS" if not base.failures else f"FAIL: {len(base.failures)} check(s)")
