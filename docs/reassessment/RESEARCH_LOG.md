@@ -15,7 +15,9 @@ The queue ran 10:41-16:28.
   - From 10:45 on, loads worked, so steps 7-8 (R-080) ran normally.
 - **R-080 result** (see RESULTS_LOG): reencode beats right_aligned on Qwen3-8B K = 4 (+9.0, p = 0.0001) and is equivalent to text (+0.7, 90% CI [-2.7, +4.0]). Outputs checked, replay gate held.
 - **Still to run:** R-077, R-078 and R-079 (steps 1-6, about 6.6 h). The cross-model Holm in R-080 waits for R-077.
-- **Fix before rerunning:** enable a paging file (system-managed, needs admin and a reboot). Then rerun the queue: finished cells and step 8 are skipped.
+- **Cause found (Windows event log, Resource-Exhaustion-Detector 2004):** at 10:42 `Dell.TechHub.Diagnostics.SubAgent.exe` (Dell SupportAssist) held 72-81 GB of virtual memory; our python held 20-30 GB. One-off; the 3-5 Dec events were our own jobs.
+- **Fix (no admin needed; worktree commit 9f990a3):** `run_followups2.ps1` waits for at least 40 GB of free commit before each job and retries a job that dies on os error 1455 (up to 5 times, 5 min apart; run_matrix resumes per question). A paging file would be the better fix but the user has no admin rights. Rerun with `-StopAfter 6`.
+- **Next-experiment review (same evening):** the content-matched fan-in control (`fanin_text_ids`) has only run at K = 2 (Qwen2.5, n = 100). Whether the K = 3/4 loss is specific to KV relay or shared by the same tokens as text is untested; proposed as the next cell. Fan-in "fixes" are deprioritised: Wave A's keep-10/20/30% pruning did not help, and reencode equals the text arm's cost.
 
 ---
 
