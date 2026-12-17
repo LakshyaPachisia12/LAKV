@@ -21,6 +21,26 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-080 Pre-registration: the R-077 replication on a second model (Qwen3-8B, K = 4, questions 100-399, new children)
+
+**Status: pre-registered 2026-12-17, before any run. Cell `p2_fanin_k4_qwen3_8b_q100_n300` (branch `exp/acl-main-upgrades`); queue `run_followups2.ps1` steps 7 (10-question smoke gate, merge_concat == real) and 8; analysis `analyze_followups2.py --part 80`. Runs with the fixed loader (R-079).**
+
+**Question:** does the K = 4 picture of R-075 on Qwen3-8B (n = 100: right_aligned 48, reencode 56, text 53; reencode vs right_aligned +8, p = 0.057) hold at n = 300, on the same questions as R-077's Qwen2.5 cell?
+
+**Design:** Qwen3-8B, frozen settings (template b, 128-token cap; R-074 showed the cap does not explain the K = 4 gap), K = 4, questions 100-399 (300-399 lie outside the 0-299 test split, as in R-064 and R-077). Arms `real` (generates the children), `merge_concat` (replay gate: must equal real on every question), `merge_right_aligned`, `merge_reencode`, `real@text`. No `none` arm (not needed for any test; saves about 1.3 h).
+
+**Primary A:** reencode vs right_aligned, exact McNemar, alpha 0.05. Also reported: Holm over the two models' Primary A (R-077 Qwen2.5 and this one). **Primary B (separate claim):** reencode vs real@text, equivalent within +-5 points (90% CI). **Descriptive:** right_aligned vs text (the K = 4 shortfall at n = 300 on a second model; R-058 had n = 100), right_aligned vs concat, share of questions where a child hit the cap.
+
+**If the replay gate fails** on any question, the primaries are not interpreted until the cause is found.
+
+**Predictions:** A supported (60%). B equivalent (45%). right_aligned below text by about 5 points (no test).
+
+**Power:** as R-077: about 0.6 for a true +5 and 0.85 for +7 (A); about 0.5 at a true difference of 0 (B).
+
+**Limits:** one dataset, one seed; the 128-token cap cuts off children on about half the questions (R-058), which R-074 found does not change the K = 4 arms.
+
+---
+
 ## R-079 Correction (pre-registered 2026-12-17): the two-child loader bug in every K >= 3 merge arm, measured by rerunning question 27
 
 **Status: pre-registered 2026-12-17, before the rerun. Fix: `harness/fanin_runner.py::saved_child_records` (branch `exp/acl-main-upgrades`). Cells `fix2c_*` (8 cells, question 27 only); queue `scripts/run_followups2.ps1` step 1; analysis `scripts/analyze_followups2.py --part 79`.**
