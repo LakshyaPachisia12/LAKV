@@ -236,6 +236,29 @@ cells:
   # cell), frozen settings (128-token cap; R-074 showed the cap does not explain the K = 4 gap). New children: the real arm
   # runs first, merge_concat is the replay gate, the merge arms replay the real arm's children with the fixed loader (R-079).
   - {id: p2_fanin_k4_qwen3_8b_q100_n300, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 300, qid_range: [100, 399], optional: true, arms: [real, merge_concat, merge_right_aligned, merge_reencode, real@text], est_hours: 6.5, overrides: {n_children: 4}}
+  # R-081 (pre-registered 2026-12-17): the content-matched text control for fan-in at K = 2, 3, 4. fanin_text_ids gives the
+  # aggregator the exact token stream the merged cache holds (every child's prompt with its passages, its output, its stop
+  # token) as ordinary input ids, re-encoded jointly. It replays the real arm's saved children (no new children); one prefill
+  # per question. Pair against the cells that hold right_aligned / concat / real@text on the same children:
+  #   K=2: LAKV_wt\paper2-fanin p2_fanin_merge_{qwen25,qwen3_8b,mistral}_n300 (children verified identical, 2026-12-17)
+  #   K=3: p2_fanin_k3_{qwen25,qwen3_8b}_n100 here, acl-batch3 p2_fanin_k3_mistral_n100 (question 27 from fix2c_k3_*)
+  #   K=4: questions 0-99 as K=3 (k4 cells); 100-399 acl-next wavea_confirm_p20_k4_qwen25 (Qwen2.5, with 239/276 from the
+  #        fix2c_wavea_* cells below) and p2_fanin_k4_qwen3_8b_q100_n300 here (Qwen3-8B).
+  # ctm_k2_qwen25_n300 doubles as the gate: on questions 0-99 it must reproduce LAKV_wt\audit_checks fanin_diag_qwen25's
+  # fanin_text_ids rows token for token (same children, same library versions, stream code unchanged since).
+  - {id: ctm_k2_qwen25_n300, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 300, optional: true, arms: [fanin_text_ids], est_hours: 0.1}
+  - {id: ctm_k2_qwen3_8b_n300, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 300, optional: true, arms: [fanin_text_ids], est_hours: 0.1}
+  - {id: ctm_k2_mistral_n300, tier: 4, model: mistral, layout: fanin, dataset: hotpotqa, n: 300, optional: true, arms: [fanin_text_ids], est_hours: 0.1}
+  - {id: ctm_k3_qwen25_n100, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 100, optional: true, arms: [fanin_text_ids], est_hours: 0.05, overrides: {n_children: 3}}
+  - {id: ctm_k3_qwen3_8b_n100, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 100, optional: true, arms: [fanin_text_ids], est_hours: 0.05, overrides: {n_children: 3}}
+  - {id: ctm_k3_mistral_n100, tier: 4, model: mistral, layout: fanin, dataset: hotpotqa, n: 100, optional: true, arms: [fanin_text_ids], est_hours: 0.05, overrides: {n_children: 3}}
+  - {id: ctm_k4_qwen25_n400, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 400, qid_range: [0, 399], optional: true, arms: [fanin_text_ids], est_hours: 0.3, overrides: {n_children: 4}}
+  - {id: ctm_k4_qwen3_8b_n400, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 400, qid_range: [0, 399], optional: true, arms: [fanin_text_ids], est_hours: 0.3, overrides: {n_children: 4}}
+  - {id: ctm_k4_mistral_n100, tier: 4, model: mistral, layout: fanin, dataset: hotpotqa, n: 100, optional: true, arms: [fanin_text_ids], est_hours: 0.05, overrides: {n_children: 4}}
+  # R-079 for Wave A: questions 239 and 276 have two children at K = 4, so acl-next's merge rows there carry the loader bug.
+  # Rerun them with the fixed loader; merge_concat is the replay gate against Wave A's real arm.
+  - {id: fix2c_wavea_k4_qwen25_q239, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 1, qid_range: [239, 239], optional: true, arms: [merge_concat, merge_right_aligned], est_hours: 0.05, overrides: {n_children: 4}}
+  - {id: fix2c_wavea_k4_qwen25_q276, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 1, qid_range: [276, 276], optional: true, arms: [merge_concat, merge_right_aligned], est_hours: 0.05, overrides: {n_children: 4}}
 
 # Grid sweeps live in configs/grids/ (C1 dose curve, C2 graded need).
 grids:

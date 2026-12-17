@@ -18,7 +18,12 @@ Steps 7-8 (R-080) generate new Qwen3-8B children; the smoke gate (step 7) stops 
    6  kivi_vfix_qwen25_n300          ~1.2 h
    7  smoke gate: p2_fanin_k4_qwen3_8b_q100_n300, questions 100-109; merge_concat == real. Fail = exit 1   ~0.2 h
    8  p2_fanin_k4_qwen3_8b_q100_n300 (real, merge_concat, merge_right_aligned, merge_reencode, real@text; questions 100-399)  ~6.5 h
-Afterwards: python scripts/analyze_followups2.py
+      (steps 7-8 finished 2026-12-17; step 7 now skips itself while step 8 verifies complete)
+   9  R-081 gate: ctm_k2_qwen25_n300 (fanin_text_ids, K = 2); must reproduce audit_checks' rows on 0-99. Fail = exit 1   ~0.1 h
+  10  ctm_k2_{qwen3_8b,mistral}_n300   ~0.2 h
+  11  ctm_k3_{qwen25,qwen3_8b,mistral}_n100   ~0.2 h
+  12  ctm_k4_{qwen25,qwen3_8b}_n400 (questions 0-399), ctm_k4_mistral_n100, fix2c_wavea_k4_qwen25_q{239,276}   ~0.7 h
+Afterwards: python scripts/analyze_followups2.py   (R-081: --part 81)
 
 -WaitForPid <id>: wait for that process to exit, then until no python process uses the GPU and under 3 GB VRAM is in use.
 Give it the LAST queue already waiting for the GPU, or two queues will start at once.
@@ -90,6 +95,18 @@ $Steps += New-Step 7 'step07_smoke_gate_q3_k4_q100' '~0.2 h' `
     @(New-Cmd "smoke $Q3Cell (questions 100-109)" @('scripts/run_matrix.py', '--cell', $Q3Cell, '--smoke', '--smoke_n', '10')) `
     @() @($Q3Cell) @("results\matrix_smoke\$Q3Cell") @(, @('scripts/verify_followups.py', 'smoke', '--n', '10', '--cell', $Q3Cell))
 $Steps += Cell-Step 8 'step08_q3_k4_q100_n300'          '~6.5 h' @($Q3Cell)
+# R-081: the content-matched text control (fanin_text_ids) at K = 2, 3, 4, replaying saved children. Step 9 is a gate: Qwen2.5
+# K = 2 must reproduce audit_checks' fanin_text_ids rows token for token on questions 0-99, or the queue stops before 10-12.
+$Steps += New-Step 9 'step09_ctm_gate_k2_qwen25' '~0.1 h' `
+    @(Cell-Cmd 'ctm_k2_qwen25_n300') `
+    @() @('ctm_k2_qwen25_n300') @() `
+    @(@('scripts/verify_followups.py', 'cell', 'ctm_k2_qwen25_n300'), @('scripts/verify_followups.py', 'stream_gate'))
+$Steps += Cell-Step 10 'step10_ctm_k2'                  '~0.2 h' @('ctm_k2_qwen3_8b_n300', 'ctm_k2_mistral_n300')
+$Steps += Cell-Step 11 'step11_ctm_k3'                  '~0.2 h' @('ctm_k3_qwen25_n100', 'ctm_k3_qwen3_8b_n100', 'ctm_k3_mistral_n100')
+$Steps += Cell-Step 12 'step12_ctm_k4'                  '~0.7 h' @('ctm_k4_qwen25_n400', 'ctm_k4_qwen3_8b_n400', 'ctm_k4_mistral_n100',
+                                                                   'fix2c_wavea_k4_qwen25_q239', 'fix2c_wavea_k4_qwen25_q276')
+# a smoke gate is not needed once the step it guards is complete (R-080 finished 2026-12-17)
+$GateGuards = @{ 7 = 8 }
 
 # ---- helpers ----------------------------------------------------------------------------------------------------
 function Write-Log {
@@ -208,7 +225,14 @@ function Invoke-PythonQuiet([string[]]$ArgList) {
 }
 
 function Test-StepDone($Step) {
-    if ($Step.Verify.Count -eq 0) { return $false }      # the smoke gate is never "done"
+    if ($Step.Verify.Count -eq 0) {
+        # a smoke gate is "done" only when the step it guards is complete ($GateGuards)
+        if ($GateGuards.ContainsKey($Step.Number)) {
+            $guarded = @($Steps | Where-Object { $_.Number -eq $GateGuards[$Step.Number] })
+            return ($guarded.Count -eq 1 -and (Test-StepDone $guarded[0]))
+        }
+        return $false
+    }
     foreach ($verify in $Step.Verify) {
         if ((Invoke-PythonQuiet $verify).Code -ne 0) { return $false }
     }

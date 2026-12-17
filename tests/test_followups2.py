@@ -181,7 +181,8 @@ def test_the_new_cells_hold_the_pre_registered_arms():
         cell = c[f"kivi_vfix_{model}_n300"]
         assert cell["arms"] == ["merge_right_aligned_kivi_full", "merge_right_aligned_k4v8"]
         assert cell["n"] == 300 and "overrides" not in cell and cell["model"] == c[f"kivi_fanin_{model}_n300"]["model"]
-    fix = [cid for cid in c if cid.startswith("fix2c_")]
+    # the question-27 cells; fix2c_wavea_* (questions 239/276, R-081) are checked in test_r081_ctm.py
+    fix = [cid for cid in c if cid.startswith("fix2c_") and not cid.startswith("fix2c_wavea_")]
     assert len(fix) == 8
     for cid in fix:
         assert c[cid]["offset"] == 27 and c[cid]["n"] == 1 and c[cid]["overrides"]["n_children"] in (3, 4)

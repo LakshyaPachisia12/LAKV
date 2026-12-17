@@ -2,7 +2,9 @@
 R-079 correction (question 27 rerun with the two-child loader fix). Reads finished cells and per-question logs; loads no
 model.
 
-  python scripts/analyze_followups2.py [--part 77|78|79|80|tokens|all]
+  python scripts/analyze_followups2.py [--part 77|78|79|80|81|tokens|all]
+
+R-081 (--part 81) also reads LAKV_wt\\paper2-fanin (the K = 2 merge cells).
 
 Roots: this worktree (R-077 cells, R-078 cells, fix2c_* cells, kivi_fanin_*), LAKV_wt\\acl-next (Wave A K = 4 cell on
 questions 100-399, the arms R-077 pairs against) and LAKV_wt\\acl-batch3 (the Mistral K = 3/4 cells).
@@ -202,6 +204,160 @@ def part80(seed):
         print("Holm over models, Primary A:", {k: round(v, 4) for k, v in af.holm({"qwen25": p25, "qwen3_8b": vs_ra.p_mcnemar}).items()})
 
 
+# ---- R-081: the content-matched text control (fanin_text_ids) at K = 2, 3, 4 ------------------------------------------
+
+PAPER2 = ROOT.parent / "paper2-fanin"
+MODELS = ("qwen25", "qwen3_8b", "mistral")
+MODEL_DIRS = {"qwen25": "Qwen2.5-7B-Instruct_0311af", "qwen3_8b": "Qwen3-8B_a82fd5",
+              "mistral": "Mistral-7B-Instruct-v0.3_32191a"}
+MODEL_TAGS = {"qwen25": "b1_explicit_tok448", "qwen3_8b": "b1_tok128", "mistral": "b1_tok128"}
+REF_ARMS = ("real", "merge_concat", "merge_right_aligned", "real@text")
+CTM_CELLS = {(2, m): f"ctm_k2_{m}_n300" for m in MODELS}
+CTM_CELLS.update({(3, m): f"ctm_k3_{m}_n100" for m in MODELS})
+CTM_CELLS.update({(4, "qwen25"): "ctm_k4_qwen25_n400", (4, "qwen3_8b"): "ctm_k4_qwen3_8b_n400",
+                  (4, "mistral"): "ctm_k4_mistral_n100"})
+WAVEA_FIX_CELLS = {239: "fix2c_wavea_k4_qwen25_q239", 276: "fix2c_wavea_k4_qwen25_q276"}
+
+
+def merge_dicts(parts):
+    """Join {arm: {qid: outcome}} dicts from several cells (disjoint questions). None if any part lacks the arm."""
+    out = {}
+    for arm in REF_ARMS:
+        if any(p.get(arm) is None for p in parts):
+            out[arm] = None
+            continue
+        joined = {}
+        for p in parts:
+            joined.update(p[arm])
+        out[arm] = joined
+    return out
+
+
+def ctm_references(k, model):
+    """{arm: {qid: outcome}} of right_aligned / concat / real / real@text on the children fanin_text_ids replays, with
+    the two-child loader fix applied (question 27 from fix2c_*, Wave A's 239/276 from fix2c_wavea_*). Also a list of
+    what is missing."""
+    load = patched(af.load)
+    missing = []
+    if k == 2:
+        data, miss = af.load(str(PAPER2), f"p2_fanin_merge_{model}_n300", REF_ARMS)
+        return data, miss
+    if model == "mistral":
+        data, miss = load(str(BATCH3), f"p2_fanin_k{k}_mistral_n100", REF_ARMS)
+        return data, miss
+    first, miss = load(str(ROOT), f"p2_fanin_k{k}_{model}_n100", REF_ARMS)
+    missing += miss
+    if k == 3:
+        return first, missing
+    if model == "qwen3_8b":
+        rest, miss = af.load(str(ROOT), Q3_CELL, REF_ARMS)
+        missing += miss
+    else:
+        rest, miss = af.load(str(NEXT), WAVEA, REF_ARMS)
+        missing += miss
+        for qid, fix in WAVEA_FIX_CELLS.items():
+            for arm in ("merge_concat", "merge_right_aligned"):
+                fixed = outcomes(ROOT, fix, arm)
+                if fixed is None or qid not in fixed:
+                    missing.append(f"{arm} q{qid} ({fix} not run)")
+                elif rest.get(arm) is not None:
+                    rest[arm][qid] = fixed[qid]
+    return merge_dicts([first, rest]), missing
+
+
+def ctm_log_rows(k, model):
+    """{qid: last row} of this worktree's fanin_text_ids log for one model and K."""
+    suffix = "" if k == 2 else f"_k{k}"
+    path = (ROOT / "logs" / "run_condition" / MODEL_DIRS[model]
+            / f"hotpotqa_fanin_cache_fanin_text_ids_{MODEL_TAGS[model]}{suffix}_seed0.jsonl")
+    rows = {}
+    if path.exists():
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    row = json.loads(line)
+                    rows[row["qid"]] = row
+    return rows
+
+
+def ctm_row_stats(rows, qids):
+    """Fresh tokens the aggregator reads (the whole stream), empty answers, mean answer length."""
+    picked = [rows[q] for q in qids if q in rows and rows[q].get("agents")]
+    if not picked:
+        return None
+    fresh = statistics.mean(len(r["agents"][-1]["prompt_ids"]) for r in picked)
+    empty = sum(1 for r in picked if not str(r.get("predicted") or "").strip())
+    length = statistics.mean(len(str(r.get("predicted") or "")) for r in picked)
+    return fresh, empty, length
+
+
+def part81(seed):
+    print("=" * 100 + "\nR-081: content-matched text (fanin_text_ids: the merged cache's exact token stream, re-encoded jointly)"
+                      " vs the cache merges, K = 2, 3, 4")
+    primary_p, primary = {}, {}
+    slope = {}
+    for k in (2, 3, 4):
+        for model in MODELS:
+            cell = CTM_CELLS[(k, model)]
+            ctm, miss_c = af.load(str(ROOT), cell, ("fanin_text_ids",))
+            refs, miss_r = ctm_references(k, model)
+            if miss_c or miss_r:
+                print(f"\nK={k} {model}: not complete (ctm cell {cell} missing {miss_c}; references missing {miss_r})")
+                continue
+            data = {"text_ids": ctm["fanin_text_ids"], **refs}
+            qids = sorted(set.intersection(*[set(v) for v in data.values()]))
+            print(f"\nK={k} {model}, n={len(qids)}: " + "  ".join(
+                f"{name} {acc(data[arm], qids):.1f}" for name, arm in
+                (("concat", "merge_concat"), ("right_aligned", "merge_right_aligned"), ("text_ids", "text_ids"),
+                 ("text(conclusions)", "real@text"))))
+            gate = [q for q in qids if data["merge_concat"][q] != data["real"][q]]
+            print(f"  replay gate (merge_concat == real): {'OK' if not gate else 'FAIL on ' + str(gate[:10])}")
+            stats = ctm_row_stats(ctm_log_rows(k, model), qids)
+            if stats:
+                print(f"  text_ids: aggregator reads {stats[0]:.0f} fresh tokens; empty answers {stats[1]}; "
+                      f"mean answer {stats[2]:.0f} chars")
+            vs_ra = compare_paired(data["text_ids"], data["merge_right_aligned"], seed=seed, qids=qids)
+            tag = "[PRIMARY]" if k == 4 else "[desc]   "
+            print(f"  {tag} text_ids vs right_aligned: " + vs_ra.line("ids", "ra", margin=EQUIV))
+            print("  [S1] text_ids vs concat (joint vs separate encoding, same layout): "
+                  + compare_paired(data["text_ids"], data["merge_concat"], seed=seed, qids=qids).line("ids", "concat"))
+            print("  [S3] text_ids vs real@text (all evidence vs conclusions only): "
+                  + compare_paired(data["text_ids"], data["real@text"], seed=seed, qids=qids).line("ids", "text"))
+            slope[(k, model)] = vs_ra
+            if k == 4:
+                primary_p[model], primary[model] = vs_ra.p_mcnemar, vs_ra
+                if model != "mistral":
+                    late = [q for q in qids if q >= 100]
+                    print("  [sensitivity, questions 100-399 only] text_ids vs right_aligned: "
+                          + compare_paired(data["text_ids"], data["merge_right_aligned"], seed=seed, qids=late)
+                          .line("ids", "ra", margin=EQUIV))
+    if slope:
+        print("\n[S2] text_ids minus right_aligned by K (pp, 95% CI):")
+        for model in MODELS:
+            cells = [f"K={k}: {100 * slope[(k, model)].diff:+.1f} [{100 * slope[(k, model)].ci95[0]:+.1f}, "
+                     f"{100 * slope[(k, model)].ci95[1]:+.1f}]" for k in (2, 3, 4) if (k, model) in slope]
+            print(f"  {model:<9} " + "   ".join(cells))
+    if len(primary_p) == len(MODELS):
+        adjusted = af.holm(primary_p)
+        print("\nHolm over the three models (K = 4, text_ids vs right_aligned):",
+              {m: round(p, 4) for m, p in adjusted.items()})
+        ids_wins = [m for m in MODELS if primary[m].diff > 0 and adjusted[m] < 0.05]
+        ra_wins = [m for m in MODELS if primary[m].diff < 0 and adjusted[m] < 0.05]
+        equivalent = [m for m in MODELS if primary[m].equivalent(EQUIV)]
+        print(f"  text_ids significantly above right_aligned: {ids_wins or 'none'}; below: {ra_wins or 'none'}; "
+              f"equivalent within 5 points: {equivalent or 'none'}")
+        if len(ids_wins) >= 2:
+            verdict = "KV-SPECIFIC: the same tokens read jointly beat the best cache merge at K = 4"
+        elif len(equivalent) + len(ra_wins) >= 2 and not ids_wins:
+            verdict = ("SHARED: the content-matched text does no better than the cache at K = 4, so the shortfall against "
+                       "conclusions-only text is not specific to KV relay")
+        else:
+            verdict = "MIXED: no reading holds on two of three models; report per model"
+        print("Pre-registered reading: " + verdict)
+    else:
+        print(f"\nPrimary not computable yet: K = 4 complete for {sorted(primary_p)}")
+
+
 # ---- R-078: KIVI value fixes ---------------------------------------------------------------------------------------
 
 def compression_ratio(model_dir_glob, arm):
@@ -278,7 +434,7 @@ def tokens():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--part", default="all", choices=["77", "78", "79", "80", "tokens", "all"])
+    ap.add_argument("--part", default="all", choices=["77", "78", "79", "80", "81", "tokens", "all"])
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
     if a.part in ("79", "all"):
@@ -287,6 +443,8 @@ def main():
         part77(a.seed)
     if a.part in ("80", "all"):
         part80(a.seed)
+    if a.part in ("81", "all"):
+        part81(a.seed)
     if a.part in ("78", "all"):
         part78(a.seed)
     if a.part in ("tokens", "all"):
