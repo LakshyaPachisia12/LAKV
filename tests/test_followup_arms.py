@@ -56,9 +56,10 @@ def test_int8_is_closer_to_the_original_than_4_bit():
 
 
 def test_each_ablation_arm_right_aligns_with_its_own_compression():
-    assert MERGE_ABLATE_ARMS == {"merge_right_aligned_int8": "uniform_int8",
-                                 "merge_right_aligned_kivi_konly": KIVI_MODE + ":k_only",
-                                 "merge_right_aligned_kivi_vonly": KIVI_MODE + ":v_only"}
+    r073 = ("merge_right_aligned_int8", "merge_right_aligned_kivi_konly", "merge_right_aligned_kivi_vonly")
+    assert {arm: MERGE_ABLATE_ARMS[arm] for arm in r073} == {"merge_right_aligned_int8": "uniform_int8",
+                                                            "merge_right_aligned_kivi_konly": KIVI_MODE + ":k_only",
+                                                            "merge_right_aligned_kivi_vonly": KIVI_MODE + ":v_only"}
     for arm, mode in MERGE_ABLATE_ARMS.items():
         spec = fanin_arm(arm, "cache")
         assert (spec.merge, spec.compression, spec.reverse_children) == ("right_aligned", mode, False)
@@ -99,5 +100,5 @@ def test_the_new_cells_hold_the_pre_registered_arms_and_settings():
             real = c[f"p2_fanin_k{k}_{model}_n100"]            # the real arm whose children it replays: same model, K, no budget override
             assert real["overrides"] == {"n_children": k} and real["model"] == cell["model"] and cell["n"] == real["n"]
     cell = c["kivi_ablate_qwen3_8b_n300"]
-    assert cell["arms"] == list(MERGE_ABLATE_ARMS) and cell["n"] == 300 and cell["model"] == "qwen3_8b"
+    assert cell["arms"] == list(MERGE_ABLATE_ARMS)[:3] and cell["n"] == 300 and cell["model"] == "qwen3_8b"
     assert "overrides" not in cell      # same settings as kivi_fanin_qwen3_8b_n300, so the same saved children

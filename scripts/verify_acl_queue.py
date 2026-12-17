@@ -196,8 +196,8 @@ def verify_rows(cell_id, n=None, smoke=False):
         rows = read_jsonl(folder / (arm.replace("@", "_") + ".jsonl"))
         qids = {r["qid"] for r in rows} if rows else set()
         check(len(qids) == want, f"{arm}: {len(qids)} unique qids (want {want})")
-        offset = cell.get("offset", 0)
-        if offset and not smoke:
+        offset = cell["qid_range"][0] if "qid_range" in cell else cell.get("offset", 0)
+        if (offset or "qid_range" in cell) and not smoke:
             check(qids == set(range(offset, offset + want)), f"{arm}: qids are exactly {offset}-{offset + want - 1}")
         none_correct = [r["qid"] for r in (rows or []) if r.get("correct") is None]
         check(not none_correct, f"{arm}: every row is scored  {none_correct[:5]}")

@@ -139,7 +139,15 @@ def settings_relay(cell, relay):
 
 
 def cell_question_ids(cell):
-    """The cell's questions: n consecutive test questions starting at `offset` (default 0, the first n)."""
+    """The cell's questions: n consecutive test questions starting at `offset` (default 0, the first n).
+
+    A cell with `qid_range: [first, last]` names its questions itself and may leave the test split (Wave A, R-064;
+    ported from exp/acl-next for R-077)."""
+    if "qid_range" in cell:
+        first, last = cell["qid_range"]
+        if "offset" in cell or last - first + 1 != cell["n"] or first < 0:
+            raise ValueError(f"{cell['id']}: qid_range {cell['qid_range']} must hold exactly n={cell['n']} questions, without offset")
+        return list(range(first, last + 1))
     ids = get_question_ids(cell["dataset"], "test")
     offset = cell.get("offset", 0)
     if offset:
@@ -155,8 +163,8 @@ def run_cell(cell, model_name, smoke, dry_run):
     blocked = []
     finished_params = []
     question_ids = cell_question_ids(cell)
-    if cell.get("offset"):
-        print(f"  questions {question_ids[0]}-{question_ids[-1]} (offset {cell['offset']}, n {cell['n']})")
+    if cell.get("offset") or "qid_range" in cell:
+        print(f"  questions {question_ids[0]}-{question_ids[-1]} (n {cell['n']})")
     if smoke:
         question_ids = question_ids[:SMOKE_N]
     folder = os.path.join("results", "matrix_smoke" if smoke else "matrix", cell["id"])

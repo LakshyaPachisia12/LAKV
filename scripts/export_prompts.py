@@ -57,6 +57,7 @@ FACTS_KEY = {"real": "real", "none": "none", "wrong": "wrong", "zeroed": "zeroed
              "merge_right_gap1000": "real", "merge_concat_rev": "real", "merge_right_aligned_rev": "real",
              "merge_concat_kivi": "real", "merge_right_aligned_kivi": "real", "merge_right_aligned_kivi_rev": "real",
              "merge_right_aligned_int8": "real", "merge_right_aligned_kivi_konly": "real", "merge_right_aligned_kivi_vonly": "real",
+             "merge_right_aligned_kivi_full": "real", "merge_right_aligned_k4v8": "real",
              # X4 delegation arms: the real sub-call's content reaches the root in both
              "real_prefix": "real", "real_context": "real", "real_sinks_only": "real", "real_top10_ctx": "real", "real_bare@text": "text_real"}
 
@@ -239,6 +240,8 @@ FANIN_RELAY = {
     "merge_right_aligned_int8": "both children's real caches (replayed), each quantized to 8 bits and restored, then right-aligned",
     "merge_right_aligned_kivi_konly": "as merge_right_aligned_kivi, but only the keys are quantized (values stay bf16)",
     "merge_right_aligned_kivi_vonly": "as merge_right_aligned_kivi, but only the values are quantized (keys stay bf16)",
+    "merge_right_aligned_kivi_full": "as merge_right_aligned_kivi, but the values are quantized per token (KIVI's full recipe)",
+    "merge_right_aligned_k4v8": "as merge_right_aligned_kivi for the keys (4-bit, per channel); the values are sent as int8",
 }
 
 

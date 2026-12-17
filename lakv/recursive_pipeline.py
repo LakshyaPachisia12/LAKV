@@ -215,7 +215,13 @@ def quantize_child_kv(kv: tuple, mode: str) -> Tuple[tuple, int, int]:
 
     `mode` may end in ":k_only" or ":v_only" (R-072, an isolation ablation): the whole cache is still quantized, but only
     that half is replaced by its restored values; the other half stays exactly as the child built it. The byte counts are
-    then those of the full quantization and do not describe what a sender would transmit."""
+    then those of the full quantization and do not describe what a sender would transmit.
+
+    `mode` may also be "KMODE|VMODE" (R-078, a mixed scheme): the keys are quantized and restored with KMODE and the
+    values with VMODE. The compressed bytes are then exact for what a sender would transmit: KMODE's key payload and key
+    scales/zero-points plus VMODE's value payload and value scales/zero-points (see mixed_mode_bytes)."""
+    if "|" in mode:
+        return _quantize_child_kv_mixed(kv, mode)
     mode, _, only = mode.partition(":")
     if only not in ("", "k_only", "v_only"):
         raise ValueError(f"unknown component {only!r} (have k_only, v_only)")
@@ -228,6 +234,34 @@ def quantize_child_kv(kv: tuple, mode: str) -> Tuple[tuple, int, int]:
     elif only == "v_only":
         restored = tuple((kv[i][0], v) for i, (_, v) in enumerate(restored))
     return restored, message.original_bytes, message.compressed_bytes
+
+
+def half_bytes(message, half: str) -> int:
+    """The bytes of one half ("k" or "v") of a KVMessage, counted the way KVCompressor.compress counts the whole: the
+    stored (packed) payload plus 4 bytes each for the scale and the zero-point of every group. A 16-bit layer has no
+    scales to send."""
+    total = 0
+    for layer in message.layers:
+        q = layer.k_q if half == "k" else layer.v_q
+        scale = layer.k_scale if half == "k" else layer.v_scale
+        total += q.nbytes
+        if layer.bits != 16:
+            total += scale.numel() * 4 * 2
+    return total
+
+
+def _quantize_child_kv_mixed(kv: tuple, mode: str) -> Tuple[tuple, int, int]:
+    """quantize_child_kv for "KMODE|VMODE": keys restored from KMODE, values from VMODE, exact transmitted bytes."""
+    k_mode, _, v_mode = mode.partition("|")
+    if not k_mode or not v_mode or ":" in mode or "|" in v_mode:
+        raise ValueError(f"mixed mode must be 'KMODE|VMODE' with no ':' suffix, got {mode!r}")
+    k_comp, v_comp = KVCompressor(k_mode), KVCompressor(v_mode)
+    k_msg, v_msg = k_comp.compress(kv), v_comp.compress(kv)
+    device = kv[0][0].device
+    k_restored = k_comp.decompress(k_msg, device=device)
+    v_restored = v_comp.decompress(v_msg, device=device)
+    restored = tuple((k_restored[i][0].to(k.dtype), v_restored[i][1].to(v.dtype)) for i, (k, v) in enumerate(kv))
+    return restored, k_msg.original_bytes, half_bytes(k_msg, "k") + half_bytes(v_msg, "v")
 
 
 def block_bias_spans(lengths: List[int], bias: float, n_layers: int) -> Dict[int, tuple]:

@@ -207,6 +207,31 @@ cells:
   # R-073: why 4-bit KIVI costs 5 points on Qwen3-8B (R-070). Replays kivi_fanin_qwen3_8b_n300's saved children; pair against that
   # cell's merge_right_aligned and merge_right_aligned_kivi rows.
   - {id: kivi_ablate_qwen3_8b_n300, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 300, optional: true, arms: [merge_right_aligned_int8, merge_right_aligned_kivi_konly, merge_right_aligned_kivi_vonly], est_hours: 2.0}
+  # ---- R-077 to R-079 (pre-registered 2026-12-17): second round of follow-ups ----
+  # R-077: merge_reencode at K = 4 on 300 new questions (100-399). Replays the real-arm children that Wave A's
+  # wavea_confirm_p20_k4_qwen25 logged in LAKV_wt\acl-next (same model, settings, K), imported into this worktree's log by
+  # scripts/import_saved_children.py. merge_concat is the replay gate against that cell's real arm. Pair against
+  # acl-next's results/matrix/wavea_confirm_p20_k4_qwen25 (real, merge_right_aligned, real@text, none).
+  - {id: reencode_k4_qwen25_q100_n300, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 300, qid_range: [100, 399], optional: true, arms: [merge_reencode, merge_concat], est_hours: 2.0, overrides: {n_children: 4}}
+  # R-077 (Mistral): merge_reencode at K = 3/4 on questions 0-99, replaying the children p2_fanin_k{3,4}_mistral_n100 logged
+  # in LAKV_wt\acl-batch3 (imported the same way). merge_concat is the replay gate. Pair against acl-batch3's cells.
+  - {id: reencode_k3_mistral_n100, tier: 4, model: mistral, layout: fanin, dataset: hotpotqa, n: 100, optional: true, arms: [merge_reencode, merge_concat], est_hours: 0.8, overrides: {n_children: 3}}
+  - {id: reencode_k4_mistral_n100, tier: 4, model: mistral, layout: fanin, dataset: hotpotqa, n: 100, optional: true, arms: [merge_reencode, merge_concat], est_hours: 0.9, overrides: {n_children: 4}}
+  # R-078: two value fixes for the 4-bit cost R-076 placed in the values. Replays kivi_fanin_{model}_n300's children; pair
+  # against that cell's merge_right_aligned (bf16) and merge_right_aligned_kivi rows.
+  - {id: kivi_vfix_qwen3_8b_n300, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 300, optional: true, arms: [merge_right_aligned_kivi_full, merge_right_aligned_k4v8], est_hours: 1.4}
+  # Two-child bug (RESULTS_LOG R-077 note): question 27 has 2 children at K = 3/4, and before 2026-12-17 every K >= 3 merge arm
+  # also merged the real aggregator's record as a third child. These cells rerun question 27 alone (offset 27, n 1) with the
+  # fixed loader, for every merge arm of the K >= 3 cells already reported; analyze_followups2.py --part fix swaps the rows in.
+  - {id: fix2c_k3_qwen25, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 1, offset: 27, optional: true, arms: [merge_concat, merge_right_aligned, merge_reencode], est_hours: 0.05, overrides: {n_children: 3}}
+  - {id: fix2c_k4_qwen25, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 1, offset: 27, optional: true, arms: [merge_concat, merge_right_aligned, merge_reencode], est_hours: 0.05, overrides: {n_children: 4}}
+  - {id: fix2c_k3_qwen3_8b, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 1, offset: 27, optional: true, arms: [merge_concat, merge_right_aligned, merge_reencode], est_hours: 0.05, overrides: {n_children: 3}}
+  - {id: fix2c_k4_qwen3_8b, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 1, offset: 27, optional: true, arms: [merge_concat, merge_right_aligned, merge_reencode], est_hours: 0.05, overrides: {n_children: 4}}
+  - {id: fix2c_k3_mistral, tier: 4, model: mistral, layout: fanin, dataset: hotpotqa, n: 1, offset: 27, optional: true, arms: [merge_concat, merge_right_aligned], est_hours: 0.05, overrides: {n_children: 3}}
+  - {id: fix2c_k4_mistral, tier: 4, model: mistral, layout: fanin, dataset: hotpotqa, n: 1, offset: 27, optional: true, arms: [merge_concat, merge_right_aligned], est_hours: 0.05, overrides: {n_children: 4}}
+  - {id: fix2c_ctrl512_k4_qwen3_8b, tier: 4, model: qwen3_8b, layout: fanin, dataset: hotpotqa, n: 1, offset: 27, optional: true, arms: [merge_concat, merge_right_aligned], est_hours: 0.05, overrides: {n_children: 4, max_new_tokens: 512}}
+  - {id: fix2c_ctrl512_k4_mistral, tier: 4, model: mistral, layout: fanin, dataset: hotpotqa, n: 1, offset: 27, optional: true, arms: [merge_concat, merge_right_aligned], est_hours: 0.05, overrides: {n_children: 4, max_new_tokens: 512}}
+  - {id: kivi_vfix_qwen25_n300, tier: 4, model: qwen25, layout: fanin, dataset: hotpotqa, n: 300, optional: true, arms: [merge_right_aligned_kivi_full, merge_right_aligned_k4v8], est_hours: 1.2}
 
 # Grid sweeps live in configs/grids/ (C1 dose curve, C2 graded need).
 grids:

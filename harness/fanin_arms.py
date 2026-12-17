@@ -93,6 +93,10 @@ MERGE_ABLATE_ARMS = {
     "merge_right_aligned_int8": "uniform_int8",
     "merge_right_aligned_kivi_konly": KIVI_MODE + ":k_only",
     "merge_right_aligned_kivi_vonly": KIVI_MODE + ":v_only",
+    # R-076 put the Qwen3-8B 4-bit cost in the values. RESULTS_LOG R-078: two value fixes. kivi_full is KIVI's own
+    # recipe (K per channel, V per token, both 4-bit); k4v8 keeps KIVI's 4-bit keys and sends the values as int8.
+    "merge_right_aligned_kivi_full": "uniform_int4_kivi_full",
+    "merge_right_aligned_k4v8": KIVI_MODE + "|uniform_int8",
 }
 ALL_ARMS = (tuple(KV_ARMS) + ("reverse_merge", "fanin_text_ids") + tuple(MERGE_ARMS) + tuple(MERGE_REV_ARMS)
             + tuple(MERGE_KIVI_ARMS) + tuple(MERGE_ABLATE_ARMS))
