@@ -7,6 +7,12 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-17: follow-up queue finished (R-074 to R-076); Wave A step 7 finished
+
+All 8 follow-up steps ran and passed verification (started 15 Dec 07:52, ended 14:29). Results: R-074 the K=4 shortfall against text persists with the child cap at 512 (not a cap artefact); R-075 `merge_reencode` beats right_aligned at K=4 on Qwen2.5 (+12 pp, p=0.017, the pre-registered primary, which I had put at 40%) and is near text on all four cells, but it is not free (extra tokens, not measured here); R-076 int8 is free and the 4-bit KIVI cost on Qwen3-8B is in the values, not the keys (I predicted keys; wrong). Wave A step 7 attention entropy is logged as descriptive only. Nothing is running on the GPU now. Next candidates: reencode at n=300 plus token cost and Mistral; a better V quantizer for KIVI; Modal 14B and Llama (not yet set up); MMLU-Pro status not checked.
+
+---
+
 ## 2026-12-14 (late): three follow-up experiments pre-registered (R-071 to R-073) and queued
 
 Motivated by R-070 and by a gap found while reading R-058: the K = 3/4 children are capped at 128 tokens on Qwen3-8B and Mistral, and `merge_reencode` was never run beyond K = 2. R-071: K = 4 with a 512-token cap (Qwen3-8B, Mistral). R-072: `merge_reencode` at K = 3/4 (Qwen2.5, Qwen3-8B). R-073: int8 and keys-only / values-only 4-bit ablation of the KIVI cost on Qwen3-8B. Code on `exp/acl-main-upgrades` (new arms, cells, `run_followups.ps1`, `analyze_followups.py`, `verify_followups.py`, `tests/test_followup_arms.py`); CPU suite 2169 passed, queue dry run clean. About 11 GPU hours; the replay cells run first and the smoke gate guards only the two 512-token cells. Not launched yet. Qwen3-14B on Modal was left out (needs a model key, frozen settings and a pre-registration first).

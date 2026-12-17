@@ -21,6 +21,86 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-076 KIVI ablation on Qwen3-8B (R-073 result): int8 is free; the 4-bit cost sits in the values, not the keys (my prediction was wrong)
+
+**Run:** `LAKV_wt\acl-main-upgrades`, queue `scripts/run_followups.ps1` step 5 (121 min, passed `verify_followups.py`), cell `kivi_ablate_qwen3_8b_n300`, questions 0-299, K = 2, paired with `kivi_fanin_qwen3_8b_n300`. Analysis: `python scripts/analyze_followups.py --part 73`. Backup: `LAKV_backup\followups_20261215_0737\step05_kivi_ablate_qwen3_8b`. Pre-registration: R-073 (unchanged).
+
+| right_aligned arm (Qwen3-8B, n=300) | Accuracy | vs bf16 | p (McNemar) | Verdict |
+|---|---|---|---|---|
+| bf16 | 58.0 | - | - | - |
+| int8 | 58.3 | +0.3 [0.0, +1.0] | 1.0 (1/0 discordant) | **equivalent within 5 pp (primary)** |
+| KIVI keys only 4-bit | 58.0 | 0.0 [-2.0, +2.0] | 1.0 (4/4) | equivalent |
+| KIVI values only 4-bit | 53.7 | -4.3 [-8.3, -0.7] | 0.041 (11/24) | not shown equivalent |
+| full KIVI (from R-070) | 53.0 | -5.0 [-9.0, -1.0] | 0.024 | cost |
+
+**Result:** int8 is equivalent to bf16, so the cost is a 4-bit effect. By the pre-registered rule the cost is **in the values** (vonly significantly below, konly equivalent). The vonly drop (-4.3) is almost the whole full-KIVI drop (-5.0).
+
+**Prediction check:** I predicted the keys (about 55%). That was wrong. The Qwen3 key-norm story is not supported as the cause of this cost.
+
+**Does not show:** the localization rests on one significant p (0.041, not corrected, descriptive per the pre-registration) and a 4.3-point effect at n=300; vonly vs konly was not tested directly. One model, one dataset, one seed, K=2. The isolation arms measure the effect of the restored values only; their byte counts are those of the full quantization. Why values (V is quantized per head in KIVI; K per channel) is a hypothesis, not tested.
+
+**Paper status:** supports a narrower claim: "4-bit KIVI on fan-in is free on Qwen2.5 and costs about 5 points on Qwen3-8B, almost all in the values; 8-bit is free on both." A per-token or per-channel V variant is the obvious fix to test.
+
+---
+
+## R-075 merge_reencode at K = 3 and K = 4 (R-072 result): it beats right_aligned at K = 4 on Qwen2.5 and is at parity with text on all four cells
+
+**Run:** same queue, steps 1-4 (16-25 min each, all passed verification), cells `reencode_k{3,4}_{qwen25,qwen3_8b}_n100`, questions 0-99, replaying the children of `p2_fanin_k{K}_{model}_n100`. Analysis: `--part 72`. Backup: `LAKV_backup\followups_20261215_0737\step01..04`. Pre-registration: R-072.
+
+| Accuracy, n=100 | none | real (concat) | right_aligned | **reencode** | text |
+|---|---|---|---|---|---|
+| Qwen2.5 K=3 | 22 | 41 | 40 | **49** | 48 |
+| Qwen2.5 K=4 | 22 | 25 | 37 | **49** | 51 |
+| Qwen3-8B K=3 | 24 | 55 | 56 | **64** | 59 |
+| Qwen3-8B K=4 | 24 | 35 | 48 | **56** | 53 |
+
+**Primary (Qwen2.5, K=4, reencode vs right_aligned):** +12.0 pp, 95% CI [+3.0, +21.0], 17/5 discordant, exact McNemar **p = 0.0169. SUPPORTED.** I had predicted about 40% that it would pass; it did.
+
+**Secondary (descriptive, no correction):**
+- reencode vs right_aligned: Qwen2.5 K=3 +9.0 [0.0, +18.0] p=0.093; Qwen3-8B K=3 +8.0 [+1.0, +16.0] p=0.077; Qwen3-8B K=4 +8.0 [+1.0, +15.0] p=0.057. All positive, none significant alone.
+- reencode vs text: +1.0 / -2.0 / +5.0 / +3.0 pp (K=3 Qwen2.5 / K=4 Qwen2.5 / K=3 Qwen3 / K=4 Qwen3); non-inferior within -8 pp on three of four. **Qwen2.5 K=4 is not shown non-inferior** (95% CI [-10.0, +6.0], lower end below -8) although the point estimate is only -2.
+- reencode vs real (concat): +24.0 pp at Qwen2.5 K=4 (p<0.0001), +21.0 at Qwen3-8B K=4 (p<0.0001), +9.0 at Qwen3-8B K=3 (p=0.049).
+
+**Reading:** the K>=3 collapse is largely a cache-position problem that re-reading the children's conclusions as text repairs: reencode lands near text everywhere, while concat and right_aligned fall away as K grows.
+
+**Does not show:** (1) reencode is **not free**: it adds the children's outputs as extra tokens (R-014: about 330 at K=2), and the cost at K=3/4 is not recorded in these result rows, so I have not computed it; do not claim a speed or token saving. (2) It is partly a hybrid with the text route, so "KV relay matches text at K=4" must be stated as "with the children's text re-encoded". (3) n=100, so only the one pre-registered primary is confirmatory; the rest are descriptive. One dataset, one seed, two models; Mistral not run.
+
+**Paper status:** the best fix for the K=4 limit so far. Needs an n=300 replication and a token-cost accounting before being a headline.
+
+---
+
+## R-074 K = 4 with the child cap raised to 512 (R-071 result): the shortfall against text persists; the cap was not the cause
+
+**Run:** same queue, steps 6-8 (smoke gate passed; Qwen3-8B 121 min, Mistral 60 min, both passed verification), cells `ctrl512_fanin_k4_{qwen3_8b,mistral}_n100`, questions 0-99. Analysis: `--part 71`; 128-token references `p2_fanin_k4_qwen3_8b_n100` and (Mistral) `LAKV_wt\acl-batch3`. Replay gate (`merge_concat` == `real`): OK on both. Pre-registration: R-071.
+
+| Accuracy, K=4, n=100 | cap | real | concat | right_aligned | text | children hit cap |
+|---|---|---|---|---|---|---|
+| Qwen3-8B | 128 | 35 | 35 | 48 | 53 | 48% |
+| Qwen3-8B | 512 | 34 | 34 | 47 | 53 | 1% |
+| Mistral | 128 | 19 | 19 | 26 | 34 | 11% |
+| Mistral | 512 | 19 | 19 | 26 | 34 | 0% |
+
+**Primary (right_aligned vs text at 512, non-inferior if lower 95% CI end > -8):**
+- Qwen3-8B: -6.0 pp [-15.0, +3.0], p=0.263, **not non-inferior** (128: -5.0).
+- Mistral: -8.0 pp [-16.0, 0.0], p=0.096, **not non-inferior** (128: -8.0, identical).
+- Holm p over models: 0.263 / 0.193. **The shortfall persists at 512 on both models.** This matches my prediction (about 60% that it would persist on at least one model).
+
+**Descriptive:** raising the cap removed almost all cut-off children (Qwen3-8B 48% to 1%) and moved right_aligned by -1 point and text by 0; Mistral's arms are unchanged (0/0 discordant on right_aligned and on text). right_aligned still beats concat at 512 on Qwen3-8B (+13.0 [+4.0, +22.0], p=0.011); on Mistral +7.0 [0.0, +15.0], p=0.119.
+
+**Reading:** the K=4 loss is not a token-cap artefact. Cut-off children were common on Qwen3-8B but fixing that changes nothing, so the K=4 drop belongs to the merge, not the length limit. This also removes the cap as a caveat on R-058/R-061 for these two models.
+
+**Does not show:** the shortfall against text is "not shown non-inferior", not "shown inferior"; the intervals include 0 (Qwen3-8B) or touch it (Mistral). n=100, one seed, one dataset. No K=2 cell at 512, so the K-scaling slope at 512 is not measured.
+
+**Paper status:** use as a control sentence in the K=4 limitation: "raising the child cap to 512 tokens does not close the gap". Pair with R-075 (reencode does).
+
+---
+
+## Wave A step 7 (attention entropy, Qwen2.5-7B, n=50, questions 100-149; descriptive, no pre-registered test)
+
+Files: `LAKV_wt\acl-next\results\fanin_attention\*_k{2,4}_q100.summary.json`; backup `LAKV_backup\acl_wave_a_20261215_0737`. Share of the aggregator's attention on each child's keys: at K=2, concat gives child0/child1 = 0.22/0.32 (own tokens 0.45); right_aligned gives 0.29/0.29 (own 0.42). At K=4, concat gives 0.12/0.13/0.13/0.19 (own 0.43): a recency tilt toward the last child that right-alignment equalises at K=2. Attention to a child is about the same whichever child holds the gold passage (e.g. concat K=2: gold in child0 0.227/0.310, gold in child1 0.221/0.336), so the model's attention mass does not find the useful child. This is a mass-on-keys statistic, not a causal result; I have not checked the K=4 right_aligned row or run any test. Not paper-ready.
+
+---
+
 ## R-073 Pre-registration: why does 4-bit KIVI cost 5 points on Qwen3-8B? int8, keys-only and values-only ablation
 
 **Status: pre-registered 2026-12-14, before any run of any ablation arm. Code: `LAKV_wt\acl-main-upgrades` (branch `exp/acl-main-upgrades`), `harness/fanin_arms.py::MERGE_ABLATE_ARMS`, `lakv/recursive_pipeline.py::quantize_child_kv`; queue `scripts/run_followups.ps1` (step 5); analysis `scripts/analyze_followups.py --part 73`.**
