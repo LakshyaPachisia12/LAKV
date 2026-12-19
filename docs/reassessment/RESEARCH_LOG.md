@@ -7,6 +7,15 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-19 (11:50): Modal R-083/R-088 and the timing rerun landed (R-091 to R-093)
+
+- **R-092:** zero-key replicates on Llama and 14B (masked = intact, zeroed far below none).
+- **R-091:** on Llama a wrong relay is 7–8 points below none, in cache and text alike. My |wrong−none| < 4 prediction failed there. The paper must not say wrong content is harmless; it can say the cache does not amplify it. 14B is still running (175/300).
+- **R-093:** the timing rerun fails its own validity criteria. The two slow Mistral text hops coincide with reserved memory above 24 GB, which points to a spill. So I do not cite it as clean; medians plus the payload table are the honest systems claim.
+- **Local:** the R-089 Mistral GSM8K job started 10:22; real arm 250/300 at 11:52.
+
+---
+
 ## 2026-12-19 (late): §6 K-scaling and compression paragraphs; three final runs before the 22 Dec freeze (R-088 to R-090)
 
 **Paper.**

@@ -21,6 +21,57 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-093 R-090 timing rerun: not citable by its own criteria; the slow text hops coincide with reserved memory above the card's 24 GB
+
+**Run:** `acl-next` 40a9d36, `timing_control.py --n 30 --free_between`, Qwen2.5-7B (done 10:09) and Mistral-7B (done 10:22), 19 Dec. Files `results/timing/*_n30_free.*`.
+
+| Model | Wall median: cache / same-content text / message | Cache − text (median; mean [95% CI]) | Cache − message (median) | Final hop median: cache / text | Max reserved (text arm) |
+|---|---|---|---|---|---|
+| Qwen2.5-7B | 8.16 / 8.70 / 7.44 s | −0.55 s; −0.66 [−0.99, −0.37] | +0.59 s | 0.24 / 0.59 s | 22.9 GiB |
+| Mistral-7B | 7.85 / 8.67 / 6.39 s | −0.84 s; −2.00 [−4.02, −0.71] | +0.36 s | 0.36 / 0.77 s | 25.1 GiB |
+
+- Cache is faster than the same-content text on 26/30 (Qwen2.5) and 30/30 (Mistral) questions, and slower than message-only text on both.
+- **Validity (pre-registered): fails.** The text arm's peak reserved memory exceeds 22 GB on both models. Mistral also has two text final hops above 10× the median: question 7 (23.7 s, 25.1 GiB reserved) and question 13 (13.7 s, 23.5 GiB). No other arm or question exceeds 10×.
+- **Diagnosis (new):** the only slow hops are the ones where reserved memory went past the card's 24 GB. That points to a spill into shared system memory on the 4k-token text prefill, as in R-047. Emptying the allocator between questions did not prevent it, so the peak comes from within one question.
+- Predictions: medians within 0.3 s of R-018: Mistral met (−0.84 vs −0.97), Qwen2.5 just missed (−0.55 vs −0.87). The slow tail disappears: not met.
+- **Paper use:** do not cite these as a clean systems number. Cite medians (robust to the two spill hops) with the spill caveat, or rerun the text arm alone in its own process. The cache's advantage over the same-content text is small (0.5–0.9 s median) in any reading.
+
+---
+
+## R-092 R-088 result: masking the zeroed slots restores the intact accuracy on Llama-3.1-8B and Qwen2.5-14B; zero-filling 10% is far worse than no cache
+
+**Run:** Modal, 19 Dec 09:55–11:24, cells `zk_{zeroed10,masked10}_{llama31,qwen25_14b}_n100`, all 100/100. Pull `LAKV_backup\modal_20261219_1151`. Analysis `checks/analyze_modal_r083_r088.py`. Intact and none from the R-083 cells, questions 0–99. **Gate:** the none cell's real arm equals b1 real on all 300 questions on both models: OK.
+
+| Model | Intact | Masked10 | Zeroed10 | None | Masked − zeroed | Zeroed final-agent token-limit rate |
+|---|---|---|---|---|---|---|
+| Llama-3.1-8B | 54.0 | 53.0 | 1.0 | 18.0 | +52.0 [+42, +62], 52/0, Holm p = 4e-16 | 37% |
+| Qwen2.5-14B | 66.0 | 65.0 | 7.0 | 25.0 | +58.0 [+48, +68], 58/0, Holm p = 1e-17 | 2% |
+
+- **Primary: supported on both** (prediction 80%: met).
+- Masked10 within 5 of intact: met on both (−1.0, 90% CI [−7, +8] and [−3, +5]; 11/10 and 4/3 discordant).
+- Zeroed10 within 5 of none: **not met**. Zeroed10 is 17–18 points *below* no cache at all (p = 2e-5 and 3e-4). Zero-filling 10% of the cache is worse than sending nothing, and hiding the same slots makes the damage disappear.
+- Llama's zeroed outputs hit the token limit on 37% of questions (garbage loops); 14B's do not, but are still wrong.
+- **Paper use:** the zero-key mechanism now holds on five models up to 14B, including two untuned ones.
+
+---
+
+## R-091 R-083 result (Llama-3.1-8B complete; Qwen2.5-14B 175/300): on Llama a wrong relay is worse than none, equally through cache and text
+
+**Run:** Modal, started 19 Dec 09:23. Llama finished 10:42; the 14B app is still running (none arm 175/300 at 11:51). Same pull and script as R-092. **Gate:** new real = b1 real on all 300 questions, both models: OK.
+
+| Model | n (paired) | None | Wrong cache − none | Wrong text − none | Real − none |
+|---|---|---|---|---|---|
+| Llama-3.1-8B | 287 | 18.5 | −7.7; 95% [−11.8, −3.5]; 8/30; p = 5e-4 | −7.0; [−11.1, −3.1]; 8/28; p = 0.001 | +38.3 (n = 300) |
+| Qwen2.5-14B (partial) | 171 | 23.4 | −0.6; [−4.1, +2.9]; 4/5 | 0.0; [−3.5, +3.5]; 5/5 | +39.4 (n = 175) |
+
+- **Prediction |wrong − none| < 4 with the CI including 0: not met on Llama.** A wrong relay costs Llama 7–8 points against no relay.
+- **Prediction channels within 1.5 points: met on Llama** (−7.7 vs −7.0). The harm comes from the wrong content, not from the cache: the same donor as text hurts as much.
+- No token-limit loops in none or wrong (0%), so this is not a garbage-output artifact.
+- 14B is on track for the null, but is not final. Rerun this script when the app stops.
+- **Paper use:** the wrong−none row for Llama is −7.7 (cache) and −7.0 (text). The §4 sentence must say that on one untuned model wrong content hurts in both channels alike. The claim that survives is "the cache does not amplify wrong content", not "wrong content is harmless".
+
+---
+
 ## R-090 Systems numbers: payload size (CPU result) and pre-registration of a clean timing rerun
 
 **Status: part 1 is a CPU result from saved runs; part 2 is pre-registered 2026-12-19, before any run.**
