@@ -21,6 +21,128 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-087 R-081 result: at K = 4 the same tokens read jointly beat the best cache merge on two of three models. The K >= 3 fan-in loss is KV-specific (pre-registered reading)
+
+**Run:** `run_followups2.ps1` steps 9-12, 18 Dec 01:08-02:37. All steps OK; worktree `LAKV_wt\acl-main-upgrades`, commit 9f10f76. Backup: `LAKV_backup\followups2_20261217_2014`.
+- The step-9 gate passed: on questions 0-99 the aggregator's tokens and scores are identical to the old audit_checks run.
+- The gate was rerun on 19 Dec 09:24 and passed again.
+- Analysis: `python scripts/analyze_followups2.py --part 81`.
+
+| Model | K | n | concat | right_aligned | **text_ids** | conclusions text | text_ids − RA [95% CI] | p |
+|---|---|---|---|---|---|---|---|---|
+| Qwen2.5 | 2 | 300 | 35.3 | 48.7 | 50.3 | 48.7 | +1.7 [−2.3, +5.7] | 0.52 |
+| Qwen3-8B | 2 | 300 | 46.3 | 58.0 | 58.7 | 56.3 | +0.7 [−3.0, +4.3] (TOST equivalent) | 0.86 |
+| Mistral | 2 | 300 | 28.7 | 34.0 | 36.7 | 30.7 | +2.7 [−1.3, +7.0] | 0.27 |
+| Qwen2.5 | 3 | 100 | 41.0 | 40.0 | 49.0 | 48.0 | +9.0 [+1.0, +17.0] | 0.064 |
+| Qwen3-8B | 3 | 100 | 55.0 | 56.0 | 63.0 | 59.0 | +7.0 [−1.0, +15.0] | 0.14 |
+| Mistral | 3 | 100 | 31.0 | 34.0 | 41.0 | 30.0 | +7.0 [−1.0, +15.0] | 0.17 |
+| **Qwen2.5** | **4** | 400 | 21.0 | 29.5 | **40.2** | 47.8 | **+10.8 [+6.0, +15.2]** | <1e-4 |
+| **Qwen3-8B** | **4** | 400 | 33.5 | 46.5 | **60.0** | 54.0 | **+13.5 [+9.2, +17.8]** | <1e-4 |
+| Mistral | 4 | 100 | 19.0 | 26.0 | 34.0 | 34.0 | +8.0 [0.0, +16.0] | 0.096 |
+
+**Primary:** text_ids vs right_aligned at K = 4, Holm over the three models.
+- Qwen2.5 and Qwen3-8B: significantly above, Holm p < 1e-4.
+- Mistral: +8, Holm 0.096, not significant.
+- None of the three is equivalent.
+- **Pre-registered reading: KV-SPECIFIC.**
+- My prediction was wrong. I had given "shared" the highest probability (40%) and KV-specific 30%, and my text_ids point predictions (35, 45, 24) were 5-15 points too low.
+
+**Secondary:**
+- S1, text_ids vs concat: joint encoding beats separate encoding of the same tokens in the same layout in every cell, by +8 to +26.5 points; p < 0.05 in 7 of 9 cells.
+- S2, the gap over right_aligned by K grows on all three models: Qwen2.5 +1.7 → +9.0 → +10.8; Qwen3-8B +0.7 → +7.0 → +13.5; Mistral +2.7 → +7.0 → +8.0.
+- S3, text_ids vs conclusions-only text: the direction depends on the model at K = 4. Qwen2.5 is −7.5 (p = 0.001: the full 2,600-token stream reads worse than the conclusions), Qwen3-8B is +6.0 (p = 0.004), Mistral is 0.
+- Sensitivity on questions 100-399 only (K = 4): Qwen2.5 +12.0 and Qwen3-8B +13.7, both p < 1e-4. Unchanged.
+
+**Integrity:**
+- The replay gate (merge_concat = real) is OK in all 9 cells.
+- No empty answers in any text_ids cell; mean answer length is 13-28 characters.
+- Wave A questions 239 and 276 are swapped in with the fixed loader rows (R-079).
+- I did not read individual generations beyond these statistics.
+
+**Interpretation:**
+1. At K = 2, right-aligned cache merging matches the content-matched text control on all three models. The paper's fan-in fix is complete there.
+2. As K grows, separately built caches stop combining even at fixed positions. The same tokens read jointly as text recover 8-13.5 points at K = 4.
+   - This is a KV-specific limit, not "4 children are hard to read".
+   - It answers the reviewers' confound for the fan-in scaling table in the direction that is *against* KV relay. Report it as a limit: right-align up to two children; beyond that, re-encode or relay text.
+3. On Qwen2.5 the conclusions-only text beats even the full-evidence text at K = 4, so at that length more evidence hurts this model. Re-encoding (R-075 and R-077), which adds the conclusions over the caches, is the best cache-based arm there.
+
+**Does not show:** K = 3 and Mistral K = 4 at n = 100 are underpowered; one dataset; prefill cost (text_ids re-reads about 2,000-2,600 tokens, the most expensive arm).
+
+**Paper status:** goes in §6 as the K-scaling limit, replacing any reading of the K = 4 drop as "harder evidence". It also needs one line in the revision note: the content-matched control is now applied to fan-in too.
+
+---
+
+## R-086 R-078 result: both value fixes remove the 4-bit KIVI cost on Qwen3-8B (k4v8 equivalent, the primary; kivi_full equivalent too)
+
+**Run:** steps 5-6, 17 Dec 22:54 to 18 Dec 01:08, OK. Analysis: `--part 78`. K = 2, right_aligned, HotpotQA 0-299, replaying the children of `kivi_fanin_*`.
+
+| Arm (right_aligned) | Qwen3-8B | Compression | Qwen2.5 | Compression |
+|---|---|---|---|---|
+| bf16 | 58.0 | 1.0x | 48.7 | 1.0x |
+| KIVI 4-bit (K per channel, V per head) | 53.0 | 3.92x | 49.7 | 3.89x |
+| **k4v8** (KIVI keys, int8 values) | **58.0** | 2.65x | 48.7 | 2.65x |
+| **kivi_full** (K per channel, V per token, both 4-bit) | **57.3** | 3.73x | 49.3 | 3.74x |
+| keys-only 4-bit (R-076) | 58.0 | 3.97x | — | — |
+
+**Primary, Qwen3-8B k4v8 vs bf16:** +0.0, 90% CI [−1.7, +1.7], 4/4 discordant. **Equivalent** (prediction 85%: met).
+
+**Secondary:**
+- kivi_full vs bf16: −0.7, 90% CI [−1.7, +0.3]. **Equivalent** (prediction 45%: met).
+- kivi_full vs KIVI: +4.3 [+0.3, +8.3], 26/13 discordant, p = 0.053.
+- Qwen2.5: every arm is equivalent to bf16.
+
+**Interpretation:**
+- The 5-point 4-bit cost on Qwen3-8B is a value-quantization axis problem. Quantizing V per token, as KIVI does, fixes it at 3.73x compression. So does keeping V at int8, at 2.65x.
+- This reverses the sequential-chain finding (CLAUDE.md finding 5, where V per token did not help Qwen2.5). That model had no V-side cost to remove, which this entry confirms (49.7 vs 48.7).
+
+**Does not show:** other datasets, K > 2; no transfer is timed.
+
+**Paper status:** if the quantization result stays in the paper, report kivi_full as the 4-bit configuration: equivalent to bf16 on both models at 3.7x.
+
+---
+
+## R-085 R-077 result: merge_reencode replicates on 300 new questions (+17.3 over right_aligned) but is not shown equivalent to text; on Mistral it does not help
+
+**Run:** steps 2-4, 17 Dec 20:17-22:54, OK. Analysis: `--part 77`.
+
+**Primary set:** Qwen2.5, K = 4, questions 100-399, n = 300. none 20.3, real (concat) 19.7, right_aligned 27.0, **reencode 44.3**, text 46.7. The replay gate is OK.
+
+| Test | Δ [CI] | b/c | p | Verdict |
+|---|---|---|---|---|
+| **A:** reencode vs right_aligned | +17.3 [+12.0, +22.7] | 63/11 | <1e-4 | **supported** (prediction 65%: met). Holm with R-080: both p ≤ 1e-4. |
+| **B:** reencode vs text, TOST ±5 | −2.3; 90% CI [−5.7, +1.0] | 14/21 | 0.31 | **not shown equivalent** (prediction 40%). The lower bound misses by 0.7. |
+| Sensitivity: A without questions 239 and 276 | +17.4 | 63/11 | <1e-4 | unchanged |
+
+**Descriptive, Mistral, questions 0-99 (fixed question-27 rows):**
+- K = 3: ra 34, reencode 31, text 30.
+- K = 4: ra 26, reencode 27, text 34. Reencode vs text −7.0 [−14, −1], p = 0.065.
+- Reencode does not beat right_aligned on Mistral at either K.
+
+**Interpretation:**
+- On both Qwen models, at K = 4, re-encoding the children's conclusions over the merged caches recovers most of the fan-in loss.
+  - Qwen3-8B (R-080): equivalent to text.
+  - Qwen2.5: within −5.7 to +1.0 of text, so not shown equivalent.
+- It is not a cheap fix: it reads the same fresh tokens as text.
+- Mistral does not benefit.
+- Read with R-087: at K = 4 the caches add little on top of the text-equivalent tokens.
+
+**Paper status:** §6 K-scaling paragraph, with R-080 and R-087. Do not claim "reencode equals text" for Qwen2.5.
+
+---
+
+## R-084 R-079 result: the two-child loader fix changes no outcome; no pre-registered verdict changes
+
+**Run:** step 1, 17 Dec 20:14-20:17, OK. Analysis: `--part 79`.
+- Question 27 was rerun with the fixed loader in every merge arm of the reported K >= 3 cells: 20 arm × cell outcomes.
+- **Outcomes changed: 0** (prediction: at most two, 90%).
+- The replay gate (fixed merge_concat = real) is OK in all 8 rerun cells.
+- R-074 and R-075 are recomputed with the fixed rows. Their numbers and verdicts are unchanged: R-075 primary +12.0, p = 0.017, supported.
+- Wave A's questions 239 and 276 are fixed in R-081's references (cells `fix2c_wavea_*`).
+
+**Paper status:** one sentence in the appendix. The bug existed, was fixed, and changes no reported number.
+
+---
+
 ## R-083 Wrong vs none with the shared content-matched donors: six local settings (CPU result) and pre-registration of the two cloud none arms
 
 **Why:** AC revision 1 asks for wrong vs none with unmodified, length-matched donors. Revision 2 asks for the same donors through cache and text. The b1 cells use one donor per question and hop, shared by both wrong arms, so pairing b1 wrong with the chain none arm answers both revisions with one set of donors.

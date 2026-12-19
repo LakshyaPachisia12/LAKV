@@ -7,6 +7,27 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-19 (night): the 17 Dec queue had already run everything; R-077 to R-081 analysed (R-084 to R-087)
+
+**Correction.** I told the user three times today that the R-077 to R-081 queue had "not been launched".
+- That was wrong. The 17 Dec 20:14 run (`followups2_20261217_2014.log`) completed steps 1-6 and 9-12, all OK, by 18 Dec 02:37.
+- I had read only the log names and an earlier summary, not the step results.
+- Today's relaunch found every cell complete and passed the step-9 gate again.
+
+**Results:**
+- **R-084:** the loader fix changes nothing.
+- **R-085:** reencode replicates on Qwen2.5 (+17.3) but is not shown equivalent to text.
+- **R-086:** KIVI's value fix works on Qwen3-8B (k4v8 and kivi_full both equivalent to bf16).
+- **R-087:** at K = 4 the content-matched text beats right_aligned on Qwen2.5 and Qwen3-8B. The pre-registered reading is KV-specific, and my prediction ("shared") was wrong.
+
+**What this means for the paper:**
+- §6 needs a K-scaling paragraph. Right alignment fixes fan-in at K = 2, where it equals the content-matched text on all three models. At K ≥ 3 separately built caches stop combining, and only joint encoding or re-encoding recovers the loss.
+- This is a real limit of KV relay, found with the reviewers' own control. It should be stated plainly in the paper and the revision note, not softened.
+
+**Running now:** two Modal jobs, R-083 `none` arms for Llama and 14B (started 09:23). Nothing local.
+
+---
+
 ## 2026-12-19 (evening): paper revised for the AC's two revisions; donor drift claim corrected; R-083 pre-registered
 
 **Correction.** I had told the user that wrong-arm donors "drift up to ±27% at hop 2". That was wrong.
