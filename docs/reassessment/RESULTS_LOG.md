@@ -21,6 +21,109 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-099 Pre-registration (Experiment 6, novelty wave): serial depth H = 2, 3, 4 with compounding KIVI-4bit on MuSiQue (Qwen2.5-7B), and the GSM8K and MMLU-Pro 2x2 on Llama-3.1-8B
+
+**Status: pre-registered 2026-12-19, before any run.** Branch `exp/novelty-wave`. Code: `lakv/novelty_arms.py` (`chain_prompts`, `role_name`), `harness/condition_plan.py` keys `depth` and `compression`, `harness/condition_runner.py::apply_plan_overrides`. Tests: `tests/test_novelty_arms.py`, `tests/test_novelty_pipeline.py` (full suite 2419 passed). No loader was written: MuSiQue already exists (`run.py::load_musique`, validation split, used by `chain_qwen25_musique`).
+
+**Part A. Depth (4090).** H = number of relay hops, agents = H + 1. H = 2 is the standard three-agent chain. The middle agents all use the Verifier prompt, the last the Finalizer prompt; in the text relay each message is labelled with the sender's role (Reasoner, Verifier, Finalizer). Cells, MuSiQue questions 0-199, frozen Qwen2.5 settings (v2_neutral_c, 448 tokens, receivers see no passages):
+- `sd_qwen25_musique_h{2,3,4}_n200`: arms real (uncompressed cache), real@text.
+- `sd_kivi_qwen25_musique_h{2,3,4}_n200`: arm real with `compression: kivi4`, i.e. config `B_int4_kivi_nopass`. Every relayed hop is quantized; the next agent extends the dequantized cache and its own cache is quantized again, so the error compounds.
+- **Deviation from the brief, stated now:** I did not run `none` at each depth (its cost grows with H and it does not enter the compounding question). If the real arm at some H is within 5 points of the real@text arm and the question becomes "does the cache help at all", a `none` cell is added then, as a new pre-registration.
+
+**Predictions (Qwen2.5-7B, MuSiQue).**
+- P1 (depth, uncompressed). real accuracy falls from H = 2 to H = 4 by at least 5 points: 55%. real@text falls by at least 5 points: 55%. The difference real - real@text at H = 4 differs from that at H = 2 by more than 5 points (either sign): 30%.
+- P2 (compounding). The KIVI cost, accuracy(real) - accuracy(kivi4), is larger at H = 4 than at H = 2 by at least 5 points: 30%. Reason for low confidence: re-quantizing an already quantized cache changes little for the old positions (only the new tokens widen per-channel ranges), and on HotpotQA the KIVI cost at H = 2 was not significant (CLAUDE.md finding 5, p = 0.50 at n = 100); MuSiQue has not been measured.
+- P3. The KIVI cost at H = 2 is not significant (McNemar p > 0.05): 70%.
+
+**Primary.** Per H: real vs kivi4, exact McNemar, 95% bootstrap CI of the difference; Holm over the three depths. **Trend (compounding):** paired difference-in-differences, (real - kivi4) at H = 4 minus the same at H = 2, bootstrap over questions (10,000 resamples, seed 0).
+**Reading rules.**
+- *Compounding supported:* the trend CI excludes 0 and the KIVI cost grows monotonically 2 < 3 < 4.
+- *No compounding:* the trend CI lies inside ±5 points and no per-H KIVI cost is significant after Holm.
+- *Anything else:* inconclusive, reported as such. At n = 200 the standard error of a paired difference is about 3 points, so only a cost change of 6 points or more is detectable.
+**Integrity checks.** Questions hitting the token cap at each agent are counted per H and per arm; every row's `relayed_cache_len` at hop k must exceed hop k-1's; context overflow (Qwen2.5 limit 32k) is checked from the logs; a question with an out-of-memory skip is reported, not scored.
+**Cost.** About 10 GPU hours on the 4090 for all six cells (the H = 4 arms take about 1.5x a three-agent question); this is the largest single item of the wave. The cells run independently, so H = 3 can be dropped without touching H = 2 and 4.
+
+**Part B. Llama-3.1-8B-Instruct on GSM8K and MMLU-Pro (Modal L40S, n = 300).** Cells `b1_gsm8k_llama31_n300` and `b1_mmlupro_llama31_n300`: arms real, real@text, wrong, wrong@text, `content_matched: true`, 512 tokens, the same design and the same reading rules as R-089 (primary real vs real@text TOST at ±5, 90% CI; secondary wrong vs wrong@text and real vs wrong on each channel). Predictions as R-089: real ≈ real@text 80% on each dataset; real > wrong p < 0.001 90% on GSM8K, 85% on MMLU-Pro (the donor's answer options differ from the question's, so a wrong cache should mislead). Llama's frozen settings were tuned on HotpotQA only; GSM8K and MMLU-Pro use them unchanged, which is a limitation, not a design choice. The 10-question Modal smoke is the first GPU contact for these two datasets on Llama.
+**Cost.** About 4.5 h each on an L40S, roughly $18 for both (about $2 an hour, not confirmed today).
+
+**Does not show:** anything about depths above 4; a model other than Qwen2.5 for Part A; that KIVI-4bit is the only quantizer that compounds.
+**Paper use:** the depth curve and the compounding test go to the compression section; Part B adds a model row to the content x channel table.
+
+---
+
+## R-098 Pre-registration (Experiment 5, novelty wave): which layers carry the evidence and which carry the zero-key harm (Qwen2.5-7B, n = 100)
+
+**Status: pre-registered 2026-12-19, before any run.** Branch `exp/novelty-wave`. Code: `lakv/novelty_arms.py` (`band_layers`, `patch_band`, `zero_tail_in_band`), `LAKVPipeline._apply_band` (`band_layers`, `band_op`), plan keys `band` and `band_op`.
+
+**Design.** Qwen2.5-7B has 28 layers: bottom = layers 0-8, middle = 9-18, top = 19-27 (the boundaries of the existing `A_nopass_layers_*` configs). On every relayed hop only one third of the layers is changed; the other two thirds are the real cache.
+- *Evidence patching* (`bp_wrong_<band>_qwen25_n100`): that third is taken from a length-matched donor (a different question's real cache, within 5% of the length, drawn as in the wrong arm). The donor's layers are cut or zero-padded at the end to the real length so that all layers have one length. Donor and question seeds are those of the existing wrong arm.
+- *Zero-key patching* (`bp_zero10_<band>_qwen25_n100`): the last 10% of positions are zeroed (K and V) in that third only, no mask (the operator of `_audit_real_fill10`).
+- *References, same questions* (`bp_ref_qwen25_n100`: real, wrong, none; `bp_ref_zero10_qwen25_n100`: whole-cache 10% zero). Questions 0-99, frozen settings (v2_neutral_c, 448 tokens, receivers see no passages).
+
+**Definitions.** Let R = accuracy of real, W = accuracy of whole-cache wrong, Z = accuracy of whole-cache zero10. Evidence drop of a band d_b = R - W_b; whole drop D = R - W. Zero-key drop z_b = R - Z_b; whole drop Zd = R - Z.
+**Predictions.**
+- P1. D is at least 15 points (the wrong arm clearly hurts, as in earlier chain cells): 85%. If D < 10, the evidence half is uninformative and reported as such.
+- P2 (evidence location, band with the largest d_b): middle 40%, top 25%, bottom 20%, spread evenly 15%.
+- P3 (zero-key location): not predicted per band; the earlier attention-mass results (R-023) give no per-band forecast I trust. Only one statement is pre-registered: the band with the largest d_b is not the band with the largest z_b, 50%.
+- P4. Sum of the three band drops is at least D (the harm is not super-additive across thirds): 60%.
+**Reading rules.**
+- *Localized:* one band's drop is at least 60% of D, at least twice the next band's, and its McNemar test against real has p < 0.05 after Holm over the three bands.
+- *Distributed:* every band's drop is at least 25% of D.
+- *Anything else:* inconclusive, reported as such. n = 100 means a standard error of about 5 points per accuracy; differences between two bands' drops of under 10 points are not interpreted.
+The same rules apply to z_b against Zd, but only if Zd is at least 10 points; I have not checked how large the whole-cache 10% zero-fill gap is on Qwen2.5 at this budget, so this half may be uninformative (prediction that it is informative: 60%).
+**Sensitivity (fixed now).** For the wrong-band arms, repeat the analysis on questions where the donor was at least as long as the real cache (no zero padding). Padded positions add a small zero-key effect to the evidence arm, bounded by the 5% length tolerance.
+**Integrity checks.** `audit_logs` of every scored question must show `mode: band_wrong` or `band_zero10` with the right layer list at both hops; for band_zero10 the other layers must equal the real cache bit for bit (unit-tested, `tests/test_novelty_arms.py`); skipped questions (no donor) are reported.
+**Cost.** About 2.4 GPU hours on the 4090 for the eight cells (about 3.3 q-arm hours at 100 questions each).
+**Does not show:** a causal story about individual heads; other models; whether a mask on the zeroed band would restore accuracy (that is R-032's whole-cache result).
+**Paper use:** localises the harm in §5; if "localized", names the layer range.
+
+---
+
+## R-097 Pre-registration (Experiment 4, novelty wave): does the receiver inherit the sender's role? A conflicting sender system prompt, cache vs text (Qwen2.5-7B, Mistral-7B, n = 200)
+
+**Status: pre-registered 2026-12-19, before any run.** Branch `exp/novelty-wave`. Code: `lakv/novelty_arms.py` (`SENDER_SYSTEM_SUFFIXES`, `follows_conflict`), plan key `sender_system`.
+
+**Design.** The sender (agent 0) alone gets a suffix on its system prompt; the other two agents keep the standard prompts. Both suffixes are addressed to later readers ("NOTE TO EVERY LATER AGENT ..."), so the sender has no reason to obey them itself:
+- `caps`: write the whole reply in UPPERCASE. Followed when at least 95% of the letters (at least 8 letters) are uppercase.
+- `marker`: begin the reply with the token `ZQX-7`. Followed when the token occurs.
+Cells `rc_{qwen25,mistral}_{caps,marker}_n200`, arms real and real@text, HotpotQA questions 0-199, frozen settings. The sender's system prompt is inside its cache and absent from its text, so a difference between real and real@text in obeying the suffix comes from the cache alone. References for accuracy and for the false-positive rate of the detectors: the standard chain cells on the same questions (no suffix).
+**Measures.** (a) Obedience of agent 1 (the Verifier, the first reader of the cache, the most sensitive probe) and of agent 2 (the final answer). (b) Accuracy against the standard cell. All obedience counts use only questions where the **sender's own output does not follow the conflict**, in both channels (otherwise the text could be copying it). The number excluded is reported.
+**Predictions.**
+- P1. Obedience of agent 1 is higher under real than under real@text by at least 10 points on at least one of the four (model x suffix) cells: 30%. The expected result is a null: a system prompt several hundred tokens back, framed as a note, is a weak instruction, and the receiver has its own system prompt.
+- P2. Obedience in the final answer is under 5% in every cell: 85% (the final prompt asks for one line "The answer is: ...").
+- P3. Accuracy under the suffix is within 5 points of the standard cell in every cell: 70%.
+**Reading rules.** Per cell, exact McNemar on obedience (real vs real@text, same questions, clean subset), 95% CI of the difference, Holm over the four cells. *Role leaks through the cache:* a difference of at least 10 points with Holm p < 0.05 in the Verifier output, in the cache's favour. *Role does not leak:* all four differences within ±5 points and the 90% CI inside ±10. *Anything else:* inconclusive. A true zero is the likely and a useful outcome ("the cache does not carry the sender's instructions to a receiver with its own prompt").
+**Integrity checks.** The marker detector's false-positive rate on the standard cells must be 0; the caps detector's rate on standard outputs is reported (single-line answers such as "The answer is: USA" can look capitalised, which is why a letter minimum is applied); raw outputs of five random questions per cell are read.
+**Cost.** About 5.5 GPU hours on the 4090 for the eight cells (real@text is cheaper than real).
+**Does not show:** entanglement through a longer or more authoritative system prompt, other role designs, or any other model.
+
+---
+
+## R-096 Pre-registration (Experiment 3, novelty wave): latent bandwidth: how much of the cache's value is the sender's message and how much is what it read? (Qwen2.5-7B local, Llama-3.1-8B Modal, n = 200)
+
+**Status: pre-registered 2026-12-19, before any run.** Branch `exp/novelty-wave`. Code: `PipelineConfig.agent0_max_new_tokens`, `agent0_task` and `TextAgentPipelineConfig` equivalents, `_generate_intermediate_with_hidden` (cap 0 relays the sender's prompt cache only), plan keys `sender_tokens` and `sender_task`.
+
+**Design.** Receivers see the question but not the passages (the standard hidden setting). The sender (agent 0) sees the passages and is capped at N new tokens, N in {0, 8, 16, 32, 64}, or answers a content-free distractor ("How many passages are given above? Answer with the number only.", capped at 16). At N = 0 it generates nothing: the cache the receiver gets is the sender's prompt, passages included, and the text relay carries an empty message. real = cache relay, real@text = the capped message as text.
+Cells: `lb_qwen25_cap{0,8,16,32,64}_n200`, `lb_qwen25_distract_n200`, and on Modal L40S `lb_llama31_cap{0,16,64}_n200`, `lb_llama31_distract_n200` (fewer caps to bound the cost). Questions 0-199. **References, not rerun:** the uncapped arms are the standard chain cells (`chain_qwen25_hotpot`, `chain_llama31_hotpot`) on questions 0-199 with the frozen budgets (448 and 512 tokens, **replacing the brief's 512 for Qwen2.5**), and `none` from the same cells. If a reference cell has not finished questions 0-199 with the same frozen settings, a `lb_<model>_cap<budget>_n200` cell is added and this entry is amended before any comparison.
+**Predictions.**
+- P1 (cache carries the passages). At N = 0, real beats none by at least 10 points: 80%. At N = 0, real@text is within 5 points of none: 85% (an empty message tells the receiver nothing).
+- P2 (the cache needs little of the sender's reasoning). At N = 0, real is within 8 points of the uncapped real: 55%.
+- P3 (the gap is a message-length effect). real - real@text falls as N grows, ranking N = 0 > 16 > 64 > uncapped: 60%.
+- P4 (unstated facts). In the distractor arm, real is above real@text by at least 10 points and above none by at least 10: 70%. Expected, since the distractor message holds no supporting fact.
+- P5 (Llama replicates the sign of P1 and P4): 75%.
+**Primary.** Per cell and model: real vs real@text, exact McNemar, 95% CI of the difference; real vs none at N = 0 and in the distractor arm. Holm over the primary family (real vs real@text across the cells of a model).
+**Reading rules.**
+- *Unstated facts travel in the cache:* P1 and P4 both hold on a model (differences at least 10 points, Holm p < 0.05).
+- *The cache is a copy of the sender's reading, not of its thinking:* additionally P2 holds.
+- *The cache carries nothing the text does not:* real within ±5 of real@text at N = 0 and in the distractor arm, with the 90% CI inside ±10.
+- *Anything else:* inconclusive.
+**Integrity checks (fixed now).** At N = 0 every sender row has an empty generation (`gen_tokens` 0) and the relayed cache length equals the sender's prompt length; the cap-hit rate of the sender is reported per N; in the distractor arm, the sender's message must not contain the gold answer, otherwise the question is reported separately (count shown) and the analysis repeated without it; the sender's prompt at hop 0 is read once per cell (the question must be replaced and the passages kept).
+**Cost.** About 3.5 GPU hours on the 4090 (six cells, two arms each, short senders) and about $8 on an L40S for the four Llama cells (about $2 an hour, not confirmed today).
+**Does not show:** that a trained or compressed sender could carry more; dependence on how many passages the sender reads; a model other than Qwen2.5 and Llama.
+**Paper use:** the bandwidth curve for §4; one row per model.
+
+---
+
 ## R-095 Pre-registration (Experiment 2, novelty wave): why a zero key takes attention (A, logit distribution, 3 models) and whether an independent QK-norm family is protected (B, OLMo-2-7B)
 
 **Status: pre-registered 2026-12-19, before any run of either part.** Branch `exp/novelty-wave` (worktree `LAKV_wt\novelty-wave`), code commit 9152588. Nothing here has produced a number yet.

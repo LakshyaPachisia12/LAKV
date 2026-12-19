@@ -7,6 +7,14 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-19 (evening): novelty wave Experiments 3-6 built and pre-registered (R-096 to R-099)
+
+- User launched Experiment 2A -> 1 (queued behind R-089, PID 33144 still running at my last check) and the OLMo-2 Modal smoke (Experiment 2B). Two older `launch_modal_smoke_then_full.ps1` windows from the `acl-next` folder (`zk_zeroed1...` cells) were also still open; not mine, I did not touch them.
+- Built on `exp/novelty-wave` (commit 3c4e73e): sender cap, sender task and sender system suffix on both pipelines; cap 0 relays the sender's prompt cache only; band patching (`wrong` from the length-matched donor, `zero10`) per third of the layers; chain depth 2-4 with `B_int4_kivi_nopass`. 30 new cells, all pass the strict dry run; full suite 2419 passed.
+- Choices I made and stated in the entries: the uncapped reference for Experiment 3 is the standard chain cell with the frozen budget (448 on Qwen2.5, not 512); no `none` arm at depths 3 and 4; no new MuSiQue loader, because `load_musique` already exists; band-wrong donors are cut or zero-padded to the real length (sensitivity analysis fixed in advance); Experiment 4 counts obedience only on questions where the sender itself did not follow the instruction.
+- Largest cost item: Experiment 6 part A, about 10 GPU hours on the 4090. The cells are independent, so H = 3 can be dropped.
+- Not yet run on any GPU: all of the above. First GPU contact is the Modal smoke for Llama GSM8K and MMLU-Pro and the 4090 smoke of each new cell.
+
 ## 2026-12-19 (afternoon): "Mechanistic & Novelty Expansion" wave started; Experiments 1 and 2 built and pre-registered (R-094, R-095)
 
 **This supersedes the 12:35 decision** ("R-089 is the last experiment; after it, all GPU and Modal work freezes"). The user launched the wave explicitly, with about $130 of Modal credit under a $200 cap and a limit of $100 new spend. The manuscript freeze date in the paper plan is separate and still stands; whatever lands after it needs a decision from the user.
