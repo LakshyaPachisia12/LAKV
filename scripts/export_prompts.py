@@ -58,6 +58,10 @@ FACTS_KEY = {"real": "real", "none": "none", "wrong": "wrong", "zeroed": "zeroed
              "merge_concat_kivi": "real", "merge_right_aligned_kivi": "real", "merge_right_aligned_kivi_rev": "real",
              "merge_right_aligned_int8": "real", "merge_right_aligned_kivi_konly": "real", "merge_right_aligned_kivi_vonly": "real",
              "merge_right_aligned_kivi_full": "real", "merge_right_aligned_k4v8": "real",
+             # Experiment 1 (R-094): the same real content, one pass with a block-diagonal or shared-sink mask / sink-stripped merge
+             "merge_right_aligned_nosink1": "real", "merge_right_aligned_nosink4": "real",
+             "fanin_joint_concat": "real", "fanin_joint_ra": "real", "fanin_joint_sink4": "real", "fanin_joint_ra_nosink4": "real",
+             "fanin_joint_ra_nosink1": "real",
              # X4 delegation arms: the real sub-call's content reaches the root in both
              "real_prefix": "real", "real_context": "real", "real_sinks_only": "real", "real_top10_ctx": "real", "real_bare@text": "text_real"}
 
@@ -247,6 +251,13 @@ FANIN_RELAY = {
     "merge_right_aligned_kivi_vonly": "as merge_right_aligned_kivi, but only the values are quantized (keys stay bf16)",
     "merge_right_aligned_kivi_full": "as merge_right_aligned_kivi, but the values are quantized per token (KIVI's full recipe)",
     "merge_right_aligned_k4v8": "as merge_right_aligned_kivi for the keys (4-bit, per channel); the values are sent as int8",
+    "merge_right_aligned_nosink1": "as merge_right_aligned, but the aggregator cannot attend to the first token of every child but the first",
+    "merge_right_aligned_nosink4": "as merge_right_aligned, but the aggregator cannot attend to the first 4 tokens of every child but the first",
+    "fanin_joint_concat": "no cache: both children's whole streams as input ids in ONE pass, each child attending only to itself (block-diagonal), contiguous positions; reproduces merge_concat",
+    "fanin_joint_ra": "as fanin_joint_concat with right-aligned positions (each child's last token right before the aggregator); reproduces merge_right_aligned",
+    "fanin_joint_sink4": "as fanin_joint_concat, but every later child may also attend to the first 4 tokens of the stream (one shared sink)",
+    "fanin_joint_ra_nosink4": "as fanin_joint_ra, but the aggregator cannot attend to the first 4 tokens of every child but the first",
+    "fanin_joint_ra_nosink1": "as fanin_joint_ra, but the aggregator cannot attend to the first token of every child but the first",
 }
 
 

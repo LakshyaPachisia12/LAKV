@@ -1065,6 +1065,57 @@ class RecursiveKVPipeline:
         return RecursiveRunResult(answer=answer, child_texts=[child["output"] for child in children],
                                   hop_stats=[], confidence=confidence, agents=agents)
 
+    def run_from_stream_joint(self, question: str, children: List[dict], layout) -> RecursiveRunResult:
+        """Experiment 1 (lakv/fanin_joint.py): the fanin_text_ids stream in one forward pass, with the layout's
+        positions and attention mask, then the same decode as every other arm (first token unpenalised, then
+        generate() on the generated tokens). The hidden child-sink slots stay hidden for every generated token."""
+        from lakv.fanin_joint import hidden_slots, joint_allowed, joint_position_ids, stream_attention_override
+
+        whole, prompt = self.stream_ids(question, children)
+        prompt_len = int(prompt.shape[1])
+        lengths = [len(relayed_turn_ids(child["prompt_ids"], child["gen_ids"], self._eos_ids,
+                                        self.tokenizer.eos_token_id)) for child in children]
+        n = int(whole.shape[1])
+        if sum(lengths) + prompt_len != n:
+            raise RuntimeError(f"stream length {n} != children {lengths} + prompt {prompt_len}")
+        allowed = joint_allowed(lengths, prompt_len, layout)
+        hidden = hidden_slots(lengths, layout.hide_child_sinks)
+        position_ids = joint_position_ids(lengths, prompt_len, layout.positions).to(self.device).unsqueeze(0)
+        max_new = self.config.aggregator_max_new_tokens
+        capture = self.config.capture_confidence
+        with stream_attention_override(self.model, allowed, hidden) as fired:
+            with torch.no_grad():
+                out = self.model(input_ids=whole, past_key_values=DynamicCache(), position_ids=position_ids,
+                                 attention_mask=torch.ones((1, n), dtype=torch.long, device=self.device),
+                                 use_cache=True)
+            first_logits = out.logits[:, -1, :]
+            scores = [first_logits] if capture else []
+            first_token = self._sample_next_token(first_logits)
+            gen_ids = [int(first_token.item())]
+            if gen_ids[0] in self._eos_ids:
+                gen_ids = []
+            elif max_new > 1:
+                with torch.no_grad():
+                    gen_out = self.model.generate(
+                        input_ids=first_token, past_key_values=out.past_key_values,
+                        attention_mask=torch.ones((1, n + 1), dtype=torch.long, device=self.device),
+                        max_new_tokens=max_new - 1, use_cache=True, return_dict_in_generate=True,
+                        output_scores=capture, **self.config.generation_kwargs)
+                if capture:
+                    scores.extend(gen_out.scores)
+                gen_ids = gen_out.sequences[0].tolist()
+        if fired["prefill"] != 1:
+            raise RuntimeError(f"the joint-stream mask was applied to {fired['prefill']} prefills, expected 1")
+        answer = self.tokenizer.decode(gen_ids, skip_special_tokens=True)
+        confidence = stats_from_logits(scores) if capture else None
+        agents = [dict(child) for child in children]
+        agents.append(self._agent_record(len(children), "aggregator", whole[0].tolist(), gen_ids, answer, 0, max_new))
+        joint_log = {"mode": "joint_stream", "positions": layout.positions, "shared_sink": layout.shared_sink,
+                     "hide_child_sinks": layout.hide_child_sinks, "child_lens": lengths, "prompt_len": prompt_len,
+                     "hidden_slots": [list(span) for span in hidden], "decode_forwards_masked": fired["decode"]}
+        return RecursiveRunResult(answer=answer, child_texts=[child["output"] for child in children],
+                                  hop_stats=[], audit_logs=[joint_log], confidence=confidence, agents=agents)
+
     # ── paper 2: merge strategies on the real arm's saved children ────────────
     #
     # docs/paper2/FRAMEWORK.md. Each strategy changes ONLY how the children's caches reach the aggregator. The
@@ -1104,7 +1155,8 @@ class RecursiveKVPipeline:
 
     def run_merge_from_saved(self, question: str, children: List[dict], strategy: str,
                              bias: float = 0.0, reverse_children: bool = False, prune: Optional[str] = None,
-                             prune_frac: float = 0.0, compression: Optional[str] = None) -> RecursiveRunResult:
+                             prune_frac: float = 0.0, compression: Optional[str] = None,
+                             hide_child_sinks: int = 0) -> RecursiveRunResult:
         """The aggregator's turn after merging the saved children's caches with `strategy` (MERGE_STRATEGIES).
 
         reverse_children: merge the same children in the order (c_K-1, ..., c0) (the ACL order-invariance arms). Only the
@@ -1114,7 +1166,11 @@ class RecursiveKVPipeline:
         prune ("top" or "random", with prune_frac): cut every child's cache before merging (lakv/fanin_prune.py).
 
         compression: a KVCompressor mode applied to each child's cache separately before the merge (R-067).
-        With both, the quantized caches are pruned."""
+        With both, the quantized caches are pruned.
+
+        hide_child_sinks (Experiment 1, RESULTS_LOG R-094): the aggregator may not attend to the first h slots of
+        children 1..K-1 (child 0 keeps its own). Positions and cache contents are unchanged; the slots are masked in
+        every layer for the whole decode, as block_bias masks its spans."""
         if strategy not in MERGE_STRATEGIES:
             raise ValueError(f"unknown merge strategy {strategy!r} (have {MERGE_STRATEGIES})")
         if prune is not None:
@@ -1159,6 +1215,14 @@ class RecursiveKVPipeline:
         layer_spans = None
         if strategy == "block_bias":
             layer_spans = block_bias_spans(lengths, bias, self.model.config.num_hidden_layers)
+        sink_spans = []
+        if hide_child_sinks:
+            from lakv.fanin_joint import hidden_slots
+            if strategy == "block_bias":
+                raise ValueError("hide_child_sinks is not combined with block_bias")
+            sink_spans = hidden_slots(lengths, hide_child_sinks)
+            if sink_spans:
+                layer_spans = {layer: list(sink_spans) for layer in range(self.model.config.num_hidden_layers)}
 
         from lakv.span_mask import relay_span_mask
         with relay_span_mask(self.model, layer_spans):
@@ -1172,6 +1236,9 @@ class RecursiveKVPipeline:
                      "gap": int(bias) if strategy == "right_gap" else None,
                      "child_cache_lens": lengths, "extra_shifts": extra, "child_order": order,
                      "reencoded_findings": findings is not None}
+        if hide_child_sinks:
+            merge_log["hide_child_sinks"] = hide_child_sinks
+            merge_log["hidden_slots"] = [list(span) for span in sink_spans]
         if prune_log is not None:
             merge_log["prune"] = prune_log
         if sizes is not None:

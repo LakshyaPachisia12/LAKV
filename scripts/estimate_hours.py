@@ -37,7 +37,7 @@ CHAIN_GENERATIONS = 3    # Reasoner, Verifier, Finalizer
 
 # ── assumptions (not measured) ──────────────────────────────────────────────────────────────────────────────────
 # Parameters in billions. Decode is memory-bound, so time per token is taken as proportional to the weights.
-MODEL_PARAMS_B = {"qwen25": 7.6, "llama31": 8.0, "qwen25_14b": 14.7, "mistral": 7.25, "qwen3_4b": 4.0, "qwen3_8b": 8.2}
+MODEL_PARAMS_B = {"qwen25": 7.6, "llama31": 8.0, "qwen25_14b": 14.7, "mistral": 7.25, "qwen3_4b": 4.0, "qwen3_8b": 8.2, "olmo2": 7.3}
 REFERENCE_PARAMS_B = 7.6  # Qwen2.5-7B, the model of the smoke run
 
 # Speed of each machine relative to the 4090 (1.0). Machine B's GPU is not decided yet.
@@ -129,6 +129,10 @@ FANIN_ARM_KINDS = {
     # R-078 value-fix arms: the same replay
     "merge_right_aligned_kivi_full": "real",
     "merge_right_aligned_k4v8": "real",
+    # Experiment 1 (R-094): replay of the saved children (a merge) or one prefill over their stream (the joint arms)
+    "merge_right_aligned_nosink1": "real", "merge_right_aligned_nosink4": "real",
+    "fanin_joint_concat": "real", "fanin_joint_ra": "real", "fanin_joint_sink4": "real", "fanin_joint_ra_nosink4": "real",
+    "fanin_joint_ra_nosink1": "real",
     # X4 delegation arm: a real session, the splice is longer (the child's prompt too)
     "real_prefix": "real",
     # N5a delegation arm: a real session, splice = the child's prompt region without its answer

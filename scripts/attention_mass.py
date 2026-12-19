@@ -50,6 +50,7 @@ CONDITION_OPERATORS = {"zeroed": ("fill", False), "padded": ("pad", False), "mas
                        "intact": ("fill", False), "antikey1": ("fill", False), "antikey2": ("fill", False),
                        "antikey4": ("fill", False), "meankey": ("fill", False)}
 ANTIKEY_WINDOW = 64
+LOGIT_QUANTILES = [0.01, 0.05, 0.25, 0.5, 0.75, 0.95, 0.99]
 
 
 def antikey_fill(kv, start, end, scale, window=ANTIKEY_WINDOW):
@@ -194,17 +195,30 @@ def partition_stats(logits, damaged, n_keys):
       log_m           log of the number of zeroed slots
       predicted_zero_capture  m / (m + Z_kept) = sigmoid(log m - log Z_kept): the attention the zeroed slots would get
                       if this head's query were unchanged (exact at layer 0, where the query does not depend on the cache)
-      max_logit       the largest real logit (where 0 sits relative to it)"""
+      max_logit       the largest real logit (where 0 sits relative to it)
+      frac_below_zero_kept / _damaged   per head, the share of the real cache keys (kept slots / the slots zeroing would replace)
+                      whose logit q.k/sqrt(d) is below 0, i.e. that a zero key would out-score (Experiment 2 part A)
+      kept_logit_quantiles   the 1, 5, 25, 50, 75, 95, 99 % points of the kept cache keys' logits, pooled over heads"""
     logits = logits[:, :n_keys].float()
     keep = torch.ones(n_keys, dtype=torch.bool)
     keep[:damaged.shape[0]] = ~damaged.cpu()
+    n_cache = int(damaged.shape[0])
+    dmg_mask = damaged.cpu()
+    cache_logits = logits[:, :n_cache]
+    kept_cache = cache_logits[:, ~dmg_mask]
+    dmg_cache = cache_logits[:, dmg_mask]
+    below_kept = (kept_cache < 0).float().mean(dim=1).tolist() if kept_cache.shape[1] else [float("nan")] * logits.shape[0]
+    below_dmg = (dmg_cache < 0).float().mean(dim=1).tolist() if dmg_cache.shape[1] else [float("nan")] * logits.shape[0]
+    quantiles = (torch.quantile(kept_cache.flatten(), torch.tensor(LOGIT_QUANTILES)).tolist()
+                 if kept_cache.numel() else [float("nan")] * len(LOGIT_QUANTILES))
     m = int(damaged.sum())
     log_z_all = torch.logsumexp(logits, dim=1)
     log_z_kept = torch.logsumexp(logits[:, keep], dim=1)
     log_m = torch.log(torch.tensor(float(max(m, 1))))
     predicted = torch.sigmoid(log_m - log_z_kept) if m > 0 else torch.zeros_like(log_z_kept)
     return {"log_z_all": log_z_all.tolist(), "log_z_kept": log_z_kept.tolist(), "log_m": float(log_m),
-            "predicted_zero_capture": predicted.tolist(), "max_logit": logits.max(dim=1).values.tolist()}
+            "predicted_zero_capture": predicted.tolist(), "max_logit": logits.max(dim=1).values.tolist(),
+            "frac_below_zero_kept": below_kept, "frac_below_zero_damaged": below_dmg, "kept_logit_quantiles": quantiles}
 
 
 # ── sender and receiver ─────────────────────────────────────────────────────────────────────────────────────────
@@ -315,6 +329,15 @@ def summarize(rows):
                  "predicted_zero_capture_per_layer_head": mean_matrix(
                      [{"p": [s["predicted_zero_capture"] for s in r["logit_stats"]]} for r in rows], "p"),
                  "mass_slot0_per_layer_head": mean_matrix(rows, "mass_slot0")}
+        if "frac_below_zero_kept" in rows[0]["logit_stats"][0]:
+            extra["frac_below_zero_kept_per_layer"] = layer_mean("frac_below_zero_kept")
+            extra["frac_below_zero_damaged_per_layer"] = layer_mean("frac_below_zero_damaged")
+            extra["frac_below_zero_kept_per_layer_head"] = mean_matrix(
+                [{"p": [s["frac_below_zero_kept"] for s in r["logit_stats"]]} for r in rows], "p")
+            extra["kept_logit_quantiles"] = LOGIT_QUANTILES
+            extra["kept_logit_quantiles_per_layer"] = [
+                [sum(r["logit_stats"][layer]["kept_logit_quantiles"][i] for r in rows) / len(rows)
+                 for i in range(len(LOGIT_QUANTILES))] for layer in range(n_layers)]
     return {**extra, "n_questions": len(rows), "condition": rows[0]["condition"], "pct": rows[0]["pct"],
             "mass_damaged_per_layer_head": matrix, "mass_damaged_per_layer": per_layer,
             "mass_damaged_mean": sum(per_layer) / len(per_layer),

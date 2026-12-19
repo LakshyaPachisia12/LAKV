@@ -27,11 +27,15 @@ class FaninArm:
     prune_frac: float = 0.0             # Wave A: the share of each child's prompt tokens kept beside the first 8
     compression: Optional[str] = None   # merge arms: a KVCompressor mode; each child's cache is quantized and restored
                                         # on its own, before the merge (what a sender would transmit)
+    hide_sinks: int = 0                 # Experiment 1 arm B: the aggregator may not attend to the first h slots of
+                                        # children 1..K-1 of the merged cache
+    joint: Optional[str] = None         # Experiment 1 (R-094): a lakv/fanin_joint.py JOINT_LAYOUTS name; the
+                                        # fanin_text_ids stream in one pass with that layout's positions and mask
 
     @property
     def uses_saved_children(self) -> bool:
         """The arm reuses the children the real arm of the same cell logged (so the real arm must run first)."""
-        return self.token_stream or self.merge is not None
+        return self.token_stream or self.merge is not None or self.joint is not None
 
     @property
     def needs_donor_pool(self) -> bool:
@@ -109,8 +113,17 @@ MERGE_ABLATE_ARMS = {
     "merge_right_aligned_kivi_full": "uniform_int4_kivi_full",
     "merge_right_aligned_k4v8": KIVI_MODE + "|uniform_int8",
 }
+# Experiment 1 (novelty wave, RESULTS_LOG R-094; lakv/fanin_joint.py): the fanin_text_ids stream read in one forward
+# pass with a block-diagonal or shared-sink mask and contiguous or right-aligned positions. Pure Python here: the
+# names must match lakv/fanin_joint.py JOINT_LAYOUTS (tests/test_fanin_joint.py checks they do).
+# Arm B of Experiment 1: right-aligned merge of the saved children with the first 1 or 4 slots of children 2..K masked.
+# arm -> number of slots hidden per later child.
+MERGE_NOSINK_ARMS = {"merge_right_aligned_nosink1": 1, "merge_right_aligned_nosink4": 4}
+JOINT_ARMS = ("fanin_joint_concat", "fanin_joint_ra", "fanin_joint_sink4", "fanin_joint_ra_nosink4",
+              "fanin_joint_ra_nosink1")
 ALL_ARMS = (tuple(KV_ARMS) + ("reverse_merge", "fanin_text_ids") + tuple(MERGE_ARMS) + tuple(MERGE_REV_ARMS)
-            + tuple(PRUNE_ARMS) + tuple(MERGE_KIVI_ARMS) + tuple(MERGE_ABLATE_ARMS))
+            + tuple(PRUNE_ARMS) + tuple(MERGE_KIVI_ARMS) + tuple(MERGE_ABLATE_ARMS) + tuple(MERGE_NOSINK_ARMS)
+            + JOINT_ARMS)
 
 
 def fanin_arm(arm: str, relay: str) -> FaninArm:
@@ -121,6 +134,11 @@ def fanin_arm(arm: str, relay: str) -> FaninArm:
         return FaninArm(return_channel="text", audit_mode="none")
     if arm == "fanin_text_ids":
         return FaninArm(return_channel="kv", audit_mode="none", token_stream=True)
+    if arm in MERGE_NOSINK_ARMS:
+        return FaninArm(return_channel="kv", audit_mode="none", merge="right_aligned",
+                        hide_sinks=MERGE_NOSINK_ARMS[arm])
+    if arm in JOINT_ARMS:
+        return FaninArm(return_channel="kv", audit_mode="none", joint=arm)
     if arm == "reverse_merge":
         return FaninArm(return_channel="kv", audit_mode="none", reverse_merge=True)
     if arm in MERGE_ARMS:

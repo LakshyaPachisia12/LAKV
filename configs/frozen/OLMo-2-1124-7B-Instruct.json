@@ -1,0 +1,14 @@
+{
+  "text": {
+    "prompt_template": "v2_neutral_c",
+    "max_new_tokens": 512,
+    "few_shot": 0,
+    "_note": "not tuned: inherited from Llama-3.1-8B by decision on 2026-12-19 (RESULTS_LOG R-095), before any run of this model"
+  },
+  "cache": {
+    "prompt_template": "v2_neutral_c",
+    "max_new_tokens": 512,
+    "few_shot": 0,
+    "_note": "not tuned: inherited from Llama-3.1-8B by decision on 2026-12-19 (RESULTS_LOG R-095), before any run of this model"
+  }
+}

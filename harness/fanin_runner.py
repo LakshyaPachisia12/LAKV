@@ -130,7 +130,11 @@ def run_fanin_question(pipe: RecursiveKVPipeline, plan: ConditionPlan, context: 
             result = pipe.run_merge_from_saved(question, saved_children[qid], plan.fanin.merge, plan.fanin.merge_bias,
                                                 reverse_children=plan.fanin.reverse_children, prune=plan.fanin.prune,
                                                 prune_frac=plan.fanin.prune_frac,
-                                                compression=plan.fanin.compression)
+                                                compression=plan.fanin.compression,
+                                                hide_child_sinks=plan.fanin.hide_sinks)
+        elif saved_children[qid] is not None and plan.fanin.joint is not None:
+            from lakv.fanin_joint import JOINT_LAYOUTS
+            result = pipe.run_from_stream_joint(question, saved_children[qid], JOINT_LAYOUTS[plan.fanin.joint])
         elif saved_children[qid] is not None:
             result = pipe.run_from_stream(question, saved_children[qid])
         else:

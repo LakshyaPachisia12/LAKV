@@ -1,5 +1,6 @@
-"""scripts/attention_mass.py on a tiny random Qwen2-style model and a character tokenizer. CPU only, no real weights."""
+"""scripts/am.py on a tiny random Qwen2-style model and a character tokenizer. CPU only, no real weights."""
 import json
+import math
 import os
 import sys
 
@@ -358,3 +359,38 @@ def test_antikey_condition_scores_below_zero_key_for_aligned_query():
     q = torch.ones(4)
     out = antikey_fill(((k, torch.zeros_like(k)),), start=6, end=8, scale=1.0)[0][0]
     assert (out[0, 0, 6:8] @ q < 0).all()   # a zero key would score exactly 0
+
+
+# ── Experiment 2 part A: the real-key logit distribution against 0 (RESULTS_LOG R-095) ──────────────────────────
+
+def test_partition_stats_logit_distribution_by_hand():
+    # 1 head; cache of 6 slots, the last 2 are the slots zeroing would replace; 2 receiver tokens follow
+    logits = torch.tensor([[-2.0, -1.0, 1.0, 3.0, -4.0, 2.0, 0.5, 0.5]])
+    damaged = torch.tensor([False, False, False, False, True, True])
+    stats = am.partition_stats(logits, damaged, n_keys=8)
+    assert stats["frac_below_zero_kept"] == [0.5]          # kept cache logits: -2, -1, 1, 3 -> two below 0
+    assert stats["frac_below_zero_damaged"] == [0.5]       # damaged-range real logits: -4, 2
+    q = stats["kept_logit_quantiles"]
+    assert len(q) == len(am.LOGIT_QUANTILES)
+    assert q[3] == pytest.approx(0.0)                      # median of -2, -1, 1, 3
+    assert q == sorted(q)
+
+
+def test_partition_stats_distribution_is_nan_when_a_group_is_empty():
+    logits = torch.zeros(2, 5)
+    stats = am.partition_stats(logits, torch.zeros(3, dtype=torch.bool), n_keys=5)
+    assert all(math.isnan(x) for x in stats["frac_below_zero_damaged"])
+    assert stats["frac_below_zero_kept"] == [0.0, 0.0]
+
+
+def test_summary_carries_the_logit_distribution(tiny):
+    model, tokenizer = tiny
+    rows = [am.measure_question(model, tokenizer, {"question": fake_question(1)}, SYSTEMS, "intact", 25, SENDER_TOKENS,
+                                logits=True)]
+    summary = am.summarize(rows)
+    n_layers = len(rows[0]["mass_damaged"])
+    assert len(summary["frac_below_zero_kept_per_layer"]) == n_layers
+    assert all(0.0 <= x <= 1.0 for x in summary["frac_below_zero_kept_per_layer"])
+    assert len(summary["kept_logit_quantiles_per_layer"]) == n_layers
+    assert summary["kept_logit_quantiles"] == am.LOGIT_QUANTILES
+    assert len(summary["frac_below_zero_kept_per_layer_head"][0]) == len(rows[0]["mass_damaged"][0])

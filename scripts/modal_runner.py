@@ -38,7 +38,7 @@ PULLED = ("results/matrix", "results/matrix_smoke", "logs/run_condition")      #
 CODE_DIRS = ("lakv", "lakv_v2", "harness", "search", "scripts", "configs", "profiles")
 CODE_FILES = ("run.py",)
 
-GPU_FOR_MODEL = {"llama31": "L40S", "qwen25_14b": "A100-80GB"}
+GPU_FOR_MODEL = {"llama31": "L40S", "qwen25_14b": "A100-80GB", "olmo2": "L40S"}
 CLOUD_CELLS = ("b1_llama31_hotpot", "p2_fanin_merge_llama31_n300", "b1_qwen25_14b_hotpot", "p2_fanin_merge_qwen25_14b_n300")
 SMOKE_N = 10
 COMMIT_EVERY_S = 300
