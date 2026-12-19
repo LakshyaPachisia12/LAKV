@@ -359,10 +359,12 @@ cells:
   - {id: lb_qwen25_cap16_n200, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.2, overrides: {sender_tokens: 16}}
   - {id: lb_qwen25_cap32_n200, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.2, overrides: {sender_tokens: 32}}
   - {id: lb_qwen25_cap64_n200, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.2, overrides: {sender_tokens: 64}}
+  - {id: lb_qwen25_uncapped_n200, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text, none], est_hours: 1.8}
   - {id: lb_qwen25_distract_n200, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.4, overrides: {sender_tokens: 16, sender_task: count}}
   - {id: lb_llama31_cap0_n200, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.2, overrides: {sender_tokens: 0}}
   - {id: lb_llama31_cap16_n200, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.2, overrides: {sender_tokens: 16}}
   - {id: lb_llama31_cap64_n200, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.2, overrides: {sender_tokens: 64}}
+  - {id: lb_llama31_uncapped_n200, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text, none], est_hours: 1.8}
   - {id: lb_llama31_distract_n200, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.4, overrides: {sender_tokens: 16, sender_task: count}}
 
   # ---------- Experiment 4 (R-097): role / system-prompt entanglement. The sender alone gets a conflicting system-prompt

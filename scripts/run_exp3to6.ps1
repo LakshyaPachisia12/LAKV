@@ -15,7 +15,7 @@ Set-Location $Root
 $env:PYTHONIOENCODING = 'utf-8'
 
 $Families = [ordered]@{
-    '3' = @{ Smoke = 'lb_qwen25_cap0_n200'; Cells = 'lb_qwen25_cap0_n200', 'lb_qwen25_distract_n200', 'lb_qwen25_cap16_n200', 'lb_qwen25_cap64_n200', 'lb_qwen25_cap8_n200', 'lb_qwen25_cap32_n200' }
+    '3' = @{ Smoke = 'lb_qwen25_cap0_n200'; Cells = 'lb_qwen25_cap0_n200', 'lb_qwen25_uncapped_n200', 'lb_qwen25_distract_n200', 'lb_qwen25_cap16_n200', 'lb_qwen25_cap64_n200', 'lb_qwen25_cap8_n200', 'lb_qwen25_cap32_n200' }
     '5' = @{ Smoke = 'bp_wrong_middle_qwen25_n100'; Cells = 'bp_ref_qwen25_n100', 'bp_ref_zero10_qwen25_n100', 'bp_wrong_bottom_qwen25_n100', 'bp_wrong_middle_qwen25_n100', 'bp_wrong_top_qwen25_n100', 'bp_zero10_bottom_qwen25_n100', 'bp_zero10_middle_qwen25_n100', 'bp_zero10_top_qwen25_n100' }
     '4' = @{ Smoke = 'rc_qwen25_caps_n200'; Cells = 'rc_qwen25_caps_n200', 'rc_qwen25_marker_n200', 'rc_mistral_caps_n200', 'rc_mistral_marker_n200' }
     '6' = @{ Smoke = 'sd_kivi_qwen25_musique_h4_n200'; Cells = 'sd_qwen25_musique_h2_n200', 'sd_kivi_qwen25_musique_h2_n200', 'sd_qwen25_musique_h4_n200', 'sd_kivi_qwen25_musique_h4_n200', 'sd_qwen25_musique_h3_n200', 'sd_kivi_qwen25_musique_h3_n200' }
