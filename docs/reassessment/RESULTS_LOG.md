@@ -21,6 +21,45 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-083 Wrong vs none with the shared content-matched donors: six local settings (CPU result) and pre-registration of the two cloud none arms
+
+**Why:** AC revision 1 asks for wrong vs none with unmodified, length-matched donors. Revision 2 asks for the same donors through cache and text. The b1 cells use one donor per question and hop, shared by both wrong arms, so pairing b1 wrong with the chain none arm answers both revisions with one set of donors.
+
+**Pairing check:**
+- b1 real equals chain real on every question in all six local settings: 0 differing correct flags on each.
+- The two cells run the same pipeline and settings apart from the content-matched streams.
+- So b1 wrong vs chain none is a paired, same-protocol comparison.
+- Script: `docs/reassessment/checks/wrong_vs_none_b1.py`, run on `LAKV_wt\matrix-runner\results\matrix`.
+
+**Part 1, local settings (CPU, saved rows, 19 Dec).** Exact McNemar; bootstrap with 10,000 resamples, seed 0.
+
+| Setting | n | b1 wrong (cache) vs none | b/c | p | Δ [95% CI] | wrong@text vs none Δ (p) | Chain-cell wrong vs none Δ (p) |
+|---|---|---|---|---|---|---|---|
+| Qwen2.5 HotpotQA | 286 | 16.8 vs 17.5 | 9/11 | 0.82 | −0.7 [−3.8, +2.4] | −0.7 (0.82) | −0.7 (0.80) |
+| Qwen2.5 2Wiki | 297 | 23.6 vs 21.2 | 21/14 | 0.31 | +2.4 [−1.3, +6.4] | +3.0 (0.18) | +3.4 (0.13) |
+| Mistral HotpotQA | 285 | 20.4 vs 21.1 | 7/9 | 0.80 | −0.7 [−3.5, +2.1] | −0.7 (0.80) | −0.7 (0.81) |
+| Mistral 2Wiki | 291 | 18.9 vs 18.6 | 23/22 | 1.0 | +0.3 [−4.1, +4.8] | 0.0 (1.0) | +3.1 (0.20) |
+| Qwen3-8B HotpotQA | 288 | 16.0 vs 18.8 | 4/12 | 0.077 | −2.8 [−5.6, −0.3] | −3.5 (0.031) | −3.5 (0.021) |
+| Qwen3-8B 2Wiki | 296 | 24.7 vs 24.3 | 14/13 | 1.0 | +0.3 [−3.0, +3.7] | 0.0 (1.0) | +2.7 (0.18) |
+
+- Both donor designs agree: the chain cell's independent per-hop donors, and the b1 shared donors.
+- On five of six settings, wrong ≈ none.
+- Qwen3-8B HotpotQA is the only setting with a small harm (−2.8 to −3.5). It is the same through cache and through text, so the cache does not amplify it.
+- No Holm: these are secondary comparisons, reported per setting.
+
+**Part 2, pre-registration (19 Dec, before any run).**
+- **Cells:** `none_llama31_hotpot` and `none_qwen25_14b_hotpot`, in `LAKV_wt\acl-next` at commit 0b488f1. Arms are `real` and `none`, with the same settings as the b1 cells apart from `content_matched` (dry run checked).
+- **Gate:** the new `real` arm must equal b1 `real` on every question. If it does not, the pairing is not exact: report the number of differing questions and do not use the comparison as paired.
+- **Test, per model:** b1 wrong (cache) vs none, and b1 wrong@text vs none. Exact McNemar and 95% bootstrap CI, no Holm (secondary, as above).
+- **Prediction:** |wrong − none| < 4 points on both models, with the 95% CI including 0 (65%). For the channels: the cache and text differences from none within 1.5 points of each other (85%).
+- **Cost:** two arms per model on Modal, about 1.5 h (Llama, L40S) and 2 h (14B, A100 80 GB). Mostly the real arm; `none` is short.
+
+**Paper status:**
+- Part 1 fills the wrong−none column of `tab:equiv` (§4).
+- Part 2 fills the two `\pending{R-083}` cells.
+
+---
+
 ## R-082 R-056 result (Modal): Llama-3.1-8B and Qwen2.5-14B. Cache = same-content text on both; right_aligned fixes fan-in on both
 
 **Run:** Modal (`scripts/modal_runner.py`). Llama-3.1-8B ran on an L40S on 13 Dec; Qwen2.5-14B ran on an A100 80 GB on 13–14 Dec. The volume is `lakv-vol`, under `/results/matrix/` and `/logs/run_condition/`. Nothing was analysed until 19 Dec. Local copy: `C:\Users\Student5\Projects\LAKV_backup\modal_20261213\`, together with the analysis scripts `analyze_modal.py` and `scan_modal_logs.py`. Settings follow R-056: untuned, `v2_neutral_c`, 512 tokens, HotpotQA questions 0–299.
@@ -56,11 +95,13 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
   - 14B: 7 in wrong and 7 in wrong@text, and 1 each in fan-in real, merge_concat and right_aligned.
   - Every other arm has 0.
 - Wrong arm, no donor within 5%: Llama 13 questions (all at hop 1); 14B 11 questions (10 at hop 1, 1 at hop 2). These are unscored, in both channels alike.
-- **Donor handling, checked in the audit logs:**
+- **Donor handling, checked in the audit logs (corrected later on 19 Dec):**
   - Donors are injected unmodified (`handling: shared_donor_record`), with no padding or cutting.
-  - At hop 1 the donor is within 5% in both channels.
-  - At hop 2 the cache donor/target ratio is 0.79–1.27, because the stream also holds the Verifier's own output generated over the wrong content.
-  - The paper's donor description must state this; the protocol v2 cells use the same design.
+  - The per-question `b1_donor` record shows that, at every hop, the donor's cache length and its text length are both within 5% of the real arm's at that hop.
+  - **This holds in every b1 cell on all five models:** donor/real ratio 0.950–1.050 at hop 2 as well.
+  - The audit-log field `len_ratio` (Llama 0.79–1.27 at hop 2) is a different quantity. It compares the donor with the cache it replaces *in the wrong run*, which holds the Verifier's own reply to the hop-1 donor. That reply's length varies, by 0.77–1.24× the real arm's on Llama and 0.84–1.19× on the other cells.
+  - So there is no drift in the donor. An earlier version of this entry said the donor drifts at hop 2; that was a misreading of `len_ratio`.
+  - The plain chain cells (wrong vs none; `unmodified_within_tolerance`) draw an independent donor per hop, matched within 5% of the cache it replaces.
 - `git_commit` is `unknown` on every row. Modal ran from a copy of the code without `.git`, so the code version must be taken from the runner, not the rows.
 
 **Interpretation:**

@@ -23,13 +23,27 @@ the relay.
 \textbf{real}: the true cache.
 \textbf{none}: no relayed cache; the receiver starts from its own prompt.
 \textbf{wrong}: the cache of a different question at the same hop, drawn from held-out questions and length-matched to
-within 5\% of the real cache, so no padding or truncation is needed.
+within 5\% of the real cache, so no padding or truncation is needed (donor handling is detailed below).
 \textbf{zeroed}: a cache of the real one's shape with every key and value set to zero.
 \textbf{masked}: the same slots as \textbf{zeroed}, hidden from attention by the attention mask.
 \textbf{text}: the previous agent's output as text (``message text'').
 \textbf{same-content text}: the receiver re-reads, as ordinary input tokens, exactly the token stream the cache holds
 (the earlier agents' prompts, passages and outputs). This last arm is the control for the comparison reviewers of
 relay papers most often question: whether a cache and a text message carry the same information.
+
+\paragraph{Donor handling.} Wrong-arm donors come from held-out questions (HotpotQA validation questions 300--399, which
+are never scored), run through the same pipeline with the real arm. A donor is injected \emph{unmodified}: it is never
+padded, truncated, re-positioned or otherwise edited, and the receiver's prompt follows it at the positions that follow
+the donor's own length. For each question and hop, a donor is eligible only if its cache length is within 5\% of the
+real cache at that hop; in the content-matched cells (\S\ref{sec:relay}) its re-encoded text length must also be within
+5\% of the real arm's, and one donor, drawn once with a seed fixed per question and hop, is shared by the wrong-cache and
+the wrong-text arm, so both channels carry the same wrong content. Matching is against the \emph{real} arm's lengths at
+every hop. At the final hop the donor therefore replaces a stream whose length can differ from the real one (in the wrong
+arm it holds the Verifier's own reply to the first donor; 0.77--1.24$\times$ the real length across our cells), while the
+donor itself stays within 5\% of the real cache (0.950--1.050 in every logged substitution, all models). Questions with no
+eligible donor at some hop (3--16 of 300 per cell) are left unscored in both wrong arms and reported as such; every wrong
+comparison is paired over the remaining questions. An earlier version of this work cut or zero-padded donors to the
+target length instead; \S\ref{sec:zero} shows why zero-padding is not neutral, and no result here uses that procedure.
 
 \paragraph{Protocol.} Every arm of a cell runs on the same questions with greedy decoding (repetition penalty 1.05,
 deterministic kernels), and every agent's prompt is checked to be true in every arm: no prompt asserts content that a
@@ -40,7 +54,11 @@ model. We report exact match (EM) and token F1; when an agent reaches its token 
 and a view counting such questions as wrong.
 
 \paragraph{Models and data.} Qwen2.5-7B-Instruct~\citep{qwen2p5_2024}, Mistral-7B-Instruct-v0.3~\citep{mistral7b2023}
-and Qwen3-8B~\citep{qwen3_2025} (non-thinking mode unless stated; \S\ref{sec:relay}) run every topology; the
+and Qwen3-8B~\citep{qwen3_2025} (non-thinking mode unless stated; \S\ref{sec:relay}) run every topology. To test
+generality across family and scale, Llama-3.1-8B-Instruct~\citep{llama3_2024} and Qwen2.5-14B-Instruct~\citep{qwen2p5_2024}
+run the content-matched chain and the fan-in merge. These two were \emph{not} tuned: both use one setting fixed before
+any run (the Qwen2.5 template, a 512-token budget for every agent), so their accuracy levels are not comparable with the
+tuned models' and only their paired, within-model differences are interpreted. The
 mechanism study in \S\ref{sec:zero} adds \pending{12} models from 1.2B to 8B parameters. Questions come from the
 HotpotQA distractor setting~\citep{hotpotqa2018} (validation questions 0--299), 2WikiMultihopQA~\citep{twowiki2020} and,
 as a harder check, MuSiQue~\citep{musique2022}.

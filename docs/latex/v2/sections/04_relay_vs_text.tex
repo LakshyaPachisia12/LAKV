@@ -1,23 +1,35 @@
-% Draft 7 Dec 2026. Sources: RESULTS_LOG R-009 (chain cells), R-011/R-015 (content-matched), R-019 A2/A3 (TOST, Pareto),
-% R-014 (512-token control), R-021 (thinking). All n=300 unless stated.
+% Draft 7 Dec 2026; revised 19 Dec 2026 for the AC's two revisions. Sources: RESULTS_LOG R-009 (chain cells),
+% R-011/R-015/R-033/R-034 (content-matched), R-082 (Llama-3.1-8B, Qwen2.5-14B), R-019 A2/A3 (TOST, Pareto),
+% R-014 (512-token control), R-021 (thinking). Wrong-vs-none column: b1 wrong arm vs chain none arm on the same questions
+% (b1 real == chain real on every question in all six local settings; docs/reassessment/checks/wrong_vs_none_b1.py).
+% Donor lengths: docs/reassessment/checks/donor_vs_real_length_hop2.py. All n=300.
 \section{Relayed Caches Carry the Content}
 \label{sec:relay}
 
 \paragraph{The receiver uses the relayed content.} In the chain, the real cache lifts accuracy far above no cache on
 every model: 56.7\% vs 18.3\% (Qwen2.5), 49.3\% vs 21.7\% (Mistral) and 60.7\% vs 20.3\% (Qwen3-8B) on HotpotQA, and
-45.0\% vs 21.0\% on 2WikiMultihopQA (Qwen2.5). A length-matched cache from another question does no better than no cache
-(16.9\% and 20.2\% on Qwen2.5 and Mistral; wrong vs none $p=0.80, 0.81$). So the gain comes from the specific relayed
-content, not from having a cache of the right shape.\footnote{An earlier version of this work reported a wrong cache
-\emph{below} no cache. That gap came from zero-padding donor caches to the target length, the effect analysed in
-\S\ref{sec:zero}; with length-matched donors it disappears.}
+45.0\% vs 21.0\% on 2WikiMultihopQA (Qwen2.5). An unmodified, length-matched cache from another question (donor handling
+in \S\ref{sec:setup}) does no better than no cache: on five of the six tuned settings wrong and none are within
+$-0.7$ to $+2.4$ points with every 95\% interval spanning zero (Table~\ref{tab:equiv}, last column). The exception is
+Qwen3-8B on HotpotQA, where the wrong cache is 2.8 points below none ($-5.6$ to $-0.3$; $p=0.077$) and the same wrong
+content as text is 3.5 points below ($p=0.031$): the small harm is the same through either channel, so the cache does not
+amplify it. So the gain comes from the specific relayed content, not from having a cache of the right
+shape.\footnote{An earlier version of this work reported a wrong cache \emph{below} no cache by 23--30 points. That gap
+came from cutting or zero-padding donor caches to the target length, the effect analysed in \S\ref{sec:zero}; with
+unmodified, length-matched donors it disappears.} \pending{Llama-3.1-8B and Qwen2.5-14B: none arm running (R-083).}
 
-\paragraph{Cache and text are equivalent when they carry the same content.} Against the same-content text arm, the
-cache is equivalent within the $\pm$5-point margin on all six settings, and every 90\% interval lies inside $\pm$2
-points (Table~\ref{tab:equiv}). A wrong cache and the same wrong content as text are likewise indistinguishable. The
-receiver gives the same final answer in about 96\% of questions, while re-reading 13--22$\times$ fewer tokens
+\paragraph{Cache and text are equivalent when they carry the same content, right or wrong.} Table~\ref{tab:equiv}
+crosses content (real, wrong) with channel (cache, same-content text), with the same donor in both wrong arms. With real
+content the cache is equivalent to text within the $\pm$5-point margin on all eight settings (five models, two
+datasets): every 90\% interval lies inside $\pm$2 points on the six tuned settings and inside $[-1.3, +4.0]$ on the two
+untuned models. With wrong content the two channels disagree on at most 2 of 285--297 questions in every setting.
+Real beats wrong by about 20--46 points through either channel, and by nearly the same amount in both (the two
+channels' gaps differ by at most 2.7 points). On the tuned settings the receiver gives the same
+final answer in about 96\% of questions, while re-reading 13--22$\times$ fewer tokens
 (Figure~\ref{fig:pareto}): with the cache, the receiver's prefill is its own prompt (177--228 tokens); with the same
-content as text it is the whole stream (3{,}043--3{,}963 tokens). \todo{equivalence margin fixed after the first four cells;
-the Mistral 2Wiki cell (margin fixed before it ran) is equivalent too (Table~\ref{tab:equiv}); Qwen3-8B 2Wiki is equivalent too.}
+content as text it is the whole stream (3{,}043--3{,}963 tokens). The equivalence margin was fixed after the first
+four cells had run; the four cells run after it (Mistral and Qwen3-8B on 2Wiki, Llama-3.1-8B, Qwen2.5-14B) are the
+confirmatory test, and all four pass.
 
 \paragraph{The usual text baseline drops evidence.} The common comparison relays the previous agent's \emph{message}.
 That arm trails the cache by 2.3--7.6 points (52.7 vs 56.7, Qwen2.5; 41.7 vs 49.3, Mistral; 54.0 vs 60.7, Qwen3-8B), but
@@ -32,21 +44,31 @@ unchanged (Appendix~\ref{app:budget}). With Qwen3-8B's thinking mode on, the rea
 39 points (67\% vs 28\%, $n=100$), against 44 points with thinking off on the same questions. On MuSiQue, a harder
 benchmark, the cache still beats no cache (\pending{n=300}).
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering\small
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lccc@{}}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lcccccccc@{}}
 \toprule
-Setting & Cache & Same-content text & Diff.\ [90\% CI] \\
+& \multicolumn{3}{c}{Real content} & \multicolumn{3}{c}{Wrong content (same donor)} & & \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Setting & Cache & Text & Diff.\ [90\% CI] & Cache & Text & Disc. & None & Wrong$-$none [95\% CI] \\
 \midrule
-Qwen2.5 HotpotQA & 56.7 & 56.3 & $+0.3$ [$-0.7$, $+1.3$] \\
-Qwen2.5 2Wiki & 45.0 & 45.3 & $-0.3$ [$-0.7$, $0.0$] \\
-Mistral HotpotQA & 49.3 & 49.3 & $0.0$ [$-0.7$, $+1.0$] \\
-Qwen3-8B HotpotQA & 60.7 & 60.0 & $+0.7$ [$0.0$, $+1.7$] \\
-Mistral 2Wiki & 39.3 & 39.7 & $-0.3$ [$-1.0$, $+0.3$] \\
-Qwen3-8B 2Wiki & 57.7 & 57.0 & $+0.7$ [$0.0$, $+1.3$] \\
+Qwen2.5-7B HotpotQA & 56.7 & 56.3 & $+0.3$ [$-0.7$, $+1.3$] & 16.8 & 16.8 & 0/0 & 17.5 & $-0.7$ [$-3.8$, $+2.4$] \\
+Qwen2.5-7B 2Wiki & 45.0 & 45.3 & $-0.3$ [$-0.7$, $0.0$] & 23.6 & 24.2 & 0/2 & 21.2 & $+2.4$ [$-1.3$, $+6.4$] \\
+Mistral-7B HotpotQA & 49.3 & 49.3 & $0.0$ [$-0.7$, $+1.0$] & 20.4 & 20.4 & 0/0 & 21.1 & $-0.7$ [$-3.5$, $+2.1$] \\
+Mistral-7B 2Wiki & 39.3 & 39.7 & $-0.3$ [$-1.0$, $+0.3$] & 18.9 & 18.6 & 1/0 & 18.6 & $+0.3$ [$-4.1$, $+4.8$] \\
+Qwen3-8B HotpotQA & 60.7 & 60.0 & $+0.7$ [$0.0$, $+1.7$] & 16.0 & 15.3 & 2/0 & 18.8 & $-2.8$ [$-5.6$, $-0.3$] \\
+Qwen3-8B 2Wiki & 57.7 & 57.0 & $+0.7$ [$0.0$, $+1.3$] & 24.7 & 24.3 & 1/0 & 24.3 & $+0.3$ [$-3.0$, $+3.7$] \\
+\midrule
+Llama-3.1-8B$^\dagger$ HotpotQA & 57.7 & 55.7 & $+2.0$ [$0.0$, $+4.0$] & 10.8 & 11.5 & 0/2 & \pending{R-083} & \pending{R-083} \\
+Qwen2.5-14B$^\dagger$ HotpotQA & 60.0 & 60.3 & $-0.3$ [$-1.3$, $+0.7$] & 20.8 & 21.1 & 0/1 & \pending{R-083} & \pending{R-083} \\
 \bottomrule
 \end{tabular}
-\caption{Exact match (\%), $n=300$, chain. Two one-sided tests with a $\pm$5-point margin: equivalent in every row.}
+\caption{Content $\times$ channel in the chain: exact match (\%), $n=300$ questions per setting; receivers never see the
+passages. Real: cache vs the same token stream re-read as text; two one-sided tests with a $\pm$5-point margin
+(90\% CI): equivalent in every row. Wrong: one unmodified donor per question and hop, length-matched within 5\% in both
+channels and shared by the cache and text arms; scored on the 285--297 questions with an eligible donor. Disc.: questions
+right only through the cache / only through text. None and wrong$-$none are on the same questions, paired (wrong cache vs
+no relay). $^\dagger$Untuned (one setting fixed before any run); compare within the row only.}
 \label{tab:equiv}
-\end{table}
+\end{table*}

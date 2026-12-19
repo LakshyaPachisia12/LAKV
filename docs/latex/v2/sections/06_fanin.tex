@@ -37,6 +37,32 @@ probe agrees for concatenation (mass 0.22 on the earlier block vs 0.31 on the la
 Qwen3-8B shows the same loss and the same fix ($n=300$): concatenation 46.3\%, right-aligned 58.0\% (45 vs 10
   discordant, $p=2	imes10^{-6}$), same-content text 56.3\%; right-aligned is indistinguishable from text (+1.7, $p=0.56$).
   QK-norm does not protect against this loss, which is a positions effect, not a zero-fill effect.
+The loss and the fix also hold on a second family and at twice the scale (Table~\ref{tab:fanin}; both models untuned,
+pre-registered): right alignment beats concatenation by 9.7 points on Llama-3.1-8B (42 vs 13 discordant, $p=1\times10^{-4}$)
+and by 10.7 on Qwen2.5-14B (49 vs 17, $p=1\times10^{-4}$; Holm over the two models $p=2\times10^{-4}$). At 14B the loss
+against text is as large as at 7B (41.3 vs 56.3), and right alignment recovers most but not all of it (52.0;
+$-4.3$ [$-9.3$, $+0.3$] against text), while re-encoding reaches text (55.7 vs 56.3, $p=0.86$) at text's prefill cost.
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & Concat & Right-al. & Re-enc. & Text & RA$-$concat \\
+\midrule
+Qwen2.5-7B & 35.3 & 48.7 & 49.0 & 48.7 & $+13.3$ \\
+Mistral-7B & 28.7 & 34.0 & 31.3 & 30.7 & $+5.3$ \\
+Qwen3-8B & 46.3 & 58.0 & 57.3 & 56.3 & $+11.7$ \\
+Llama-3.1-8B$^\dagger$ & 42.0 & 51.7 & 51.0 & 47.0 & $+9.7$ \\
+Qwen2.5-14B$^\dagger$ & 41.3 & 52.0 & 55.7 & 56.3 & $+10.7$ \\
+\bottomrule
+\end{tabular}
+\caption{Two-child fan-in, HotpotQA, exact match (\%), $n=300$. Concat: the children's caches concatenated (the default);
+right-al.: each child re-rotated so that it ends just before the aggregator; re-enc.: concat plus the children's outputs
+re-encoded after it; text: the children's outputs as text. The merge arms replay the same saved children, so all columns
+are paired. $^\dagger$Untuned; compare within the row.}
+\label{tab:fanin}
+\end{table}
 
 \paragraph{Relation to parallel encoding.} Position reuse for independently encoded contexts is established~\citep{pcw2023,ape2025}; Parallel-Synthesis aligns agents' caches at a shared start and then needs a trained mapper. Our
 contribution here is the diagnosis in agent fan-in with generated reasoning (which block is lost, that the loss is

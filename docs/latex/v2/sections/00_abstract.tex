@@ -2,7 +2,8 @@
 Multi-agent LLM systems increasingly pass key--value (KV) caches instead of text, but audits disagree on whether
 relayed caches are read and why they sometimes fail. We study a three-agent chain, a two-child fan-in and model-driven
 delegation on multi-hop QA with paired causal audits. With a content-matched text control, a relayed cache gives the
-same answers as text (within $\pm$2 points on four settings) while the receiver re-reads 13--22$\times$ fewer tokens.
+same answers as text, with right and with wrong content alike (equivalent on eight settings across five models from
+7B to 14B), while the receiver re-reads 13--22$\times$ fewer tokens; an unmodified wrong cache is no better than none.
 Zero-filling missing cache entries, the usual ``no information'' control, is not neutral: it scales each attention
 head's output by $Z/(Z+m)$, so its harm is set by where 0 falls among the head's logits. Across 15 models from 1.2B to 8B, the attention zeroed slots will take is predicted
 from the intact model's own logits (exact at the first layer, $\rho=0.99$ overall), and models without QK-norm give them

@@ -7,6 +7,28 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-19 (evening): paper revised for the AC's two revisions; donor drift claim corrected; R-083 pre-registered
+
+**Correction.** I had told the user that wrong-arm donors "drift up to ±27% at hop 2". That was wrong.
+- The logged `len_ratio` compares the donor with the cache it replaces *in the wrong run*, which holds the Verifier's own reply.
+- Against the real arm's length, every donor at every hop is within 0.950–1.050, in all eight b1 cells and all five models (`checks/donor_vs_real_length_hop2.py`).
+- The R-082 entry is corrected. The paper says this precisely: what drifts is the replaced stream, not the donor.
+
+**Paper (`docs/latex/v2`).** Edits made in this pass:
+- §3: a new "Donor handling" paragraph; Llama-3.1-8B and Qwen2.5-14B added as untuned models.
+- §4: `tab:equiv` is now a table\* with content × channel and wrong−none for eight settings. The text is rewritten.
+- §6: a new fan-in table (`tab:fanin`) for five models.
+- Limitations: models and donors.
+- Abstract: one sentence.
+- Bib: Llama 3.
+- `REVISION_NOTE.md`: drafted. Its two placeholders wait for R-083.
+
+**Wrong vs none, unified (R-083 part 1).** b1 wrong vs chain none on the six local settings agrees with the chain-cell wrong. Llama and 14B have no none arm, so two cells were added (acl-next 0b488f1) and pre-registered as R-083 part 2. They run on Modal.
+
+**Queue (`run_followups2.ps1`).** It is still not launched. Nothing in it is needed for the AC's two revisions. It is fan-in robustness (R-077 to R-081) and the KIVI value fix (R-078).
+
+---
+
 ## 2026-12-19 (later): Modal cells found finished but unanalysed (R-082)
 
 The four R-056 cells finished on Modal on 13–14 Dec, but no one had pulled them. I downloaded the results and logs, read-only, into `LAKV_backup\modal_20261213`, and analysed them as R-082.
