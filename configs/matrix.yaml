@@ -224,6 +224,10 @@ cells:
   # match their donors to its logged stream lengths.
   - {id: b1_gsm8k_qwen25_n300, tier: 4, model: qwen25, layout: chain, dataset: gsm8k, n: 300, optional: true, arms: [real, real@text, wrong, wrong@text], est_hours: 4.5, overrides: {content_matched: true, max_new_tokens: 512}}
   - {id: b1_gsm8k_qwen3_8b_n300, tier: 4, model: qwen3_8b, layout: chain, dataset: gsm8k, n: 300, optional: true, arms: [real, real@text, wrong, wrong@text], est_hours: 4.5, overrides: {content_matched: true, max_new_tokens: 512}}
+  # R-089: a non-Qwen family on GSM8K (Mistral, local 4090). Frozen Mistral template; 512 tokens as in every GSM8K cell
+  # (its frozen 128 would cut most worked solutions). Smoke first on questions 400-409, as for Qwen2.5.
+  - {id: wavec_smoke_b1_gsm8k_mistral, tier: 4, model: mistral, layout: chain, dataset: gsm8k, n: 10, qid_range: [400, 409], optional: true, arms: [real, real@text], est_hours: 0.1, overrides: {content_matched: true, max_new_tokens: 512}}
+  - {id: b1_gsm8k_mistral_n300, tier: 4, model: mistral, layout: chain, dataset: gsm8k, n: 300, optional: true, arms: [real, real@text, wrong, wrong@text], est_hours: 12, overrides: {content_matched: true, max_new_tokens: 512}}
   - {id: b1_mmlupro_qwen25_n300, tier: 4, model: qwen25, layout: chain, dataset: mmlupro, n: 300, optional: true, arms: [real, real@text, wrong, wrong@text], est_hours: 4.5, overrides: {content_matched: true, max_new_tokens: 512}}
   - {id: b1_mmlupro_qwen3_8b_n300, tier: 4, model: qwen3_8b, layout: chain, dataset: mmlupro, n: 300, optional: true, arms: [real, real@text, wrong, wrong@text], est_hours: 4.5, overrides: {content_matched: true, max_new_tokens: 512}}
   # C1 zero-key check on GSM8K: the same 100 questions with the cache intact, with its last 10% zero-filled, and with

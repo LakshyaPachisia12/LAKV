@@ -1,6 +1,7 @@
 """Checks used by scripts/run_acl_wave_c.ps1 (RESULTS_LOG.md R-065). CPU only, no model. Exit code 0 = every check passed.
 
   python scripts/verify_wave_c.py smoke            after the five 10-question smoke cells (the fail-fast gate)
+  python scripts/verify_wave_c.py smoke1 <cell_id> the same checks for one smoke cell (R-089 Mistral GSM8K)
   python scripts/verify_wave_c.py cell <cell_id>   after a full cell: every arm holds the cell's questions
 
 A "wrong" arm may leave a question unscored when no donor is within 5% of the real stream length in both channels; the
@@ -26,7 +27,7 @@ SMOKE_CELLS = ("wavec_smoke_b1_gsm8k_qwen25", "wavec_smoke_zeroed_gsm8k_qwen25",
 MIN_PARSED = 0.8        # share of intact-arm outputs the scorer could read an answer from
 MAX_LIMIT_RATE = 0.5    # share of questions where any agent used all 512 tokens
 # Far below any plausible accuracy: these catch a broken prompt or parser, not a weak model.
-MIN_CORRECT = {"wavec_smoke_b1_gsm8k_qwen25": 3, "wavec_smoke_b1_mmlupro_qwen25": 2}
+MIN_CORRECT = {"wavec_smoke_b1_gsm8k_qwen25": 3, "wavec_smoke_b1_mmlupro_qwen25": 2, "wavec_smoke_b1_gsm8k_mistral": 2}
 
 failures = []
 
@@ -134,8 +135,8 @@ def smoke_fanin(cell, logs):
     check(not wrong, f"merge_right_aligned: every merge log lists 2 right-aligned children  {wrong[:5]}")
 
 
-def smoke(root=ROOT):
-    for cell_id in SMOKE_CELLS:
+def smoke(root=ROOT, cells=SMOKE_CELLS):
+    for cell_id in cells:
         verify_cell(cell_id, root, smoke=True)
         cell, model_name = load_cell(cell_id)
         qids = expected_qids(cell, cell["n"])
@@ -158,10 +159,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("smoke")
+    sub.add_parser("smoke1").add_argument("cell_id")   # the smoke checks for one smoke cell (R-089)
     sub.add_parser("cell").add_argument("cell_id")
     args = ap.parse_args()
     if args.cmd == "smoke":
         smoke()
+    elif args.cmd == "smoke1":
+        smoke(cells=(args.cell_id,))
     else:
         verify_cell(args.cell_id)
     print("\nRESULT: " + ("ALL CHECKS PASSED" if not failures else f"{len(failures)} CHECK(S) FAILED"))
