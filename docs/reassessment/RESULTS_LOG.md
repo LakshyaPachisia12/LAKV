@@ -21,6 +21,81 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-095 Pre-registration (Experiment 2, novelty wave): why a zero key takes attention (A, logit distribution, 3 models) and whether an independent QK-norm family is protected (B, OLMo-2-7B)
+
+**Status: pre-registered 2026-12-19, before any run of either part.** Branch `exp/novelty-wave` (worktree `LAKV_wt\novelty-wave`), code commit 9152588. Nothing here has produced a number yet.
+
+**Part A. Where does a zero key sit among the real keys' logits? (local 4090, n = 20, HotpotQA questions 0-19).**
+- `attention_mass.py` now also records, per layer and head, the share of the real cache keys whose logit q·k/√d is below 0 (a zero key out-scores them) and the pooled 1/5/25/50/75/95/99% points of those logits. Runs: intact with `--logits` and zeroed, both with the last **10%** of the sender cache (R-023 and R-024 used 20%; 10% matches the accuracy experiments R-032 and R-088). Models: Qwen2.5-7B, Mistral-7B, Qwen3-8B. Queue: `scripts/run_exp2a.ps1`; analysis `scripts/analyze_exp2a.py`.
+- **P1 (order).** Mean attention mass on the zeroed slots is ordered Mistral-7B > Qwen2.5-7B > Qwen3-8B. Prediction 85% (the order at 20% in R-023 was 0.587 / 0.479 / 0.016).
+- **P2 (mechanism).** Over the (model, layer) points, the Spearman correlation between the share of real logits below 0 and the measured zeroed mass is above 0.5. Prediction 60%. If it fails, the formula-based prediction of R-023 still stands; only the claim that "where 0 sits in the logit distribution" is a usable summary falls.
+- **P3 (replication).** The formula prediction m/(m+Z_kept) from the intact run is within 0.05 of the measured zeroed mass averaged over layers, on all three models (R-023: within 0.06 at 20%). Prediction 75%.
+- **Reading rules.** P1 and P2 are descriptive at n = 20 questions, 3 models: report the numbers and the per-model correlations, no p-values. A model with fewer than 20 questions scored is reported as such. Pooling layers across models for P2 is stated as a pooled correlation, not independent samples.
+- **Does not show:** that attention on zeros causes the accuracy loss (R-032, R-088 do that with masking); anything about other fractions.
+
+**Part B. An independent QK-norm family: OLMo-2-1124-7B-Instruct (Modal L40S, n = 100, questions 0-99).**
+- OLMo-2 has QK-norm and no Qwen lineage, which answers "the QK-norm result rests on Qwen3". Its context limit is 4,096 tokens. R-024 measured it at 0.84x zero capture at 20% (6% of heads where zeros win), so the zero-capture side predicts little damage.
+- **Cells** (`configs/matrix.yaml`, model `olmo2`, frozen settings inherited from Llama: `v2_neutral_c`, 512 tokens, not tuned): `zk_intact_olmo2_n100` (arms real, none), `zk_zeroed10_olmo2_n100`, `zk_masked10_olmo2_n100`. Launch with `scripts\launch_modal_smoke_then_full.ps1` from `LAKV_wt\novelty-wave` (the Modal image is built from the folder you launch from).
+- **Validity (fixed now).** (1) The intact `real` arm must beat `none` by at least 10 points, otherwise the model does not use the cache and the zero-key comparison cannot say anything: the cell is reported as uninformative. (2) Questions whose three hops together exceed 4,096 tokens are counted from the logs; if more than 5 are in any arm, every comparison is also reported without them. (3) Token-limit hits and repetition loops are counted per arm and reported.
+- **Primary:** masked10 vs zeroed10, exact McNemar, with the 95% CI and the TOST at ±5 (90% CI). Secondary: zeroed10 vs none; masked10 vs intact.
+- **Reading rule.**
+  - **QK-norm protects (replicates R-032 on a new family):** zeroed10 − masked10 within ±5 points and McNemar p > 0.05, and zeroed10 not below none by more than 5.
+  - **Not protected (as on Llama and 14B, R-092):** masked10 above zeroed10 by 10 points or more with p < 0.05.
+  - **Inconclusive:** anything else. At n = 100 equivalence at ±5 needs very few discordant pairs, so "inconclusive" is a likely outcome and will be reported as such.
+- **Predictions.** Protected 55%, not protected 25%, inconclusive 20%. Masked10 within 5 of intact 80%. Validity (1) met 90%.
+- **Cost:** about 1.8 GPU hours on an L40S plus the 10-question smoke and the first model download (about 15 GB), roughly $5 at about $2 an hour (check the dashboard; I did not confirm today's rate).
+- **Does not show:** tuned accuracy (the model is untuned); other QK-norm families; thinking mode.
+
+**Paper use:** Part A fills the mechanism paragraph of §5; Part B adds a row to the zero-key table. Neither changes a result already in the paper.
+
+---
+
+## R-094 Pre-registration (Experiment 1, novelty wave): where does the K >= 3 fan-in loss come from? An additive decomposition on Qwen2.5-7B and Qwen3-8B
+
+**Status: pre-registered 2026-12-19, before any run.** Branch `exp/novelty-wave`, code commit 9152588 (merged `acl-next`, `acl-wave-c` and `acl-main-upgrades`; full CPU suite 2,391 passed). Queue `scripts/run_exp1.ps1`; checks `scripts/verify_exp1.py`; analysis `scripts/analyze_exp1.py`.
+
+**Question.** R-087: at K = 4 the same tokens read jointly as text beat the best cache merge (right_aligned) by +10.8 (Qwen2.5) and +13.5 (Qwen3-8B), while at K = 2 they are equal. Which part of "reading jointly" is missing from separately built caches: the children attending to each other (context), the K separate attention sinks, or positions?
+
+**Design (all on replayed, saved children; nothing is generated again except K = 3, questions 100-199).**
+- Questions 0-199; Qwen2.5-7B and Qwen3-8B; K = 2, 3, 4; n = 200 per cell. The children are the saved real-arm children of R-081's cells (`scripts/import_exp1_children.py`); K = 3 has only 0-99 saved, so `x1_real_k3_*` generates 100-199 first.
+- Every arm reads the same stream as `fanin_text_ids` (each child's prompt, output and stop token, then the aggregator prompt). New arms (`lakv/fanin_joint.py`) read it in ONE forward pass with a chosen mask and positions:
+  - `fanin_joint_concat`: block-diagonal mask (a child sees only itself), contiguous positions. This is exactly what `merge_concat` holds.
+  - `fanin_joint_ra`: block-diagonal, right-aligned positions. This is exactly what `merge_right_aligned` holds.
+  - `fanin_joint_sink4`: block-diagonal, contiguous, every later child may also attend to the stream's first 4 slots (one shared sink, no other cross-child content).
+  - `fanin_joint_ctx`: full causal mask, contiguous positions. Must reproduce `fanin_text_ids` (a gate of the new code path).
+  - `fanin_joint_ra_ctx`: full causal mask, right-aligned positions (diagnostic: cross-child context under the merge's positions).
+  - `merge_right_aligned_nosink1`, `_nosink4`: the right-aligned cache merge with the first 1 or 4 slots of children 2..K hidden from the aggregator (arm B of the request). `fanin_joint_ra_nosink4` is the same computation by the joint route and serves as a cross-check.
+  - Existing arms rerun in the same cell on the same children: `merge_concat`, `merge_right_aligned`, `fanin_text_ids`.
+- **Adaptation of the request:** neither model has a BOS token. The "sink / BOS" tokens are each child's first chat-template tokens, so the arms share or hide the first 1 or 4 slots of each child. This is stated in the paper, not hidden.
+- **Why two paths.** The gap text_ids − right_aligned is split into steps, and the split depends on the order of the factors. Path X goes context → sink sharing → positions → gate; path Y goes positions (with context) → context (under right-aligned positions) → gate. Each path sums exactly to the gap (CPU-tested). Context is called the cause only if it is large on both.
+
+**Gates (fixed now; a failed gate means the decomposition is not read for that cell).**
+1. `merge_concat` equals the imported real arm on every question (the R-081 replay gate).
+2. The aggregator's generated tokens are identical on at least 97% of questions for `fanin_joint_concat` vs `merge_concat`, `fanin_joint_ra` vs `merge_right_aligned`, `fanin_joint_ra_nosink4` vs `merge_right_aligned_nosink4`, and `fanin_joint_ctx` vs `fanin_text_ids`. (The joint pass and the rebuilt caches differ in kernel and batch shape, so bf16 can flip near-ties; 97% is my judgement of what is tolerable. At 90-97% I will report the decomposition as exploratory with the agreement stated, not rerun with other settings.)
+3. The 10-question smoke (Qwen2.5 K = 4, questions 0-9) needs 9 of 10 identical tokens on each pair and every arm scored.
+4. CPU tests (24 in `test_fanin_joint.py`) already show these equalities hold on a tiny model to 1e-4 in the logits, while full causal attention differs from `merge_concat` by 9e-4 on the same fixture (so the gate can fail).
+
+**Primary (per model, K = 4):** the context step on each path, exact McNemar on the paired questions, Holm over the four tests (2 models × 2 paths). **Reading rule per model at K = 4**, implemented in `analyze_exp1.py::classify`:
+- *gap not reproduced:* text_ids − right_aligned below 5 points or its 95% CI includes 0.
+- *context-bound:* the context step carries at least 60% of the gap with its 95% CI above 0, on both paths, and the sink-stripped merge (nosink4) does not recover half of the gap.
+- *sink-bound:* nosink4 recovers at least half of the gap with its 95% CI above 0, and context is not context-bound.
+- *mixed:* anything else.
+**Secondary (descriptive, no correction):** K = 2 and K = 3 steps; nosink1 vs nosink4; the share of each step; `fanin_joint_sink4` vs `fanin_joint_concat`.
+
+**Predictions (written before any run).**
+- Gates pass on all six cells: 80%.
+- Gap reproduced at K = 4 on both models: 80% (R-087: +10.8 and +13.5 at n = 400; n = 200 loses power).
+- K = 2: text_ids within ±5 points of right_aligned on both models: 80%.
+- Reading, both models agreeing: context-bound 40%, mixed 35%, sink-bound 10%, gap not reproduced 15%.
+- I expect the positions step on path X to be strongly negative (right-aligned is far better than contiguous concat, R-081), which is exactly why path Y exists.
+
+**Cost.** About 6 hours on the 4090 (K = 2 about 0.5 h, K = 3 about 1.0 h, K = 4 about 1.5 h per model, plus about 0.8 h for the K = 3 children), estimated from the text-ids run times of R-087; the new arms use an explicit mask, so the speed may differ. Queue waits for R-089 to exit.
+
+**Limits.** One dataset; HotpotQA question 27 and similar two-child questions run with fewer children (the loader handles them, R-079). The block-diagonal arms are exact only in exact arithmetic. Right-aligned positions with full attention (`ra_ctx`) lets a child read keys at later positions; it is a diagnostic, not a system.
+**Paper use:** §6 K-scaling paragraph: whether the K ≥ 3 loss is lost context or something cheaper to fix.
+
+---
+
 ## R-093 R-090 timing rerun: not citable by its own criteria; the slow text hops coincide with reserved memory above the card's 24 GB
 
 **Run:** `acl-next` 40a9d36, `timing_control.py --n 30 --free_between`, Qwen2.5-7B (done 10:09) and Mistral-7B (done 10:22), 19 Dec. Files `results/timing/*_n30_free.*`.

@@ -7,6 +7,28 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-19 (afternoon): "Mechanistic & Novelty Expansion" wave started; Experiments 1 and 2 built and pre-registered (R-094, R-095)
+
+**This supersedes the 12:35 decision** ("R-089 is the last experiment; after it, all GPU and Modal work freezes"). The user launched the wave explicitly, with about $130 of Modal credit under a $200 cap and a limit of $100 new spend. The manuscript freeze date in the paper plan is separate and still stands; whatever lands after it needs a decision from the user.
+
+**Setup.** Branch `exp/novelty-wave` (worktree `LAKV_wt\novelty-wave`), cut from `acl-next` as asked. `acl-next` alone lacked the R-081 / KIVI / Wave C code, so I merged `exp/acl-wave-c` and `exp/acl-main-upgrades` into it (6 conflict hunks, all "both sides added", resolved as unions; 2,332 tests passed before my changes, 2,391 after). R-089 and the Modal 14B job were not touched; nothing was launched.
+
+**Built and tested (CPU only):**
+- **Exp 1:** `lakv/fanin_joint.py` (block-diagonal / shared-sink / hidden-sink / full-context masks and positions), 7 joint arms and 2 sink-stripped cache merges, importer for the saved children, verify and analysis scripts, queue `run_exp1.ps1`. Cells `x1_*`.
+- **Exp 2A:** logit-distribution capture in `attention_mass.py`, `analyze_exp2a.py`, queue `run_exp2a.ps1`.
+- **Exp 2B:** OLMo-2-7B-Instruct registered (matrix model, frozen settings, Modal L40S), three cells; span-mask hooks tested on OLMo-2's own attention class.
+
+**Three things I got wrong first and fixed (so the next reader knows what the checks are for):**
+1. **A gate with no power.** My first gate compared logits at 1e-3, but on the tiny test model cross-child attention moves the last logit by only 5e-5, so the gate would have passed with the wrong mask. I scaled the Q/K weights so attention is peaky (9e-4 gap against 2e-6 for the gates) and tightened the tolerance to 1e-4. A test now asserts that full causal attention fails the gate.
+2. **A vacuous dry run.** My first batch of Experiment 1 cells landed after `grids:` in the YAML, so `run_matrix --cell` said "no cells match" and my `grep -c "NOT IMPLEMENTED"` counted 0 as success. Moved them into `cells:`; the dry run now fails loudly if a cell is missing.
+3. **A path-dependent decomposition.** The first decomposition went through `merge_concat`, which is 13 points worse than right-aligned at K = 2, so the "positions" step would have been strongly negative and the "context" share inflated. Added a second path (positions first) and the rule that context must dominate on both.
+
+**Open items for the user:** none block the launch. R-089 is the only thing the 4090 is doing (real 300/300, real@text 50/300, wrong and wrong@text still to run at my last check), so Experiment 1 and 2A wait for it.
+
+**Not built yet (designs only):** Experiments 3 to 6. Each gets its own pre-registration when its code is built and tested.
+
+---
+
 ## 2026-12-19 (12:35): 14B none arm done; paper and revision note updated; freeze after R-089
 
 - **R-091 final:** Qwen2.5-14B wrong − none is +0.3 [−2.4, +3.1], so the prediction is met there. Six of eight settings are null; Llama (−7.7) and Qwen3-8B HotpotQA (−2.8) show a harm that text shows equally.
