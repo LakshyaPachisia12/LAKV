@@ -277,7 +277,7 @@ def test_the_registered_fanin_and_zero_key_cells(model):
 def test_every_wave_c_arm_can_run_with_the_frozen_settings():
     chosen = [c for c in cells().values() if c["id"].startswith(("wavec_", "b1_gsm8k", "b1_mmlupro", "c1_gsm8k",
                                                                  "p2_fanin_mmlupro"))]
-    assert len(chosen) == 5 + 4 + 6 + 2 + 2   # + R-089's Mistral GSM8K smoke and full cell
+    assert len(chosen) == 5 + 4 + 6 + 2 + 2 + 2   # + R-089 Mistral GSM8K smoke and full cell + R-099 Llama GSM8K and MMLU-Pro cells
     for cell in chosen:
         model_name = matrix()["models"][cell["model"]]["name"]
         for arm in cell["arms"]:

@@ -36,8 +36,13 @@ CACHE_ARM_SUFFIX = {
 
 DELEGATION_LAYOUTS = ("delegation", "delegation_v2")   # delegation_v2: docs/rlm_v2_plan.md
 
+# Novelty wave (RESULTS_LOG R-096 to R-099), chain layout only: sender_tokens / sender_task (Exp 3), sender_system
+# (Exp 4), band / band_op (Exp 5), depth / compression (Exp 6). See lakv/novelty_arms.py.
+NOVELTY_KEYS = ("sender_tokens", "sender_task", "sender_system", "band", "band_op", "depth", "compression")
 KNOWN_KEYS = {"model", "dataset", "layout", "relay", "arm", "prompt_template", "max_new_tokens", "few_shot",
-              "thinking", "content_matched", "frac_zeroed", "mask_damaged", "hidden_gold", "n_children"}
+              "thinking", "content_matched", "frac_zeroed", "mask_damaged", "hidden_gold", "n_children",
+              *NOVELTY_KEYS}
+COMPRESSION_BASES = {"kivi4": "B_int4_kivi"}   # kit name -> the chain preset that quantizes every relayed hop
 REQUIRED_KEYS = ("model", "dataset", "layout", "relay", "arm", "prompt_template", "max_new_tokens")
 DEFAULT_N_CHILDREN = 2   # the fan-in of every finished cell; K > 2 is the ACL scaling experiment (matrix cells p2_fanin_k*)
 STRUCTURED_DATASETS = ("hotpotqa", "2wiki")   # datasets with passage-level loaders (fan-in and delegation)
@@ -60,6 +65,10 @@ class ConditionPlan:
     thinking: bool = False             # Qwen3 thinking mode (harness/thinking.py)
     delegation: Optional[DelegationArm] = None   # set for layout delegation (harness/delegation_arms.py)
     n_children: int = 2                # fan-in only: how many children split the passages (round-robin)
+    # Chain only: attribute overrides for the pipeline's config, set after it is built (FixedBudgetEvaluator).
+    # Keys are PipelineConfig / TextAgentPipelineConfig field names. Empty = the old behaviour.
+    pipe_overrides: tuple = ()         # a tuple of (name, value) pairs, so the plan stays hashable
+    depth: int = 2                     # relay hops of the chain (agents = depth + 1); 2 is the standard chain
 
     @property
     def needs_donor_pool(self) -> bool:
@@ -78,6 +87,7 @@ def make_plan(params: Dict[str, object]) -> ConditionPlan:
     check_layout(params)
     check_dataset(params["dataset"])
     check_generation_settings(params)
+    check_novelty_keys(params)
     if params["layout"] == "fanin":
         return make_fanin_plan(params)
     if params["layout"] in DELEGATION_LAYOUTS:
@@ -90,7 +100,67 @@ def make_plan(params: Dict[str, object]) -> ConditionPlan:
         max_new_tokens=params["max_new_tokens"],
         b1=bool(params.get("content_matched", False)),
         thinking=bool(params.get("thinking", False)),
+        pipe_overrides=chain_overrides(params),
+        depth=int(params.get("depth", 2)),
     )
+
+
+def check_novelty_keys(params: Dict[str, object]) -> None:
+    """The novelty-wave keys are chain settings. Anything they cannot be combined with raises here."""
+    used = [key for key in NOVELTY_KEYS if key in params]
+    if not used:
+        return
+    from lakv.novelty_arms import (BAND_NAMES, BAND_OPS, MAX_DEPTH, MIN_DEPTH, SENDER_SYSTEM_SUFFIXES, SENDER_TASKS)
+    if params["layout"] != "chain":
+        raise NotImplementedError(f"{used} are chain settings; layout {params['layout']!r} does not have them")
+    if params.get("content_matched", False) or has_damage(params) or params.get("hidden_gold") is not None:
+        raise NotImplementedError(f"{used} cannot be combined with content_matched, frac_zeroed or hidden_gold")
+    if params.get("thinking", False):
+        raise NotImplementedError(f"{used} with thinking: not defined")
+    tokens = params.get("sender_tokens")
+    if tokens is not None and (isinstance(tokens, bool) or not isinstance(tokens, int) or tokens < 0):
+        raise ValueError(f"sender_tokens must be an integer >= 0, got {tokens!r}")
+    if "sender_task" in params and params["sender_task"] not in SENDER_TASKS:
+        raise NotImplementedError(f"sender_task {params['sender_task']!r}: known tasks are {sorted(SENDER_TASKS)}")
+    if "sender_system" in params and params["sender_system"] not in SENDER_SYSTEM_SUFFIXES:
+        raise NotImplementedError(f"sender_system {params['sender_system']!r}: known are {sorted(SENDER_SYSTEM_SUFFIXES)}")
+    if ("band" in params) != ("band_op" in params):
+        raise ValueError("band and band_op go together")
+    if "band" in params:
+        if params["band"] not in BAND_NAMES or params["band_op"] not in BAND_OPS:
+            raise NotImplementedError(f"band {params['band']!r} / band_op {params['band_op']!r}: bands {BAND_NAMES}, ops {BAND_OPS}")
+        if params["relay"] != "cache" or params["arm"] != "real":
+            raise NotImplementedError("band patching is defined for arm real with relay cache (the arm names the cache that "
+                                      "is patched; band_op says how)")
+    depth = params.get("depth", 2)
+    if isinstance(depth, bool) or not isinstance(depth, int) or not MIN_DEPTH <= depth <= MAX_DEPTH:
+        raise ValueError(f"depth must be an integer {MIN_DEPTH}..{MAX_DEPTH}, got {depth!r}")
+    if "compression" in params:
+        if params["compression"] not in COMPRESSION_BASES:
+            raise NotImplementedError(f"compression {params['compression']!r}: known are {sorted(COMPRESSION_BASES)}")
+        if params["relay"] != "cache" or params["arm"] != "real":
+            raise NotImplementedError("compression is defined for arm real with relay cache (text has nothing to quantize)")
+    if params["dataset"] not in ("hotpotqa", "2wiki", "musique", "gsm8k", "mmlupro"):
+        raise NotImplementedError(f"{used} with dataset {params['dataset']!r}")
+    if ("sender_task" in params or "sender_system" in params) and params["dataset"] in ("gsm8k", "mmlupro"):
+        raise NotImplementedError("sender_task / sender_system are defined for the passage datasets (HotpotQA, 2Wiki, MuSiQue)")
+
+
+def chain_overrides(params: Dict[str, object]) -> tuple:
+    """The (name, value) pairs set on the built pipeline's config. Names are shared by both pipeline configs, except
+    the band ones, which only the cache pipeline has (a band patches a relayed cache)."""
+    from lakv.novelty_arms import SENDER_SYSTEM_SUFFIXES, band_layers  # noqa: F401  (band_layers is applied at build time)
+    pairs = []
+    if "sender_tokens" in params:
+        pairs.append(("agent0_max_new_tokens", int(params["sender_tokens"])))
+    if "sender_task" in params:
+        pairs.append(("agent0_task", params["sender_task"]))
+    if "sender_system" in params:
+        pairs.append(("agent0_system_suffix", SENDER_SYSTEM_SUFFIXES[params["sender_system"]]))
+    if "band" in params:
+        pairs.append(("band_op", params["band_op"]))
+        pairs.append(("band_name", params["band"]))   # resolved to layer indices once the model's depth is known
+    return tuple(pairs)
 
 
 def make_fanin_plan(params: Dict[str, object]) -> ConditionPlan:
@@ -218,7 +288,13 @@ def cache_config_name(params: Dict[str, object]) -> str:
     arm = params["arm"]
     if arm not in CACHE_ARM_SUFFIX:
         raise NotImplementedError(f"arm {arm!r} does not exist for the chain")
-    return receiver_view_name(params) + CACHE_ARM_SUFFIX[arm]
+    name = receiver_view_name(params) + CACHE_ARM_SUFFIX[arm]
+    if params.get("band_op") == "wrong":
+        name += CACHE_ARM_SUFFIX["wrong"]   # the donor the band is taken from
+    if "compression" in params:
+        # "A_nopass" -> "B_int4_kivi_nopass": same receivers, the preset that quantizes each relayed hop
+        name = COMPRESSION_BASES[params["compression"]] + name[len("A"):]
+    return name
 
 
 def receiver_view_name(params: Dict[str, object]) -> str:

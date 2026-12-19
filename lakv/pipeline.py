@@ -424,10 +424,25 @@ class PipelineConfig:
     # evaluator.py) always wins, dataset is ignored in that case.
     dataset: str = "gsm8k"
     system_prompts: Optional[List[str]] = None
+    # Novelty wave (RESULTS_LOG R-096 to R-099, lakv/novelty_arms.py). All None = exactly the old behaviour.
+    # agent0_max_new_tokens: the sender's own token cap (0 = it generates nothing and relays its prompt cache only).
+    # agent0_task: the sender answers the named task instead of the question (SENDER_TASKS), passages unchanged.
+    # agent0_system_suffix: appended to the sender's system prompt only.
+    # band_layers + band_op: on every relayed hop, change only these layers of the cache ("wrong": take them from the
+    #   audit's length-matched donor; "zero10": zero the last 10% of positions in them).
+    agent0_max_new_tokens: Optional[int] = None
+    agent0_task: Optional[str] = None
+    agent0_system_suffix: str = ""
+    band_layers: Optional[Tuple[int, ...]] = None
+    band_op: Optional[str] = None
 
     def __post_init__(self):
         if self.system_prompts is None:
             self.system_prompts = list(PROMPT_SETS[self.dataset])
+        if (self.band_layers is None) != (self.band_op is None):
+            raise ValueError("band_layers and band_op go together")
+        if self.band_op not in (None, "wrong", "zero10"):
+            raise ValueError(f"band_op must be wrong or zero10, got {self.band_op!r}")
 
 
 @dataclass
@@ -798,6 +813,7 @@ class LAKVPipeline:
                     else:
                         self.record_audit_pool.add(agent_idx, q_key, decompressed, question_text=question, **extra)
 
+                real_before_audit = decompressed
                 if self.config.causal_audit_mode != "none":
                     decompressed, audit_log = apply_causal_audit(
                         mode=self.config.causal_audit_mode,
@@ -816,6 +832,9 @@ class LAKVPipeline:
                         hidden_now = hidden_mask_from_log(
                             audit_log, carried=hidden_carry, device=self.device)
                         self.last_run_audit_logs[-1]["mask_n_hidden"] = int(hidden_now.sum().item())
+
+                if self.config.band_layers is not None:
+                    decompressed = self._apply_band(decompressed, real_before_audit, agent_idx)
 
                 if self.config.mask_region is not None:
                     from lakv.regions import region_ranges
@@ -875,7 +894,9 @@ class LAKVPipeline:
                 raw_kv_tuple, agent_hidden, hop_text = self._generate_intermediate_with_hidden(
                     input_ids,
                     injected_kv_tuple,
-                    max_new=self.config.intermediate_max_new_tokens,
+                    max_new=(self.config.agent0_max_new_tokens
+                             if agent_idx == 0 and self.config.agent0_max_new_tokens is not None
+                             else self.config.intermediate_max_new_tokens),
                     position_offset=pending_position_offset,
                     receiver_prompt_len=input_ids.shape[1],
                     hidden_positions=hidden_now,
@@ -1026,6 +1047,25 @@ class LAKVPipeline:
             confidence=confidence,
         )
 
+    def _apply_band(self, audited: tuple, real: tuple, agent_idx: int) -> tuple:
+        """Exp 5: restrict a change to the configured layers. 'wrong': `audited` is the donor cache the audit chose
+        (the config must be a *_audit_length_matched one); only the band's layers come from it. 'zero10': `real` with the
+        last 10% of positions zeroed in the band only."""
+        from lakv.novelty_arms import patch_band, zero_tail_in_band
+        layers = self.config.band_layers
+        if self.config.band_op == "wrong":
+            if self.config.causal_audit_mode == "none":
+                raise ValueError("band_op='wrong' needs a donor: use a *_audit_length_matched config")
+            mixed = patch_band(real, audited, layers)
+        else:
+            if self.config.causal_audit_mode != "none":
+                raise ValueError("band_op='zero10' patches the real cache: use an audit-free config")
+            mixed = zero_tail_in_band(real, layers, 10)
+        self.last_run_audit_logs.append({"agent_idx": agent_idx, "mode": f"band_{self.config.band_op}",
+                                         "band_layers": list(layers), "cache_len": int(real[0][0].shape[2]),
+                                         "donor_len": int(audited[0][0].shape[2])})
+        return mixed
+
     def _agent_input_ids(self, question: str, agent_idx: int, system_suffix: str = "",
                          receiver_question: Optional[str] = None) -> torch.Tensor:
         """The chat-templated prompt ids agent `agent_idx` receives for `question`.
@@ -1042,6 +1082,8 @@ class LAKVPipeline:
         system_prompt = prompts[agent_idx] if agent_idx < len(prompts) else prompts[-1]
         if system_suffix:
             system_prompt = system_prompt + system_suffix
+        if agent_idx == 0 and self.config.agent0_system_suffix:
+            system_prompt = system_prompt + self.config.agent0_system_suffix
         messages = [{"role": "system", "content": system_prompt}]
         if agent_idx == 0 and self.config.use_reasoner_few_shot and self.config.dataset == "gsm8k":
             for exemplar_q, exemplar_a in self.config.reasoner_few_shot_examples:
@@ -1053,6 +1095,9 @@ class LAKVPipeline:
             user_content = receiver_question
         else:
             user_content = question
+        if agent_idx == 0 and self.config.agent0_task is not None:
+            from lakv.novelty_arms import swap_question
+            user_content = swap_question(user_content, self.config.agent0_task)
         messages.append({"role": "user", "content": user_content})
         prompt_text = self.tokenizer.apply_chat_template(
             messages, tokenize=False, add_generation_prompt=True, enable_thinking=self.config.enable_thinking
@@ -1533,6 +1578,16 @@ class LAKVPipeline:
         eos_ids = self._eos_ids
         if max_new is None:
             max_new = self.config.intermediate_max_new_tokens
+
+        if max_new == 0:
+            # Exp 3: the sender generates nothing. What it relays is its own prompt cache. Only a sender with nothing
+            # injected can do this (agent 0); a later hop with a zero budget would need its cache folded in too.
+            if injected_kv_tuple is not None:
+                raise ValueError("max_new=0 is defined for a hop with no injected cache (the sender) only")
+            with torch.no_grad():
+                out = self.model(input_ids=input_ids, use_cache=True, output_hidden_states=True)
+            self._last_generated_ids = []
+            return self._to_tuple(out.past_key_values), out.hidden_states[-1], ""
 
         if injected_kv_tuple is None and not self._prime_without_cache():
             # Nothing to inject on this hop (always true for the Reasoner,

@@ -84,6 +84,11 @@ class TextAgentPipelineConfig:
     fix_d1_hop0: bool = False
     # Qwen3 thinking mode (docs/PROTOCOL_V2.md, section 7). Off = the template closes the <think> block empty.
     enable_thinking: bool = False
+    # Novelty wave (lakv/novelty_arms.py; same meaning as the PipelineConfig fields of the same names). None / empty =
+    # the old behaviour. The sender is agent 0.
+    agent0_max_new_tokens: Optional[int] = None
+    agent0_task: Optional[str] = None
+    agent0_system_suffix: str = ""
 
     def __post_init__(self):
         if self.system_prompts is None:
@@ -229,6 +234,9 @@ class TextAgentPipeline:
     def _generate(self, system_prompt: str, user_content: str, max_new_tokens: int,
                    include_few_shot: bool = False) -> str:
         input_ids = self._prompt_input_ids(system_prompt, user_content, include_few_shot)
+        if max_new_tokens == 0:   # Exp 3: the sender says nothing, so the text relay carries an empty message
+            self._last_generation = {"prompt_ids": input_ids[0].tolist(), "gen_ids": [], "capped": False}
+            return ""
         attention_mask = torch.ones_like(input_ids)
 
         gen_kwargs = dict(
@@ -279,8 +287,12 @@ class TextAgentPipeline:
 
             if prev_text is None:
                 user_content = question
+                if agent_idx == 0 and self.config.agent0_task is not None:
+                    from lakv.novelty_arms import swap_question
+                    user_content = swap_question(question, self.config.agent0_task)
             else:
-                prev_role = role_names[agent_idx - 1] if agent_idx - 1 < len(role_names) else f"Agent {agent_idx - 1}"
+                from lakv.novelty_arms import role_name
+                prev_role = role_name(agent_idx - 1, n_agents)
                 donor_text = None
                 if self.config.text_audit_mode == "mismatched":
                     donors = self.text_pool.get(agent_idx - 1) or []
@@ -295,6 +307,10 @@ class TextAgentPipeline:
                     donor_text, self.config.receiver_sees_passages)
 
             max_new = self.config.final_max_new_tokens if is_last else self.config.intermediate_max_new_tokens
+            if agent_idx == 0 and self.config.agent0_max_new_tokens is not None:
+                max_new = self.config.agent0_max_new_tokens
+            if agent_idx == 0 and self.config.agent0_system_suffix:
+                system_prompt = system_prompt + self.config.agent0_system_suffix
             include_few_shot = (agent_idx == 0 and self.config.use_few_shot and self.config.dataset == "gsm8k")
             if torch.cuda.is_available():
                 torch.cuda.synchronize()

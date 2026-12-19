@@ -180,6 +180,7 @@ def run_plan(plan: ConditionPlan, params: Dict[str, object], question_ids: Seque
     donor_sources = build_donor_sources(evaluator, plan, question_ids, seed, context)
     pipe, _kind = evaluator._build_pipeline(plan.config_name, None, dataset=plan.dataset, greedy=True,
                                             donor_sources=donor_sources)
+    apply_plan_overrides(pipe, plan, context.model)   # the scored pipeline only: donor chains stay standard
     recorder = install_hop_recorder(pipe)
     real_cell = load_b1_real_cell(plan, question_ids, seed, context)
     run_info = collect_run_info(context.model, switches, pipe)
@@ -192,6 +193,23 @@ def run_plan(plan: ConditionPlan, params: Dict[str, object], question_ids: Seque
         append_log(log_path, row)
         results.append(result_summary(row))
     return results
+
+
+def apply_plan_overrides(pipe, plan: ConditionPlan, model) -> None:
+    """Set the novelty-wave settings (lakv/novelty_arms.py) on the scored pipeline's config: the sender's cap, task and
+    system suffix, the band patch, and the chain depth. A plan with none of them leaves the pipeline untouched."""
+    from lakv.novelty_arms import band_layers, chain_prompts
+    config = pipe.config
+    for name, value in plan.pipe_overrides:
+        if name == "band_name":
+            config.band_layers = tuple(band_layers(model.config.num_hidden_layers, value))
+        else:
+            if not hasattr(config, name):
+                raise ValueError(f"{type(config).__name__} has no setting {name!r}")
+            setattr(config, name, value)
+    if plan.depth != 2:
+        config.n_agents = plan.depth + 1
+        config.system_prompts = chain_prompts(config.system_prompts, plan.depth)
 
 
 def result_summary(row: dict) -> dict:

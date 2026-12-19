@@ -350,6 +350,54 @@ cells:
   - {id: zk_zeroed10_olmo2_n100, tier: 4, model: olmo2, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.5, overrides: {frac_zeroed: 0.1}}
   - {id: zk_masked10_olmo2_n100, tier: 4, model: olmo2, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.5, overrides: {frac_zeroed: 0.1, mask_damaged: true}}
 
+  # ---------- Experiment 3 (RESULTS_LOG R-096): latent bandwidth. The sender (agent 0) is capped at N tokens, or answers a
+  # content-free distractor task, while the receivers still get its whole prompt cache (the passages). real = cache relay,
+  # real@text = the same capped message as text. The uncapped reference is the existing chain cell of the same model (questions
+  # 0-199 of chain_qwen25_hotpot / chain_llama31_hotpot; frozen budget 448 / 512), not rerun here. none is also reused.
+  - {id: lb_qwen25_cap0_n200, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.2, overrides: {sender_tokens: 0}}
+  - {id: lb_qwen25_cap8_n200, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.2, overrides: {sender_tokens: 8}}
+  - {id: lb_qwen25_cap16_n200, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.2, overrides: {sender_tokens: 16}}
+  - {id: lb_qwen25_cap32_n200, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.2, overrides: {sender_tokens: 32}}
+  - {id: lb_qwen25_cap64_n200, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.2, overrides: {sender_tokens: 64}}
+  - {id: lb_qwen25_distract_n200, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.4, overrides: {sender_tokens: 16, sender_task: count}}
+  - {id: lb_llama31_cap0_n200, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.2, overrides: {sender_tokens: 0}}
+  - {id: lb_llama31_cap16_n200, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.2, overrides: {sender_tokens: 16}}
+  - {id: lb_llama31_cap64_n200, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.2, overrides: {sender_tokens: 64}}
+  - {id: lb_llama31_distract_n200, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.4, overrides: {sender_tokens: 16, sender_task: count}}
+
+  # ---------- Experiment 4 (R-097): role / system-prompt entanglement. The sender alone gets a conflicting system-prompt
+  # suffix; the receivers keep the standard prompts. real vs real@text on the same sender output separates what only the cache
+  # carries (the sender's system prompt is in its cache, never in its text). Reference: the standard chain cells, questions 0-199.
+  - {id: rc_qwen25_caps_n200, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.4, overrides: {sender_system: caps}}
+  - {id: rc_qwen25_marker_n200, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.4, overrides: {sender_system: marker}}
+  - {id: rc_mistral_caps_n200, tier: 4, model: mistral, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.4, overrides: {sender_system: caps}}
+  - {id: rc_mistral_marker_n200, tier: 4, model: mistral, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.4, overrides: {sender_system: marker}}
+
+  # ---------- Experiment 5 (R-098): layer-wise causal localisation on Qwen2.5-7B (28 layers: bottom 0-8, middle 9-18, top 19-27).
+  # bp_wrong_*: only that third of the relayed cache comes from a length-matched donor. bp_zero10_*: only that third has its last
+  # 10% of positions zeroed. bp_ref_*: the whole-cache versions and the intact cache, same questions.
+  - {id: bp_wrong_bottom_qwen25_n100, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.5, overrides: {band: bottom, band_op: wrong}}
+  - {id: bp_zero10_bottom_qwen25_n100, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.4, overrides: {band: bottom, band_op: zero10}}
+  - {id: bp_wrong_middle_qwen25_n100, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.5, overrides: {band: middle, band_op: wrong}}
+  - {id: bp_zero10_middle_qwen25_n100, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.4, overrides: {band: middle, band_op: zero10}}
+  - {id: bp_wrong_top_qwen25_n100, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.5, overrides: {band: top, band_op: wrong}}
+  - {id: bp_zero10_top_qwen25_n100, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.4, overrides: {band: top, band_op: zero10}}
+  - {id: bp_ref_qwen25_n100, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real, wrong, none], est_hours: 0.9}
+  - {id: bp_ref_zero10_qwen25_n100, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.4, overrides: {frac_zeroed: 0.1}}
+
+  # ---------- Experiment 6 (R-099): serial depth H = relay hops (agents = H + 1) on MuSiQue, with and without KIVI-4bit on every hop.
+  # H=2 is the standard three-agent chain. sd_kivi_*: each relayed cache is quantized, then the next hop extends and requantizes it.
+  - {id: sd_qwen25_musique_h2_n200, tier: 4, model: qwen25, layout: chain, dataset: musique, n: 200, optional: true, arms: [real, real@text], est_hours: 2.5, overrides: {depth: 2}}
+  - {id: sd_kivi_qwen25_musique_h2_n200, tier: 4, model: qwen25, layout: chain, dataset: musique, n: 200, optional: true, arms: [real], est_hours: 1.3, overrides: {depth: 2, compression: kivi4}}
+  - {id: sd_qwen25_musique_h3_n200, tier: 4, model: qwen25, layout: chain, dataset: musique, n: 200, optional: true, arms: [real, real@text], est_hours: 3.2, overrides: {depth: 3}}
+  - {id: sd_kivi_qwen25_musique_h3_n200, tier: 4, model: qwen25, layout: chain, dataset: musique, n: 200, optional: true, arms: [real], est_hours: 1.7, overrides: {depth: 3, compression: kivi4}}
+  - {id: sd_qwen25_musique_h4_n200, tier: 4, model: qwen25, layout: chain, dataset: musique, n: 200, optional: true, arms: [real, real@text], est_hours: 4.0, overrides: {depth: 4}}
+  - {id: sd_kivi_qwen25_musique_h4_n200, tier: 4, model: qwen25, layout: chain, dataset: musique, n: 200, optional: true, arms: [real], est_hours: 2.1, overrides: {depth: 4, compression: kivi4}}
+
+  # Experiment 6, second part (R-099): the GSM8K and MMLU-Pro 2x2 content-matched cells on Llama-3.1-8B (Modal L40S), as R-089 does for Mistral.
+  - {id: b1_gsm8k_llama31_n300, tier: 4, model: llama31, layout: chain, dataset: gsm8k, n: 300, optional: true, arms: [real, real@text, wrong, wrong@text], est_hours: 4.5, overrides: {content_matched: true, max_new_tokens: 512}}
+  - {id: b1_mmlupro_llama31_n300, tier: 4, model: llama31, layout: chain, dataset: mmlupro, n: 300, optional: true, arms: [real, real@text, wrong, wrong@text], est_hours: 4.5, overrides: {content_matched: true, max_new_tokens: 512}}
+
 grids:
   - {file: configs/grids/c1_dose_qwen25.yaml, machine: A, tier: 3, est_hours: 4.7}
   - {file: configs/grids/c2_need_qwen25.yaml, machine: A, tier: 3, est_hours: 9.2}
