@@ -18,14 +18,21 @@ token, then the aggregator's prompt) in ONE forward pass. Only two things vary:
               - hide_child_sinks h: the aggregator (its prompt and every generated token) may not attend to the
                 first h slots of children 1..K-1. Children are encoded as in block-diagonal. This removes the extra
                 sinks from what the aggregator reads, not from how the children were encoded.
-              Full causal attention over the stream is fanin_text_ids itself (not built here).
+                            - full_context: children attend causally over the whole stream. With contiguous positions this is
+                fanin_text_ids itself (gate: fanin_joint_ctx must reproduce it); with right-aligned positions it is a
+                diagnostic (a later child reads earlier children's tokens that sit at later positions).
 
-So with the arms of JOINT_LAYOUTS the gap telescopes exactly (each step changes one factor):
+The gap telescopes exactly along two paths (each step changes one factor), because it is path-dependent:
 
-  text_ids - right_aligned =   (text_ids     - joint_sink4)    cross-child contextualization
-                             + (joint_sink4  - joint_concat)   one shared sink instead of K sinks, during encoding
-                             + (joint_concat - joint_ra)       position layout
-                             + (joint_ra     - right_aligned)  joint pass vs rebuilt caches (numerics; gate, ~0)
+  X, context first:  text_ids - right_aligned =  (text_ids      - joint_sink4)   cross-child context (one shared sink kept)
+                                               + (joint_sink4   - joint_concat)  one shared sink instead of K sinks
+                                               + (joint_concat  - joint_ra)      position layout (negative: right-aligned is better)
+                                               + (joint_ra      - right_aligned) joint pass vs rebuilt caches (a gate, ~0)
+  Y, positions first: text_ids - right_aligned = (text_ids      - joint_ra_ctx)  position layout, with context
+                                               + (joint_ra_ctx  - joint_ra)      cross-child context, under right-aligned positions
+                                               + (joint_ra      - right_aligned) the same gate
+
+The context step is read as the cause only if it is large on BOTH paths (RESULTS_LOG R-094).
 
 Pure torch, no model: the pipeline calls joint_layout() and stream_attention_override() (lakv/recursive_pipeline.py
 run_from_stream_joint).
@@ -47,6 +54,7 @@ class JointLayout:
     positions: str = "contiguous"
     shared_sink: int = 0         # child c >= 1 also attends to the stream's first `shared_sink` slots
     hide_child_sinks: int = 0    # the aggregator does not attend to the first `hide_child_sinks` slots of children 1..K-1
+    full_context: bool = False   # children attend causally over the WHOLE stream (cross-child context, as in text)
 
     def __post_init__(self):
         if self.positions not in POSITION_SCHEMES:
@@ -56,10 +64,14 @@ class JointLayout:
         if self.shared_sink and self.positions != "contiguous":
             # with right-aligned positions a later child's slots can sit at positions before the shared sink's
             raise ValueError("shared_sink is defined for contiguous positions only")
+        if self.full_context and (self.shared_sink or self.hide_child_sinks):
+            raise ValueError("full_context already lets every child attend to everything; do not combine it with sink options")
 
 
 # arm name -> layout (harness/fanin_arms.py JOINT_ARMS uses these names)
 JOINT_LAYOUTS: Dict[str, JointLayout] = {
+    "fanin_joint_ctx": JointLayout("contiguous", full_context=True),          # == fanin_text_ids (a gate of this path)
+    "fanin_joint_ra_ctx": JointLayout("right_aligned", full_context=True),    # cross-child context under right-aligned positions
     "fanin_joint_concat": JointLayout("contiguous"),
     "fanin_joint_ra": JointLayout("right_aligned"),
     "fanin_joint_sink4": JointLayout("contiguous", shared_sink=4),
@@ -115,6 +127,8 @@ def joint_allowed(lengths: Sequence[int], prompt_len: int, layout: JointLayout) 
         if c >= 1 and layout.shared_sink:
             sink = min(layout.shared_sink, lengths[0])
             allowed[s:e, :sink] = True
+    if layout.full_context:
+        allowed[:total, :total] = causal[:total, :total]
     allowed[total:, :] = causal[total:, :]
     for s, e in hidden_slots(lengths, layout.hide_child_sinks):
         allowed[total:, s:e] = False

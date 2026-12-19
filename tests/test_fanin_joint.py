@@ -57,6 +57,15 @@ def test_joint_positions():
         joint_position_ids([3, 2], 2, "diagonal")
 
 
+def test_full_context_layouts():
+    allowed = joint_allowed([3, 2], 2, JOINT_LAYOUTS["fanin_joint_ctx"])
+    assert allowed.equal(torch.tril(torch.ones(7, 7, dtype=torch.bool)))            # plain causal over the whole stream
+    assert joint_position_ids([3, 2], 2, "right_aligned").tolist() == [2, 3, 4, 3, 4, 5, 6]
+    assert JOINT_LAYOUTS["fanin_joint_ra_ctx"].positions == "right_aligned" and JOINT_LAYOUTS["fanin_joint_ra_ctx"].full_context
+    with pytest.raises(ValueError):
+        JointLayout("contiguous", full_context=True, shared_sink=2)
+
+
 def test_layout_validation():
     with pytest.raises(ValueError):
         JointLayout("diagonal")
@@ -197,11 +206,35 @@ def test_the_gates_have_teeth_full_causal_attention_is_not_merge_concat():
     assert torch.allclose(full, merged, atol=GATE_ATOL, rtol=0)
 
 
+@pytest.mark.parametrize("index", [0, 1, 2])
+def test_gate_full_context_reproduces_fanin_text_ids_exactly(index):
+    """fanin_joint_ctx goes through the custom mask and positions; it must still be the plain text-ids arm."""
+    pipe = sharp_pipe()
+    _real, children = saved(pipe, index)
+    text = pipe.run_from_stream(question(index), children)
+    joint = pipe.run_from_stream_joint(question(index), children, JOINT_LAYOUTS["fanin_joint_ctx"])
+    assert joint.agents[2]["gen_ids"] == text.agents[2]["gen_ids"]
+    whole, prompt = pipe.stream_ids(question(index), children)
+    lengths = [len(relayed_turn_ids(c["prompt_ids"], c["gen_ids"], pipe._eos_ids, pipe.tokenizer.eos_token_id))
+               for c in children]
+    layout = JOINT_LAYOUTS["fanin_joint_ctx"]
+    from transformers import DynamicCache
+    pos = joint_position_ids(lengths, int(prompt.shape[1]), "contiguous").unsqueeze(0)
+    allowed = joint_allowed(lengths, int(prompt.shape[1]), layout)
+    with stream_attention_override(pipe.model, allowed, []), torch.no_grad():
+        ours = pipe.model(input_ids=whole, past_key_values=DynamicCache(), position_ids=pos,
+                          attention_mask=torch.ones_like(whole), use_cache=True).logits[0, -1]
+    with torch.no_grad():
+        plain = pipe.model(input_ids=whole, use_cache=True).logits[0, -1]
+    assert torch.allclose(ours, plain, atol=GATE_ATOL, rtol=0)
+
+
 def test_each_factor_changes_the_logits():
     pipe = sharp_pipe()
     _real, children = saved(pipe)
     base = stream_logits(pipe, children, JOINT_LAYOUTS["fanin_joint_concat"])
-    for arm in ("fanin_joint_ra", "fanin_joint_sink4", "fanin_joint_ra_nosink4", "fanin_joint_ra_nosink1"):
+    for arm in ("fanin_joint_ra", "fanin_joint_sink4", "fanin_joint_ra_nosink4", "fanin_joint_ra_nosink1",
+                "fanin_joint_ra_ctx"):
         other = stream_logits(pipe, children, JOINT_LAYOUTS[arm])
         assert not torch.allclose(base, other, atol=1e-5), arm
     ra = stream_logits(pipe, children, JOINT_LAYOUTS["fanin_joint_ra"])

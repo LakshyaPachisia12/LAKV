@@ -132,7 +132,7 @@ FANIN_ARM_KINDS = {
     # Experiment 1 (R-094): replay of the saved children (a merge) or one prefill over their stream (the joint arms)
     "merge_right_aligned_nosink1": "real", "merge_right_aligned_nosink4": "real",
     "fanin_joint_concat": "real", "fanin_joint_ra": "real", "fanin_joint_sink4": "real", "fanin_joint_ra_nosink4": "real",
-    "fanin_joint_ra_nosink1": "real",
+    "fanin_joint_ra_nosink1": "real", "fanin_joint_ctx": "real", "fanin_joint_ra_ctx": "real",
     # X4 delegation arm: a real session, the splice is longer (the child's prompt too)
     "real_prefix": "real",
     # N5a delegation arm: a real session, splice = the child's prompt region without its answer

@@ -119,8 +119,8 @@ MERGE_ABLATE_ARMS = {
 # Arm B of Experiment 1: right-aligned merge of the saved children with the first 1 or 4 slots of children 2..K masked.
 # arm -> number of slots hidden per later child.
 MERGE_NOSINK_ARMS = {"merge_right_aligned_nosink1": 1, "merge_right_aligned_nosink4": 4}
-JOINT_ARMS = ("fanin_joint_concat", "fanin_joint_ra", "fanin_joint_sink4", "fanin_joint_ra_nosink4",
-              "fanin_joint_ra_nosink1")
+JOINT_ARMS = ("fanin_joint_ctx", "fanin_joint_ra_ctx", "fanin_joint_concat", "fanin_joint_ra", "fanin_joint_sink4",
+              "fanin_joint_ra_nosink4", "fanin_joint_ra_nosink1")
 ALL_ARMS = (tuple(KV_ARMS) + ("reverse_merge", "fanin_text_ids") + tuple(MERGE_ARMS) + tuple(MERGE_REV_ARMS)
             + tuple(PRUNE_ARMS) + tuple(MERGE_KIVI_ARMS) + tuple(MERGE_ABLATE_ARMS) + tuple(MERGE_NOSINK_ARMS)
             + JOINT_ARMS)

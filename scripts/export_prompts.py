@@ -61,7 +61,7 @@ FACTS_KEY = {"real": "real", "none": "none", "wrong": "wrong", "zeroed": "zeroed
              # Experiment 1 (R-094): the same real content, one pass with a block-diagonal or shared-sink mask / sink-stripped merge
              "merge_right_aligned_nosink1": "real", "merge_right_aligned_nosink4": "real",
              "fanin_joint_concat": "real", "fanin_joint_ra": "real", "fanin_joint_sink4": "real", "fanin_joint_ra_nosink4": "real",
-             "fanin_joint_ra_nosink1": "real",
+             "fanin_joint_ra_nosink1": "real", "fanin_joint_ctx": "real", "fanin_joint_ra_ctx": "real",
              # X4 delegation arms: the real sub-call's content reaches the root in both
              "real_prefix": "real", "real_context": "real", "real_sinks_only": "real", "real_top10_ctx": "real", "real_bare@text": "text_real"}
 
@@ -258,6 +258,8 @@ FANIN_RELAY = {
     "fanin_joint_sink4": "as fanin_joint_concat, but every later child may also attend to the first 4 tokens of the stream (one shared sink)",
     "fanin_joint_ra_nosink4": "as fanin_joint_ra, but the aggregator cannot attend to the first 4 tokens of every child but the first",
     "fanin_joint_ra_nosink1": "as fanin_joint_ra, but the aggregator cannot attend to the first token of every child but the first",
+    "fanin_joint_ctx": "no cache: both children's whole streams as input ids in ONE pass with full causal attention and contiguous positions (a re-implementation of fanin_text_ids, its gate)",
+    "fanin_joint_ra_ctx": "as fanin_joint_ctx, but each child's positions are right-aligned (each child's last token right before the aggregator)",
 }
 
 

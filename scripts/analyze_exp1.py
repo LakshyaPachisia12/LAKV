@@ -2,12 +2,13 @@
 
   python scripts/analyze_exp1.py [--root <worktree>] [--json results/exp1_summary.json]
 
-Per model and K it reports accuracy of every arm, the replay/joint-path GATES, the exact additive decomposition
+Per model and K it reports accuracy of every arm, the replay/joint-path GATES, and the exact additive decomposition of
+text_ids - right_aligned along two paths (the decomposition is path-dependent; see lakv/fanin_joint.py):
 
-    text_ids - right_aligned = (text_ids - joint_sink4)    cross-child contextualization
-                             + (joint_sink4 - joint_concat) one shared sink vs one sink per child, during encoding
-                             + (joint_concat - joint_ra)    position layout (contiguous -> right-aligned)
-                             + (joint_ra - right_aligned)   joint pass vs rebuilt caches (a gate: should be ~0)
+  X (context first)    text_ids - joint_sink4 | joint_sink4 - joint_concat | joint_concat - joint_ra | joint_ra - right_aligned
+                       cross-child context    shared vs per-child sinks    positions (negative: RA is better)   gate (~0)
+  Y (positions first)  text_ids - joint_ra_ctx | joint_ra_ctx - joint_ra | joint_ra - right_aligned
+                       positions, with context  context under RA positions   gate (~0)
 
 and arm B (hiding the later children's first 1 / 4 slots from the aggregator, on the right-aligned cache merge).
 The pre-registered reading rules are in RESULTS_LOG R-094; classify() implements them.
@@ -30,6 +31,9 @@ STEPS = (("context", "fanin_text_ids", "fanin_joint_sink4"),
          ("sink_sharing", "fanin_joint_sink4", "fanin_joint_concat"),
          ("positions", "fanin_joint_concat", "fanin_joint_ra"),
          ("joint_vs_rebuilt", "fanin_joint_ra", "merge_right_aligned"))
+STEPS_Y = (("positions_with_context", "fanin_text_ids", "fanin_joint_ra_ctx"),
+           ("context_under_ra", "fanin_joint_ra_ctx", "fanin_joint_ra"),
+           ("joint_vs_rebuilt", "fanin_joint_ra", "merge_right_aligned"))
 GATE_TOKEN_AGREEMENT = 0.97      # pre-registered: share of questions whose aggregator tokens are identical
 CONTEXT_SHARE, SINK_SHARE, MIN_GAP = 0.60, 0.50, 0.05
 
@@ -41,7 +45,8 @@ def cell_id(model: str, k: int) -> str:
 def decompose(arms: Dict[str, Dict[int, Optional[int]]]) -> dict:
     """The exact additive decomposition from per-question outcomes {arm: {qid: 0/1/None}}. Steps are accuracy points
     (proportions) on the questions scored in ALL five arms, so they sum to `total` exactly."""
-    needed = ["fanin_text_ids", "fanin_joint_sink4", "fanin_joint_concat", "fanin_joint_ra", "merge_right_aligned"]
+    needed = ["fanin_text_ids", "fanin_joint_sink4", "fanin_joint_concat", "fanin_joint_ra", "fanin_joint_ra_ctx",
+              "merge_right_aligned"]
     shared = set.intersection(*[{q for q, v in arms[a].items() if v is not None} for a in needed])
     out = {"n": len(shared), "steps": {}}
     total = compare_paired(arms["fanin_text_ids"], arms["merge_right_aligned"], qids=shared)
@@ -49,16 +54,22 @@ def decompose(arms: Dict[str, Dict[int, Optional[int]]]) -> dict:
     for name, hi, lo in STEPS:
         out["steps"][name] = compare_paired(arms[hi], arms[lo], qids=shared)
     out["sum_of_steps"] = sum(c.diff for c in out["steps"].values()) if shared else float("nan")
+    out["steps_y"] = {name: compare_paired(arms[hi], arms[lo], qids=shared) for name, hi, lo in STEPS_Y}
+    out["sum_of_steps_y"] = sum(c.diff for c in out["steps_y"].values()) if shared else float("nan")
     return out
 
 
 def classify(dec: dict, nosink4: Optional[object]) -> str:
-    """The pre-registered reading at K = 4 for one model (R-094): context-bound / sink-bound / mixed / gap not reproduced."""
+    """The pre-registered reading at K = 4 for one model (R-094): context-bound / sink-bound / mixed / gap not reproduced.
+
+    context-bound needs the context step to carry at least 60% of the gap, with a 95% CI above 0, on BOTH decomposition
+    paths (X: text_ids - joint_sink4; Y: joint_ra_ctx - joint_ra), because the split of a gap among factors depends on
+    the order they are taken in. sink-bound: hiding the later children's first 4 slots recovers at least half the gap."""
     total = dec["total"]
     if total is None or total.diff < MIN_GAP or total.ci95[0] <= 0:
         return "gap not reproduced"
-    ctx = dec["steps"]["context"]
-    context_bound = ctx.diff >= CONTEXT_SHARE * total.diff and ctx.ci95[0] > 0
+    ctx, ctx_y = dec["steps"]["context"], dec["steps_y"]["context_under_ra"]
+    context_bound = all(c.diff >= CONTEXT_SHARE * total.diff and c.ci95[0] > 0 for c in (ctx, ctx_y))
     sink_bound = nosink4 is not None and nosink4.diff >= SINK_SHARE * total.diff and nosink4.ci95[0] > 0
     if context_bound and not sink_bound:
         return "context-bound"
@@ -105,7 +116,8 @@ def main(argv=None):
         for k in KS:
             cid = cell_id(model, k)
             names = ["merge_concat", "merge_right_aligned", "merge_right_aligned_nosink1", "merge_right_aligned_nosink4",
-                     "fanin_text_ids", "fanin_joint_concat", "fanin_joint_ra", "fanin_joint_sink4", "fanin_joint_ra_nosink4"]
+                     "fanin_text_ids", "fanin_joint_concat", "fanin_joint_ra", "fanin_joint_sink4", "fanin_joint_ra_nosink4",
+                     "fanin_joint_ctx", "fanin_joint_ra_ctx"]
             arms = {a: outcomes(root, cid, a) for a in names}
             missing = [a for a, v in arms.items() if v is None]
             print(f"\n== {model} K={k} ({cid})")
@@ -124,18 +136,25 @@ def main(argv=None):
             t1 = token_agreement(root, model_name, k, "fanin_joint_concat", "merge_concat")
             t2 = token_agreement(root, model_name, k, "fanin_joint_ra", "merge_right_aligned")
             t3 = token_agreement(root, model_name, k, "fanin_joint_ra_nosink4", "merge_right_aligned_nosink4")
+            t4 = token_agreement(root, model_name, k, "fanin_joint_ctx", "fanin_text_ids")
             gates = {"merge_concat_equals_real_differing": g1, "joint_concat_vs_merge_concat": t1,
-                     "joint_ra_vs_merge_right_aligned": t2, "joint_ra_nosink4_vs_merge_ra_nosink4": t3}
-            ok = (g1 == 0 and t1 and t2 and t1["rate"] >= GATE_TOKEN_AGREEMENT and t2["rate"] >= GATE_TOKEN_AGREEMENT)
+                     "joint_ra_vs_merge_right_aligned": t2, "joint_ra_nosink4_vs_merge_ra_nosink4": t3,
+                     "joint_ctx_vs_text_ids": t4}
+            ok = (g1 == 0 and all(t and t["rate"] >= GATE_TOKEN_AGREEMENT for t in (t1, t2, t3, t4)))
             print(f"  GATES merge_concat==real: {g1} differing | joint_concat tokens == merge_concat: "
                   f"{t1 and round(t1['rate'], 3)} | joint_ra == merge_ra: {t2 and round(t2['rate'], 3)} | "
-                  f"cross-check nosink4 routes: {t3 and round(t3['rate'], 3)}  -> {'PASS' if ok else 'FAIL (do not read the decomposition)'}")
+                  f"joint_ctx == text_ids: {t4 and round(t4['rate'], 3)} | "
+                  f"nosink4 routes: {t3 and round(t3['rate'], 3)}  -> {'PASS' if ok else 'FAIL (do not read the decomposition)'}")
             dec = decompose(arms)
             print(f"  total gap  {fmt(dec['total'])}")
             for name, c in dec["steps"].items():
                 share = "" if dec["total"].diff == 0 else f"  share {100 * c.diff / dec['total'].diff:5.0f}%"
                 print(f"    {name:<18} {fmt(c)}{share}")
-            print(f"  steps sum {100*dec['sum_of_steps']:+.1f}pp vs total {100*dec['total'].diff:+.1f}pp")
+            print(f"  path X steps sum {100*dec['sum_of_steps']:+.1f}pp vs total {100*dec['total'].diff:+.1f}pp")
+            for name, c in dec["steps_y"].items():
+                share = "" if dec["total"].diff == 0 else f"  share {100 * c.diff / dec['total'].diff:5.0f}%"
+                print(f"    Y {name:<24} {fmt(c)}{share}")
+            print(f"  path Y steps sum {100*dec['sum_of_steps_y']:+.1f}pp vs total {100*dec['total'].diff:+.1f}pp")
             armb = {}
             for h in (1, 4):
                 armb[h] = compare_paired(arms[f"merge_right_aligned_nosink{h}"], arms["merge_right_aligned"])
@@ -145,12 +164,16 @@ def main(argv=None):
                 print(f"  READING (K=4, pre-registered): {verdict}")
             entry.update(gates_pass=bool(ok), gates={k_: v for k_, v in gates.items()},
                          total=dec["total"].diff, steps={n: c.diff for n, c in dec["steps"].items()},
-                         step_p={n: c.p_mcnemar for n, c in dec["steps"].items()}, verdict=verdict)
+                         step_p={n: c.p_mcnemar for n, c in dec["steps"].items()},
+                         steps_y={n: c.diff for n, c in dec["steps_y"].items()},
+                         step_y_p={n: c.p_mcnemar for n, c in dec["steps_y"].items()}, verdict=verdict)
             summary[f"{model}_k{k}"] = entry
     # Holm over the primary family: the K=4 context step, per model
-    fam = {m: summary[f"{m}_k4"]["step_p"]["context"] for m in MODELS if f"{m}_k4" in summary}
+    fam = {f"{m}/{path}": summary[f"{m}_k4"][key]["context" if path == "X" else "context_under_ra"]
+           for m in MODELS if f"{m}_k4" in summary for path, key in (("X", "step_p"), ("Y", "step_y_p"))}
     if fam:
-        print("\nHolm over the K=4 context step (primary family):", {m: round(p, 5) for m, p in holm(fam).items()})
+        print("\nHolm over the K=4 context steps (primary family: 2 models x 2 paths):",
+              {k_: round(p, 5) for k_, p in holm(fam).items()})
     if args.json:
         Path(args.json).parent.mkdir(parents=True, exist_ok=True)
         Path(args.json).write_text(json.dumps(summary, indent=2, default=str), encoding="utf-8")
