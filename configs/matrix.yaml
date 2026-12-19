@@ -194,6 +194,13 @@ cells:
   # chain real arm on every question, so the pairing is exact; `real` is included here to check that on these two models too.
   - {id: none_llama31_hotpot, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 300, optional: true, arms: [real, none], est_hours: 1.5}
   - {id: none_qwen25_14b_hotpot, tier: 4, model: qwen25_14b, layout: chain, dataset: hotpotqa, n: 300, optional: true, arms: [real, none], est_hours: 2.0}
+  # R-088 (zero-key check on the two cloud models, HotpotQA questions 0-99): the last 10% of the relayed cache zero-filled,
+  # and the same slots masked instead. Intact and none come from none_*_hotpot (questions 0-99), which ran with the same
+  # settings, so they are not rerun here. Neither model has QK-norm, so the pre-registered prediction is zeroed << masked.
+  - {id: zk_zeroed10_llama31_n100, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.4, overrides: {frac_zeroed: 0.1}}
+  - {id: zk_masked10_llama31_n100, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.4, overrides: {frac_zeroed: 0.1, mask_damaged: true}}
+  - {id: zk_zeroed10_qwen25_14b_n100, tier: 4, model: qwen25_14b, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.6, overrides: {frac_zeroed: 0.1}}
+  - {id: zk_masked10_qwen25_14b_n100, tier: 4, model: qwen25_14b, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.6, overrides: {frac_zeroed: 0.1, mask_damaged: true}}
 
   # ---------- Wave A (RESULTS_LOG.md R-064): prune each child before the fan-in merge. Queue: scripts/run_acl_wave_a.ps1 ----------
   # real first in every cell: the merge arms replay its children. All optional: they run only when named with --cell.
