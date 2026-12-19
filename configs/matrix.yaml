@@ -189,6 +189,11 @@ cells:
   - {id: p2_fanin_merge_llama31_n300, tier: 4, model: llama31, layout: fanin, dataset: hotpotqa, n: 300, arms: [real, merge_concat, merge_right_aligned, merge_reencode, real@text], est_hours: 3.5}
   - {id: b1_qwen25_14b_hotpot, tier: 4, model: qwen25_14b, layout: chain, dataset: hotpotqa, n: 300, arms: [real@text, real, wrong@text, wrong], est_hours: 5.0, overrides: {content_matched: true}}
   - {id: p2_fanin_merge_qwen25_14b_n300, tier: 4, model: qwen25_14b, layout: fanin, dataset: hotpotqa, n: 300, arms: [real, merge_concat, merge_right_aligned, merge_reencode, real@text], est_hours: 5.0}
+  # R-083 (AC revision 1 for the two cloud models): the no-relay arm, to pair with the b1 cells' wrong arms above. A content-matched
+  # cell allows only real and wrong, so `none` runs in a plain chain cell. On all six local settings the b1 real arm equals the
+  # chain real arm on every question, so the pairing is exact; `real` is included here to check that on these two models too.
+  - {id: none_llama31_hotpot, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 300, optional: true, arms: [real, none], est_hours: 1.5}
+  - {id: none_qwen25_14b_hotpot, tier: 4, model: qwen25_14b, layout: chain, dataset: hotpotqa, n: 300, optional: true, arms: [real, none], est_hours: 2.0}
 
   # ---------- Wave A (RESULTS_LOG.md R-064): prune each child before the fan-in merge. Queue: scripts/run_acl_wave_a.ps1 ----------
   # real first in every cell: the merge arms replay its children. All optional: they run only when named with --cell.
