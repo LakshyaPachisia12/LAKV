@@ -21,6 +21,7 @@ Run it on an otherwise idle GPU (nothing else running, ideally a fresh process):
 Writes results/timing/<model>_<dataset>_n<N>.jsonl (one row per question and arm) and .summary.json.
 """
 import argparse
+import gc
 import json
 import os
 import random
@@ -98,14 +99,32 @@ def generated_tokens(row: dict) -> List[Optional[int]]:
     return [agent.get("gen_tokens") for agent in row.get("agents", [])]
 
 
+def relay_bytes_per_token(config) -> int:
+    """Bytes one relayed token's cache takes in bf16: K and V, every layer, every KV head (R-090 payload column)."""
+    head_dim = getattr(config, "head_dim", None) or config.hidden_size // config.num_attention_heads
+    kv_heads = getattr(config, "num_key_value_heads", None) or config.num_attention_heads
+    return 2 * config.num_hidden_layers * kv_heads * head_dim * 2
+
+
+def relay_kv_bytes(relay_cache_lens, bytes_per_token: int) -> Optional[int]:
+    """Total cache bytes handed to the receivers of one question (every hop's relayed cache, as sent in full)."""
+    lens = [n for n in (relay_cache_lens or []) if n]
+    return sum(lens) * bytes_per_token if lens else None
+
+
 def _sync(device: str) -> None:
     if str(device).startswith("cuda") and torch.cuda.is_available():
         torch.cuda.synchronize()
 
 
 def time_arms(runners: Dict[str, ArmRunner], question_ids: Sequence[int], warmup_ids: Sequence[int],
-              device: str, clock: Callable[[], float] = time.perf_counter) -> List[dict]:
-    """Warm up every arm, then time every question in every arm, interleaved with a rotating order."""
+              device: str, clock: Callable[[], float] = time.perf_counter, free_between: bool = False) -> List[dict]:
+    """Warm up every arm, then time every question in every arm, interleaved with a rotating order.
+
+    free_between (R-090): before each timed question (outside the timed window) collect garbage and empty the CUDA
+    allocator cache, so three resident pipelines cannot push reserved memory past the card and spill into shared system
+    memory (the R-047 artifact; the likely cause of R-018's slow same-content-text hops, which a 7 Dec profile of
+    question 13 alone did not reproduce with determinism on or off). Peak reserved memory is recorded per row."""
     arms = list(runners)
     for qid in warmup_ids:
         for arm in arms:
@@ -114,6 +133,10 @@ def time_arms(runners: Dict[str, ArmRunner], question_ids: Sequence[int], warmup
     use_cuda = str(device).startswith("cuda") and torch.cuda.is_available()
     for position, qid in enumerate(question_ids):
         for order, arm in enumerate(rotated(arms, position)):
+            if free_between:
+                gc.collect()
+                if use_cuda:
+                    torch.cuda.empty_cache()
             if use_cuda:
                 torch.cuda.reset_peak_memory_stats()
             _sync(device)
@@ -128,6 +151,7 @@ def time_arms(runners: Dict[str, ArmRunner], question_ids: Sequence[int], warmup
                         "generated_tokens": generated_tokens(row),
                         "relay_cache_lens": row.get("relay_cache_lens"),
                         "peak_mem_mb": (torch.cuda.max_memory_allocated() / 2**20) if use_cuda else None,
+                        "peak_reserved_mb": (torch.cuda.max_memory_reserved() / 2**20) if use_cuda else None,
                         "predicted": row.get("predicted")})
     return out
 
@@ -196,6 +220,12 @@ def main():
     parser.add_argument("--arms", nargs="+", default=list(ARMS), choices=list(ARMS))
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--output_dir", default=os.path.join("results", "timing"))
+    parser.add_argument("--no_deterministic", action="store_true",
+                        help="R-090: skip enable_deterministic(), to test whether deterministic kernels cause the slow "
+                             "same-content-text path on long inputs seen in R-018. Output files get a _nodet suffix.")
+    parser.add_argument("--free_between", action="store_true",
+                        help="R-090: empty the CUDA allocator cache before every timed question (untimed) and record "
+                             "peak reserved memory, so no run spills into shared memory. Output files get a _free suffix.")
     args = parser.parse_args()
 
     from harness.determinism import enable_deterministic
@@ -210,23 +240,31 @@ def main():
     question_ids = get_question_ids(args.dataset, "test")[:args.n]
     warmup_ids = get_question_ids(args.dataset, "test")[args.n:args.n + args.warmup]
 
-    enable_deterministic()   # as in every matrix cell, so the timing matches what the matrix ran
+    if not args.no_deterministic:
+        enable_deterministic()   # as in every matrix cell, so the timing matches what the matrix ran
     model, tokenizer = runner.load_model_once(args.model)
+    kv_bytes_per_token = relay_bytes_per_token(model.config)
     context = runner.RunContext(model=model, tokenizer=tokenizer, data=runner.load_data(args.dataset),
                                 pool_kind=runner.donor_pool_kind())
     runners = {arm: ArmRunner(arm, arm_params(arm, base, cache_settings, text_settings), context, args.seed)
                for arm in args.arms}
-    rows = time_arms(runners, question_ids, warmup_ids, context.device)
+    rows = time_arms(runners, question_ids, warmup_ids, context.device, free_between=args.free_between)
+    for row in rows:
+        row["relay_kv_bytes"] = relay_kv_bytes(row.get("relay_cache_lens"), kv_bytes_per_token)
 
     out_dir = Path(args.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    stem = f"{args.model.split('/')[-1]}_{args.dataset}_n{args.n}"
+    stem = (f"{args.model.split('/')[-1]}_{args.dataset}_n{args.n}" + ("_nodet" if args.no_deterministic else "")
+            + ("_free" if args.free_between else ""))
     with open(out_dir / f"{stem}.jsonl", "w", encoding="utf-8") as f:
         for row in rows:
             f.write(json.dumps(row) + "\n")
     summary = summarize(rows)
     # arms_run, not arms: "arms" holds the per-arm results (it was overwritten here before 7 Dec; RESULTS_LOG R-018)
     summary.update(model=args.model, dataset=args.dataset, arms_run=args.arms, warmup=args.warmup,
+                   deterministic=not args.no_deterministic, free_between=args.free_between,
+                   kv_bytes_per_token=kv_bytes_per_token,
+                   max_peak_reserved_mb=max((r["peak_reserved_mb"] or 0) for r in rows) if rows else None,
                    gpu=torch.cuda.get_device_name(0) if torch.cuda.is_available() else None)
     with open(out_dir / f"{stem}.summary.json", "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
