@@ -45,7 +45,7 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 **Validity checks (fixed in R-095).**
 1. Intact beats none by 38 points (needed 10): met. The model uses the cache.
 2. Context: the longest sequence any agent saw (relayed cache + own prompt + own generation) is 3,708 tokens; no question exceeds 4,096 and none exceeds 3,900, in any of the four arms (110 logged rows per arm file, including the 10-question smoke). The limit-hit counts are 0-3 per agent in every arm, with no sign of a token-cap artifact.
-3. The third validity item of R-095 (cut off in my copy of the entry) was not re-checked here.
+3. Token-limit hits are counted (0-3 per agent in every arm, see above). Repetition loops were **not** counted; I have not read the raw outputs for them.
 
 **Reading rule applied.**
 - *QK-norm protects (replicates R-032):* zeroed10 - masked10 within +-5 points (+2), McNemar p > 0.05 (0.77), zeroed10 not below none by more than 5 (it is 37 above). **Met as written.**
