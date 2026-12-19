@@ -1,0 +1,71 @@
+"""CPU tests of the novelty-wave gates (scripts/verify_exp3to6.py) on synthetic log rows."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import verify_exp3to6 as v  # noqa: E402
+from lakv import novelty_arms as na  # noqa: E402
+
+
+def row(q, gens=(0, 5, 5), prompts=None, cache=(30, 40), audit=None, question="Context:\nx\n\nQuestion: who?"):
+    prompts = prompts or ["p0", "p1", "p2"]
+    agents = [{"agent": i, "prompt": prompts[i], "prompt_ids": list(range(30)) if i == 0 else [1], "output": "o",
+               "relayed_cache_len": 0 if i == 0 else cache[i - 1], "gen_tokens": gens[i]} for i in range(len(gens))]
+    return {"qid": q, "skip_reason": None, "agents": agents, "audit_logs": audit or [], "question": question}
+
+
+def test_cap_zero_passes_and_fails():
+    cell = {"id": "c", "overrides": {"sender_tokens": 0}}
+    assert v.check_rows(cell, "real", [row(0, cache=(31, 40))]) == []
+    assert v.check_rows(cell, "real", [row(0, cache=(60, 80))])          # cache longer than the sender's prompt
+    assert v.check_rows(cell, "real", [row(0, gens=(3, 5, 5), cache=(30, 40))])   # sender wrote tokens
+
+
+def test_distractor_requires_task_and_passages():
+    cell = {"id": "c", "overrides": {"sender_tokens": 16, "sender_task": "count"}}
+    ok = ["Context:\nx\n\nQuestion: " + na.SENDER_TASKS["count"], "p1", "p2"]
+    assert v.check_rows(cell, "real", [row(0, gens=(2, 5, 5), prompts=ok, cache=(31, 40))]) == []
+    leaked = ["Context:\nx\n\nQuestion: who? " + na.SENDER_TASKS["count"], "p1", "p2"]
+    assert v.check_rows(cell, "real", [row(0, gens=(2, 5, 5), prompts=leaked)])
+
+
+def test_role_suffix_only_on_sender():
+    cell = {"id": "c", "overrides": {"sender_system": "caps"}}
+    suffix = na.SENDER_SYSTEM_SUFFIXES["caps"]
+    assert v.check_rows(cell, "real", [row(0, prompts=["a" + suffix, "b", "c"])]) == []
+    assert v.check_rows(cell, "real", [row(0, prompts=["a", "b", "c"])])
+    assert v.check_rows(cell, "real", [row(0, prompts=["a" + suffix, "b" + suffix, "c"])])
+
+
+def test_band_entries_and_depth():
+    cell = {"id": "c", "overrides": {"band": "top", "band_op": "wrong"}}
+    entry = {"mode": "band_wrong", "band_layers": [19, 20]}
+    assert v.check_rows(cell, "real", [row(0, audit=[entry, entry])]) == []
+    assert v.check_rows(cell, "real", [row(0, audit=[entry])])
+    deep = {"id": "d", "overrides": {"depth": 4}}
+    good = row(0, gens=(5,) * 5, prompts=["p"] * 5, cache=(10, 20, 30, 40))
+    assert v.check_rows(deep, "real", [good]) == []
+    assert v.check_rows(deep, "real", [row(0)])                          # three agents at depth 4
+    flat = row(0, gens=(5,) * 5, prompts=["p"] * 5, cache=(10, 10, 30, 40))
+    assert v.check_rows(deep, "real", [flat])
+
+
+def test_no_scored_rows_is_a_problem():
+    assert v.check_rows({"id": "c", "overrides": {}}, "real", [{"qid": 0, "skip_reason": "x"}])
+
+
+def test_rows_for_finds_the_arm_by_config_and_params(tmp_path):
+    import json
+    cell = {"id": "c", "dataset": "hotpotqa", "layout": "chain", "overrides": {"sender_tokens": 8}}
+    folder = tmp_path / "Qwen_abc123"
+    folder.mkdir()
+    for config, arm, relay in (("A_nopass", "real", "cache"), ("text_agent_nopass", "real", "text")):
+        params = {"arm": arm, "relay": relay, "sender_tokens": 8}
+        other = {"arm": arm, "relay": relay, "sender_tokens": 16}
+        with open(folder / f"hotpotqa_{config}_v1_tok448_seed0.jsonl", "w") as f:
+            f.write(json.dumps({"qid": 0, "params": params, "tag": "mine"}) + "\n")
+            f.write(json.dumps({"qid": 1, "params": other}) + "\n")
+    cache = v.rows_for(cell, "real", tmp_path)
+    text = v.rows_for(cell, "real@text", tmp_path)
+    assert [r["qid"] for r in cache] == [0] and [r["qid"] for r in text] == [0]
+    assert v.rows_for(cell, "real", tmp_path, qids=[5]) == []
