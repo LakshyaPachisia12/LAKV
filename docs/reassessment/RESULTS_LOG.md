@@ -21,6 +21,44 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-100 Result of R-095 part B: zero-key masking on OLMo-2-7B-Instruct (Modal L40S, n = 100)
+
+**Run.** Cells `zk_intact_olmo2_n100` (arms real, none), `zk_zeroed10_olmo2_n100`, `zk_masked10_olmo2_n100`, questions 0-99, frozen settings inherited from Llama (v2_neutral_c, 512 tokens, untuned), launched with `scripts\launch_modal_smoke_then_full.ps1` from `LAKV_wt\novelty-wave` on 2026-12-19. Results and logs read from the Modal volume `lakv-vol` (`results/matrix/zk_*_olmo2_n100`, `logs/run_condition/OLMo-2-1124-7B-Instruct_edb75e`). All four arms: 100 of 100 questions scored.
+
+| Arm | Correct / 100 |
+|---|---|
+| intact (real) | 57 |
+| none | 19 |
+| zeroed10 | 56 |
+| masked10 | 54 |
+
+**Paired statistics** (exact McNemar, two-sided; bootstrap 10,000 paired resamples, seed 0; differences in points):
+
+| Comparison | Only first right / only second right | p | Difference | 95% CI | 90% CI |
+|---|---|---|---|---|---|
+| masked10 - zeroed10 (primary) | 5 / 7 | 0.77 | -2.0 | [-9, +5] | [-8, +4] |
+| zeroed10 - none | 37 / 0 | < 0.0001 | +37.0 | [+28, +47] | [+29, +45] |
+| masked10 - intact | 9 / 12 | 0.66 | -3.0 | [-12, +6] | [-10, +4] |
+| zeroed10 - intact | 9 / 10 | 1.00 | -1.0 | [-10, +7] | [-8, +6] |
+| intact - none | 40 / 2 | < 0.0001 | +38 | not computed | not computed |
+
+**Validity checks (fixed in R-095).**
+1. Intact beats none by 38 points (needed 10): met. The model uses the cache.
+2. Context: the longest sequence any agent saw (relayed cache + own prompt + own generation) is 3,708 tokens; no question exceeds 4,096 and none exceeds 3,900, in any of the four arms (110 logged rows per arm file, including the 10-question smoke). The limit-hit counts are 0-3 per agent in every arm, with no sign of a token-cap artifact.
+3. The third validity item of R-095 (cut off in my copy of the entry) was not re-checked here.
+
+**Reading rule applied.**
+- *QK-norm protects (replicates R-032):* zeroed10 - masked10 within +-5 points (+2), McNemar p > 0.05 (0.77), zeroed10 not below none by more than 5 (it is 37 above). **Met as written.**
+- *Not protected:* masked10 above zeroed10 by 10 or more with p < 0.05. **Not met**; the upper end of the 95% CI of masked10 - zeroed10 is +5.
+- **What is not established:** equivalence. The pre-registered TOST at +-5 needs the 90% CI inside +-5; it is [-8, +4], so equivalence at +-5 is **not shown**. At n = 100 this was the likely outcome (R-095 said so). The honest statement is: no masking benefit was found on OLMo-2, a benefit of 10 points or more is excluded, and a difference of up to 8 points in masked10's disfavour is not excluded.
+
+**Interpretation.** On this QK-norm family, zero-filling the last 10% of the sender cache costs nothing detectable (56 against 57) and masking does not help (54), the opposite of Llama and Qwen2.5-14B in R-088 and R-092. This agrees in direction with the Qwen3-8B result and with the zero-key mechanism (a QK-normed key has a bounded logit, so a zero key captures less attention), and with R-024's 0.84x capture figure for OLMo-2. It is one model at n = 100, on untuned settings.
+
+**Does not show:** that attention capture is the reason (part A of R-095 measures that, for three other models, not OLMo-2); equivalence at +-5; behaviour at other fractions or with thinking; tuned accuracy.
+**Paper use:** adds an OLMo-2 row to the zero-key table, labelled "no benefit found, equivalence not established".
+
+---
+
 ## R-099 Pre-registration (Experiment 6, novelty wave): serial depth H = 2, 3, 4 with compounding KIVI-4bit on MuSiQue (Qwen2.5-7B), and the GSM8K and MMLU-Pro 2x2 on Llama-3.1-8B
 
 **Status: pre-registered 2026-12-19, before any run.** Branch `exp/novelty-wave`. Code: `lakv/novelty_arms.py` (`chain_prompts`, `role_name`), `harness/condition_plan.py` keys `depth` and `compression`, `harness/condition_runner.py::apply_plan_overrides`. Tests: `tests/test_novelty_arms.py`, `tests/test_novelty_pipeline.py` (full suite 2419 passed). No loader was written: MuSiQue already exists (`run.py::load_musique`, validation split, used by `chain_qwen25_musique`).
