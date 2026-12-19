@@ -8,9 +8,49 @@ never test or donor questions), real arm only, once for text and once for cache;
 \label{app:budget}
 \todo{R-014: 512-token control, Mistral and Qwen3-8B, n=100; limit-hit views (R-019 A4).}
 
-\section{Timing}
+\section{Timing and payload size}
 \label{app:timing}
-\todo{R-018: interleaved, CUDA-synchronised timing, medians only; the slow path in long same-content inputs (E1/E2).}
+% Sources: RESULTS_LOG R-018 (n=50), R-093 (n=30 rerun), R-059 (receiver time by length), R-090 (payload,
+% docs/reassessment/checks/relay_payload_sizes.py).
+\paragraph{Wall-clock time.} We time the cache, same-content text and message-text arms interleaved on the same
+questions, with CUDA synchronisation, on one RTX 4090 (HotpotQA chain, $n=50$). Median per-question wall time, cache
+minus same-content text, is $-0.87$\,s on Qwen2.5-7B and $-0.97$\,s on Mistral-7B; cache minus message text is $+0.73$\,s
+and $+0.66$\,s. The receiver's prefill is 225 against 4{,}037 tokens (Qwen2.5) and 174 against 4{,}178 (Mistral). A rerun
+on 30 questions that empties the allocator cache before every question gives $-0.55$\,s and $-0.84$\,s against
+same-content text, and $+0.59$\,s and $+0.36$\,s against message text. Measured alone, the receiver's prefill takes
+32--47\,ms with the cache against 143--1{,}156\,ms for the same tokens as text, from 1k to 8k tokens.
+
+We report medians only. In both runs a few same-content text hops on the longest inputs (above about 2{,}400 cached
+tokens) take 13--60\,s instead of under 1\,s. In the rerun, the two slow hops on Mistral (23.7\,s and 13.7\,s) are
+exactly the ones where the allocator's reserved memory exceeded the card's 24\,GB, so we attribute them to spilling into
+host memory on long text inputs, not to the text channel itself. Deterministic kernels are not the cause: profiled
+alone, a question whose hop took 44\,s in the first run takes 1.20\,s with them and 1.15\,s without.
+
+\paragraph{Payload size.} Table~\ref{tab:payload} gives the bytes a receiver must obtain per question: the relayed cache
+in bf16 at both relay hops, against the same content as UTF-8 text. KV relay saves receiver prefill but never bytes.
+
+\begin{table}[h]
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Setting & KB/token & Cache (MB) & Text (KB) & Cache/text \\
+\midrule
+Qwen2.5-7B HotpotQA & 56 & 196.7 & 14.9 & 13{,}552$\times$ \\
+Qwen2.5-7B 2Wiki & 56 & 154.5 & 10.9 & 14{,}534$\times$ \\
+Mistral-7B HotpotQA & 128 & 473.2 & 14.0 & 34{,}624$\times$ \\
+Mistral-7B 2Wiki & 128 & 357.0 & 9.9 & 36{,}959$\times$ \\
+Qwen3-8B HotpotQA & 144 & 491.5 & 14.4 & 35{,}001$\times$ \\
+Qwen3-8B 2Wiki & 144 & 374.8 & 10.2 & 37{,}760$\times$ \\
+Llama-3.1-8B HotpotQA & 128 & 445.4 & 15.5 & 29{,}368$\times$ \\
+Qwen2.5-14B HotpotQA & 192 & 678.9 & 15.0 & 46{,}356$\times$ \\
+\bottomrule
+\end{tabular}
+\caption{Bytes relayed per question (mean over $n=300$, content-matched cells). KB/token: $2 \times$ layers $\times$ KV
+heads $\times$ head dimension $\times$ 2 bytes. Cache: tokens cached at both relay hops $\times$ KB/token,
+uncompressed. Text: the same content as UTF-8.}
+\label{tab:payload}
+\end{table}
 
 \section{Full tables and prompts}
 \todo{Per-cell tables with Holm-adjusted p-values (make\_tables.py); every agent prompt (export\_prompts.py) and the

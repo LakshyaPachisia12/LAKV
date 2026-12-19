@@ -88,7 +88,11 @@ Mistral, where zeros win more heads (73\% vs 53\%), falls faster: 37, 5, 0 and 0
 masked. On Qwen3-8B, where zeros win no heads, zeroing and masking are indistinguishable at every dose (61/61, 58/57,
 53/53, 43/43; at most one discordant question, $p=1$; 88--96 of 100 answers identical). The three models order exactly
 as the intact-run prediction says, which turns Eq.~\ref{eq:damping} from an attention measurement into an accuracy
-prediction.
+prediction. The pattern holds on the two untuned models, neither of which uses QK-norm (pre-registered; last 10\% of
+every relayed cache, $n=100$). Intact, masked, zeroed and no cache score 54, 53, 1 and 18 on Llama-3.1-8B, and 66, 65, 7
+and 25 on Qwen2.5-14B. Masking beats zero-filling by 52 and 58 points (Holm $p<10^{-15}$) and stays within one point of
+the intact cache, while zero-filling a tenth of the cache scores 17--18 points below no cache at all. On Llama the zeroed
+receiver runs to the token limit on 37 of 100 questions.
 
 \begin{table}[t]
 \centering\small

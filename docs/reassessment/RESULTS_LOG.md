@@ -55,19 +55,22 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
-## R-091 R-083 result (Llama-3.1-8B complete; Qwen2.5-14B 175/300): on Llama a wrong relay is worse than none, equally through cache and text
+## R-091 R-083 result: on Llama a wrong relay is worse than none, equally through cache and text; on Qwen2.5-14B wrong = none
 
-**Run:** Modal, started 19 Dec 09:23. Llama finished 10:42; the 14B app is still running (none arm 175/300 at 11:51). Same pull and script as R-092. **Gate:** new real = b1 real on all 300 questions, both models: OK.
+**Run:** Modal, started 19 Dec 09:23. Llama finished 10:42, 14B about 12:30. Final pull `LAKV_backup\modal_20261219_1231` (Llama numbers identical to the 11:51 pull). Script `checks/analyze_modal_r083_r088.py`. **Gate:** new real = b1 real on all 300 questions, both models: OK.
 
 | Model | n (paired) | None | Wrong cache − none | Wrong text − none | Real − none |
 |---|---|---|---|---|---|
 | Llama-3.1-8B | 287 | 18.5 | −7.7; 95% [−11.8, −3.5]; 8/30; p = 5e-4 | −7.0; [−11.1, −3.1]; 8/28; p = 0.001 | +38.3 (n = 300) |
-| Qwen2.5-14B (partial) | 171 | 23.4 | −0.6; [−4.1, +2.9]; 4/5 | 0.0; [−3.5, +3.5]; 5/5 | +39.4 (n = 175) |
+| Qwen2.5-14B | 289 | 20.4 | +0.3; [−2.4, +3.1]; 9/8; p = 1.0 | +0.7; [−2.1, +3.5]; 10/8; p = 0.81 | +38.3 (n = 300) |
+
+- 14B: prediction |wrong − none| < 4 with the CI including 0: **met**. Channels within 1.5: met (+0.3 vs +0.7).
+- Over all eight settings: wrong ≈ none on six; a harm on Qwen3-8B HotpotQA (−2.8) and Llama (−7.7), each matched by text.
+- An interim 14B read at 175/300 (−0.6) was not used.
 
 - **Prediction |wrong − none| < 4 with the CI including 0: not met on Llama.** A wrong relay costs Llama 7–8 points against no relay.
 - **Prediction channels within 1.5 points: met on Llama** (−7.7 vs −7.0). The harm comes from the wrong content, not from the cache: the same donor as text hurts as much.
 - No token-limit loops in none or wrong (0%), so this is not a garbage-output artifact.
-- 14B is on track for the null, but is not final. Rerun this script when the app stops.
 - **Paper use:** the wrong−none row for Llama is −7.7 (cache) and −7.0 (text). The §4 sentence must say that on one untuned model wrong content hurts in both channels alike. The claim that survives is "the cache does not amplify wrong content", not "wrong content is harmless".
 
 ---

@@ -1,7 +1,9 @@
 # Revision note for ARR resubmission of Submission 6698
 
-<!-- Draft 19 Dec 2026. Fill the two [R-083] placeholders when the none arms for Llama-3.1-8B and Qwen2.5-14B finish.
-     Every number below is in RESULTS_LOG (R-009, R-010, R-015, R-033, R-034, R-036, R-041, R-082) and in the paper. -->
+<!-- Draft 19 Dec 2026. Every number below is in RESULTS_LOG (R-009, R-010, R-015, R-033, R-034, R-036, R-041, R-082,
+     R-083, R-087, R-090, R-091, R-092, R-093) and in the paper. -->
+<!-- Pending: R-089 (Mistral-7B GSM8K content-matched chain), running 19 Dec. -->
+
 
 We thank the area chair and the reviewers. The meta-review asked for two revisions and noted that, at rebuttal time, the
 controls behind them had only been promised. **Both have now been run, at n = 300 per setting, and are reported in the paper.**
@@ -16,7 +18,7 @@ where it came from.
 - It is eligible only if its length is within 5% of the real cache's length at the same hop.
 - It is injected exactly as computed: no padding, truncation or re-positioning.
 - We re-measured wrong vs no cache under this procedure on three tuned models (Qwen2.5-7B, Mistral-7B, Qwen3-8B) and two datasets (HotpotQA, 2WikiMultihopQA). Each comparison is paired on the same questions.
-- For Llama-3.1-8B and Qwen2.5-14B the wrong arm is in the paper. Their no-cache arm is [R-083].
+- For Llama-3.1-8B and Qwen2.5-14B we ran the no-cache arm on the same 300 questions; its real arm reproduces the content-matched cell's real arm exactly, so the comparison is paired.
 
 **Donor handling** is a new paragraph in §3 ("Donor handling"). It states:
 - where donors come from;
@@ -37,11 +39,14 @@ We also checked the logs of every substitution. Each donor is between 0.950 and 
 | Mistral-7B 2Wiki | 18.9 | 18.6 | +0.3 [−4.1, +4.8] |
 | Qwen3-8B HotpotQA | 16.0 | 18.8 | −2.8 [−5.6, −0.3] |
 | Qwen3-8B 2Wiki | 24.7 | 24.3 | +0.3 [−3.0, +3.7] |
-| Llama-3.1-8B HotpotQA | 10.8 | [R-083] | [R-083] |
-| Qwen2.5-14B HotpotQA | 20.8 | [R-083] | [R-083] |
+| Llama-3.1-8B HotpotQA | 10.8 | 18.5 | −7.7 [−11.8, −3.5] |
+| Qwen2.5-14B HotpotQA | 20.8 | 20.4 | +0.3 [−2.4, +3.1] |
 
-- With unmodified donors, a wrong cache is no better than no cache. It is also not meaningfully worse: five of the six settings are within −0.7 to +2.4 points.
-- The one exception is Qwen3-8B on HotpotQA (−2.8 points). The same wrong content given as text is −3.5 there, so the cache does not amplify the harm.
+- With unmodified donors, a wrong cache is never better than no cache. On six of the eight settings it is also not meaningfully worse (−0.7 to +2.4 points, every interval spanning zero).
+- Two settings show a harm: Qwen3-8B on HotpotQA (−2.8) and Llama-3.1-8B (−7.7, p = 0.0005). In both, the same wrong content given as text costs as much (−3.5 and −7.0), and the two channels disagree on at most two questions. Misleading content can mislead the receiver, but the cache does not amplify it over text.
+- This shared content harm is different from the two failures that are specific to KV relay, which §4 now separates from it:
+  - zero-filled slots put the receiver below no relay (§5);
+  - caches merged from three or more children fall behind the same tokens read as text (§6).
 - The real cache beats no cache by 21-40 points on every setting.
 - The earlier 23-30-point "wrong is worse than none" gap came from cutting or zero-padding donors to the target length. §5 now analyses why zero-padding is not neutral (zero keys draw attention on models without QK-norm), and no result in the paper uses that procedure.
 
@@ -74,6 +79,14 @@ We also checked the logs of every substitution. Each donor is between 0.950 and 
   - Right-aligning the children's positions, a training-free fix, recovers the loss on all four: fully on three, and most of it at 14B (52.0 vs text's 56.3). On Mistral it does no harm.
   - The fix adds 9.7 points on Llama-3.1-8B and 10.7 on Qwen2.5-14B (both p = 1e-4; Holm over the two models).
   - We applied the same content-matched control to fan-in with 2-4 children. It shows a limit of KV relay, and we report it as one. Right alignment equals joint re-reading of the same tokens at 2 children. At 4 children the jointly read tokens win by 10.8 points (Qwen2.5) and 13.5 points (Qwen3-8B), both p < 1e-4. So §6 now gives the rule: right-align caches for up to two children; beyond that, re-encode or relay text.
+- **Zero-filled vs masked slots on the two new models (§5, pre-registered, n = 100):**
+  - Zero-filling the last 10% of every relayed cache scores 1 (Llama-3.1-8B) and 7 (Qwen2.5-14B), 17-18 points below no cache.
+  - Masking the same slots scores 53 and 65, within one point of the intact cache (54 and 66).
+  - Masked beats zeroed by 52 and 58 points (Holm p < 1e-15). The zero-key effect now holds on five models up to 14B.
+- **Systems cost (§4 and the appendix):**
+  - In median wall time the cache is 0.9-1.0 s faster than the same content as text, and 0.7 s slower than message text.
+  - We report medians only. A few long text hops slowed down when GPU memory spilled past the 24 GB card.
+  - The relayed cache is 13,552-46,356 times larger in bytes than the same content as text (155-679 MB vs 10-16 KB per question). KV relay saves receiver prefill, not bandwidth, and the paper now says so.
 - **Statistics:**
   - All comparisons are paired (exact McNemar, bootstrap intervals), with Holm correction within pre-declared families.
   - The paper no longer claims that every timeout-rate pair is significant. The reviewers correctly pointed out that zeroed vs random gives p = 0.50.

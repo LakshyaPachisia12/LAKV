@@ -7,6 +7,15 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-19 (12:35): 14B none arm done; paper and revision note updated; freeze after R-089
+
+- **R-091 final:** Qwen2.5-14B wrong − none is +0.3 [−2.4, +3.1], so the prediction is met there. Six of eight settings are null; Llama (−7.7) and Qwen3-8B HotpotQA (−2.8) show a harm that text shows equally.
+- **Paper:** §4 now frames wrong vs none as channel parity. It separates this shared content harm from the KV-specific failures: zero-fill, which scores below no relay, and K≥3 fan-in, which falls behind same-content text but is not below no relay. §5 adds the Llama/14B zero-key result. The appendix adds the timing medians, the spill note and the payload table. `tab:equiv` and the revision note have no placeholders left.
+- **Google Doc run table:** 16 rows added (R-074 to R-093, plus R-089 as running).
+- **Decision (user):** R-089 is the last experiment. After it, all GPU and Modal work freezes, and the focus is the manuscript.
+
+---
+
 ## 2026-12-19 (11:50): Modal R-083/R-088 and the timing rerun landed (R-091 to R-093)
 
 - **R-092:** zero-key replicates on Llama and 14B (masked = intact, zeroed far below none).
