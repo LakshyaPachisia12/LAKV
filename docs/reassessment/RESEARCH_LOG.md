@@ -7,6 +7,24 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-19 (late): §6 K-scaling and compression paragraphs; three final runs before the 22 Dec freeze (R-088 to R-090)
+
+**Paper.**
+- §6 now says where separately built caches stop combining: right-align up to two children; beyond that, re-encode or relay text (R-087, R-085, R-080).
+- It also covers compressing the merged caches: KIVI's value fix removes the Qwen3 cost (R-086).
+- The revision note gets one R-081 line. The Llama/14B `none` placeholders stay until R-083 lands.
+
+**Three final runs, all prepared and dry-run:**
+- **R-088:** zero-key on Llama and 14B (Modal, two separate processes, after or alongside R-083).
+- **R-089:** Mistral GSM8K content-matched 2×2 (local 4090, about 11–14 h).
+  - Chosen over Llama on Modal because it is free, the GPU is idle, and the code path exists locally.
+- **R-090:** systems.
+  - The payload table is computed from saved records (cache 13,552×–46,356× larger than the same content as text).
+  - The timing rerun is optional.
+  - An old isolated profile already shows the slow text hops are not caused by deterministic kernels. So the rerun drops the planned `--no_deterministic` test and adds `--free_between` (empty the allocator between questions, log peak reserved).
+
+---
+
 ## 2026-12-19 (night): the 17 Dec queue had already run everything; R-077 to R-081 analysed (R-084 to R-087)
 
 **Correction.** I told the user three times today that the R-077 to R-081 queue had "not been launched".

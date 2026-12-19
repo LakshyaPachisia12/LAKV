@@ -73,6 +73,7 @@ We also checked the logs of every substitution. Each donor is between 0.950 and 
   - Concatenating separately built caches loses accuracy on four of five models; Mistral-7B shows no loss.
   - Right-aligning the children's positions, a training-free fix, recovers the loss on all four: fully on three, and most of it at 14B (52.0 vs text's 56.3). On Mistral it does no harm.
   - The fix adds 9.7 points on Llama-3.1-8B and 10.7 on Qwen2.5-14B (both p = 1e-4; Holm over the two models).
+  - We applied the same content-matched control to fan-in with 2-4 children. It shows a limit of KV relay, and we report it as one. Right alignment equals joint re-reading of the same tokens at 2 children. At 4 children the jointly read tokens win by 10.8 points (Qwen2.5) and 13.5 points (Qwen3-8B), both p < 1e-4. So §6 now gives the rule: right-align caches for up to two children; beyond that, re-encode or relay text.
 - **Statistics:**
   - All comparisons are paired (exact McNemar, bootstrap intervals), with Holm correction within pre-declared families.
   - The paper no longer claims that every timeout-rate pair is significant. The reviewers correctly pointed out that zeroed vs random gives p = 0.50.

@@ -1,4 +1,5 @@
-% Draft 7 Dec 2026. Sources: RESULTS_LOG R-013 (screen, n=100), R-016 (n=300 Qwen2.5 + Mistral), R-019 obs. 2
+% Revised 19 Dec 2026: K-scaling (R-087 = R-081 result, R-085 = R-077, R-080), compression (R-070, R-076, R-086 = R-078),
+% Llama/14B (R-082). Draft 7 Dec 2026. Sources: RESULTS_LOG R-013 (screen, n=100), R-016 (n=300 Qwen2.5 + Mistral), R-019 obs. 2
 % (abstention), X3 (p2_fanin_x3_qwen25_n300 + scripts/fanin_attention.py, pending), F3 (Qwen3-8B fan-in, R-035).
 \section{Fan-in: The Far Block Is Under-Read}
 \label{sec:fanin}
@@ -35,7 +36,7 @@ under-reads whichever block ends \emph{earlier relative to the other}, however f
 probe agrees for concatenation (mass 0.22 on the earlier block vs 0.31 on the later one) and right alignment (0.29 vs
 0.28). The mean over heads does not show the shared-start imbalance, so the accuracy split is our evidence for it.
 Qwen3-8B shows the same loss and the same fix ($n=300$): concatenation 46.3\%, right-aligned 58.0\% (45 vs 10
-  discordant, $p=2	imes10^{-6}$), same-content text 56.3\%; right-aligned is indistinguishable from text (+1.7, $p=0.56$).
+  discordant, $p=2\times10^{-6}$), same-content text 56.3\%; right-aligned is indistinguishable from text (+1.7, $p=0.56$).
   QK-norm does not protect against this loss, which is a positions effect, not a zero-fill effect.
 The loss and the fix also hold on a second family and at twice the scale (Table~\ref{tab:fanin}; both models untuned,
 pre-registered): right alignment beats concatenation by 9.7 points on Llama-3.1-8B (42 vs 13 discordant, $p=1\times10^{-4}$)
@@ -63,6 +64,32 @@ re-encoded after it; text: the children's outputs as text. The merge arms replay
 are paired. $^\dagger$Untuned; compare within the row.}
 \label{tab:fanin}
 \end{table}
+
+\paragraph{More children: where separately built caches stop combining.} With three and four children (passages
+split three or four ways; HotpotQA, pre-registered), we add the content-matched control to the fan-in: the aggregator
+re-reads, as ordinary input, exactly the token stream the merged cache holds (every child's prompt, passages and
+output), encoded jointly. At $K=2$ this control equals right alignment on all three models (differences $+0.7$ to
+$+2.7$, all $p\geq0.27$), so the two-child fix is complete. As $K$ grows, the gap opens on every model (Qwen2.5:
+$+1.7$, $+9.0$, $+10.8$ points at $K=2,3,4$; Qwen3-8B: $+0.7$, $+7.0$, $+13.5$; Mistral: $+2.7$, $+7.0$, $+8.0$). At $K=4$
+the same tokens read jointly beat the best cache merge by 10.8 points on Qwen2.5 (40.2\% vs 29.5\%, $n=400$) and by 13.5
+on Qwen3-8B (60.0\% vs 46.5\%, $n=400$; both Holm $p<10^{-4}$); on Mistral the gap is 8.0 points ($n=100$, Holm
+$p=0.096$). Joint encoding of the same tokens beats separate encoding at fixed positions in every cell
+($+8$ to $+26.5$ points). So beyond two children the loss is specific to KV relay: separately computed caches stop
+combining, even when positions are corrected. Re-encoding the children's conclusions after the merged cache recovers
+most of the loss at $K=4$. It beats right alignment by 17.3 points on 300 further Qwen2.5 questions (44.3\% vs 27.0\%,
+$p<10^{-4}$) and by 9.0 on Qwen3-8B (55.0\% vs 46.0\%, $p=10^{-4}$). It is equivalent to text on Qwen3-8B (90\% CI
+$[-2.7, +4.0]$), and just misses equivalence on Qwen2.5 ($[-5.7, +1.0]$). On Mistral it does not beat right alignment
+at $K=3$ or 4. Re-encoding reads the same fresh tokens as text relay, so it is a repair, not a saving.
+\textbf{Rule:} right-align the children's caches for up to two children; beyond that, re-encode the conclusions or
+relay text.
+
+\paragraph{Compressing the merged caches.} Right-aligned fan-in survives quantization of the relayed caches ($K=2$,
+$n=300$, pre-registered). KIVI's 4-bit scheme (keys per channel, values per head; 3.9$\times$) is free on Qwen2.5
+(49.7\% vs 48.7\%) but costs 5 points on Qwen3-8B (53.0\% vs 58.0\%, Holm $p=0.047$), where int8 is free (58.3\%). An ablation places the whole cost in the values: keys-only 4-bit
+gives 58.0\%. Two value fixes remove it. 4-bit keys with int8 values gives 58.0\% (2.65$\times$ compression;
+equivalent, 90\% CI $[-1.7, +1.7]$). Quantizing values per token, as KIVI prescribes, gives 57.3\% at 3.73$\times$
+(equivalent, $[-1.7, +0.3]$). Both fixes are also equivalent to bf16 on Qwen2.5. Merge order invariance holds under
+quantization on both models.
 
 \paragraph{Relation to parallel encoding.} Position reuse for independently encoded contexts is established~\citep{pcw2023,ape2025}; Parallel-Synthesis aligns agents' caches at a shared start and then needs a trained mapper. Our
 contribution here is the diagnosis in agent fan-in with generated reasoning (which block is lost, that the loss is

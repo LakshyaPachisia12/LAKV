@@ -21,6 +21,73 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-090 Systems numbers: payload size (CPU result) and pre-registration of a clean timing rerun
+
+**Status: part 1 is a CPU result from saved runs; part 2 is pre-registered 2026-12-19, before any run.**
+
+**Part 1: payload per question, from the saved protocol v2 records** (`checks/relay_payload_sizes.py`).
+- Cache bytes = cached tokens at both relay hops × 2 × layers × KV heads × head_dim × 2 bytes (bf16).
+- Text = the UTF-8 senders' prompt and output that the same-content text arm re-encodes. Message = the senders' outputs only.
+
+| Setting (n=300) | KV/token | Cache MB/q | Text KB/q | Message KB/q | Cache / text | Final cache MB |
+|---|---|---|---|---|---|---|
+| Qwen2.5-7B HotpotQA | 56 KB | 196.7 | 14.9 | 1.0 | 13,552× | 104.1 |
+| Qwen2.5-7B 2Wiki | 56 KB | 154.5 | 10.9 | 1.1 | 14,534× | 83.2 |
+| Mistral-7B HotpotQA | 128 KB | 473.2 | 14.0 | 0.7 | 34,624× | 247.7 |
+| Mistral-7B 2Wiki | 128 KB | 357.0 | 9.9 | 0.7 | 36,959× | 189.6 |
+| Qwen3-8B HotpotQA | 144 KB | 491.5 | 14.4 | 0.8 | 35,001× | 258.9 |
+| Qwen3-8B 2Wiki | 144 KB | 374.8 | 10.2 | 0.7 | 37,760× | 200.1 |
+| Llama-3.1-8B HotpotQA | 128 KB | 445.4 | 15.5 | 1.3 | 29,368× | 241.9 |
+| Qwen2.5-14B HotpotQA | 192 KB | 678.9 | 15.0 | 1.1 | 46,356× | 359.9 |
+
+- Integrity: cache length equals re-encoded text length on all but 2–24 of 600 hops per setting (tokenizer boundary effects; Qwen3 has the most). The ratios do not depend on them.
+- Reading: the relayed cache is 4–5 orders of magnitude larger than the same content as text. In a real deployment KV relay trades bandwidth for prefill compute. It never saves bytes.
+
+**Timing already logged (do not rerun to cite these):**
+- R-018 (interleaved, n=50, medians): cache vs same-content text −0.87 s (Qwen2.5) and −0.97 s (Mistral). Cache vs message-only text +0.73 s and +0.66 s. Receiver prefill 225 vs 4,037 tokens and 174 vs 4,178.
+- R-059: receiver time 32–47 ms (cache) vs 143–1,156 ms (text) from 1k to 8k tokens, 4.5–26× faster.
+- R-011: prefill 17–22× faster.
+
+**What is known about R-018's slow text hops.**
+- A 7 Dec isolated profile (`matrix-runner/results/timing/profile_Qwen2.5-7B-Instruct_b1_text.json`, `scripts/profile_slow_hop.py`) did not reproduce the slow hop. Question 13's final hop took 1.20 s with deterministic kernels and 1.15 s without; question 2 took 0.74 vs 0.67 s.
+- So determinism is not the cause. The slow path seems tied to the interleaved run with three resident pipelines; allocator pressure or a shared-memory spill (as in R-047) is the leading suspect, unverified.
+
+**Part 2: pre-registered timing rerun (optional).**
+- Command (acl-next, commit 40a9d36): `python scripts\timing_control.py --model <model> --n 30 --free_between`, for Qwen2.5-7B and Mistral-7B. Determinism stays ON (as in the matrix).
+- `--free_between` runs `gc.collect()` and `torch.cuda.empty_cache()` before every timed question, outside the timed window, and records peak reserved memory per row.
+- Validity: max peak reserved stays under 22 GB; no text-arm final hop exceeds 10× its arm's median. If either fails, the run is not cited.
+- Prediction: medians within 0.3 s of R-018 (70%); the slow-hop tail disappears (60%).
+- Paper use: if valid, it replaces R-018 in the systems table; if not, R-018 medians plus the payload table are cited with R-018's caveat.
+
+---
+
+## R-089 Pre-registration: content-matched cache vs text on GSM8K with a non-Qwen model (Mistral-7B, n=300)
+
+**Status: pre-registered 2026-12-19, before any run.** Worktree `LAKV_wt\acl-wave-c`, commit a57a083.
+- Cells: `wavec_smoke_b1_gsm8k_mistral` (n=10, questions 400–409, gate ≥2 correct), then `b1_gsm8k_mistral_n300`. Arms: real, real@text, wrong, wrong@text. `content_matched: true`, max_new_tokens 512, template v2_neutral_b.
+- Runner: `scripts\run_r089_mistral_gsm8k.ps1` (smoke, verify, full cell with resume and retries, verify). Its dry run is clean. Tests: 2277 passed.
+- Why Mistral locally, not Llama on Modal: the 4090 is idle and free, Mistral is cached with frozen settings, and the GSM8K content-matched code is in acl-wave-c, not in the Modal runner.
+
+**Primary:** real vs real@text, TOST at ±5 points, 90% CI. Prediction: equivalent (85%).
+**Secondary:** wrong vs wrong@text (equivalent, 80%); real vs wrong on each channel (real > wrong, p < 0.001, 95%).
+**Integrity checks:** every donor within 5% of the real length at every hop; raw answers checked for repetition loops and the token cap; questions with no donor reported, not scored.
+**Paper use:** a third dataset (math, not multi-hop QA) and a non-Qwen family for the content × channel table.
+
+---
+
+## R-088 Pre-registration: zero-key masking on Llama-3.1-8B and Qwen2.5-14B (Modal, n=100)
+
+**Status: pre-registered 2026-12-19, before any run.** Worktree `LAKV_wt\acl-next`, commit 8a8edab.
+- Cells: `zk_zeroed10_{llama31,qwen25_14b}_n100` (`frac_zeroed: 0.1`) and `zk_masked10_*` (`frac_zeroed: 0.1, mask_damaged: true`). Arm real only, questions 0–99, frozen settings (v2_neutral_c, 512 tokens).
+- Intact and none come from the R-083 cells on the same questions 0–99. **Gate:** intact equals b1 real on every question; otherwise intact is taken from a rerun.
+- Launch: `scripts\launch_modal_smoke_then_full.ps1` per GPU type (L40S for Llama, A100-80GB for 14B), as separate processes. Dry runs are clean.
+
+**Primary:** masked10 vs zeroed10, exact McNemar, Holm over the two models. Prediction: masked > zeroed on both (80%).
+**Secondary:** zeroed10 within 5 points of none (60%); masked10 within 5 points of intact (70%).
+**Paper use:** extends the zero-key mechanism from the tuned models to two untuned ones, one of them at 14B.
+
+---
+
 ## R-087 R-081 result: at K = 4 the same tokens read jointly beat the best cache merge on two of three models. The K >= 3 fan-in loss is KV-specific (pre-registered reading)
 
 **Run:** `run_followups2.ps1` steps 9-12, 18 Dec 01:08-02:37. All steps OK; worktree `LAKV_wt\acl-main-upgrades`, commit 9f10f76. Backup: `LAKV_backup\followups2_20261217_2014`.
