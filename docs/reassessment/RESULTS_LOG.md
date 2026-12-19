@@ -21,6 +21,62 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-082 R-056 result (Modal): Llama-3.1-8B and Qwen2.5-14B. Cache = same-content text on both; right_aligned fixes fan-in on both
+
+**Run:** Modal (`scripts/modal_runner.py`). Llama-3.1-8B ran on an L40S on 13 Dec; Qwen2.5-14B ran on an A100 80 GB on 13–14 Dec. The volume is `lakv-vol`, under `/results/matrix/` and `/logs/run_condition/`. Nothing was analysed until 19 Dec. Local copy: `C:\Users\Student5\Projects\LAKV_backup\modal_20261213\`, together with the analysis scripts `analyze_modal.py` and `scan_modal_logs.py`. Settings follow R-056: untuned, `v2_neutral_c`, 512 tokens, HotpotQA questions 0–299.
+
+| Cell | real | real@text | wrong | wrong@text | merge_concat | right_aligned | reencode |
+|---|---|---|---|---|---|---|---|
+| Llama-3.1-8B chain (b1) | 57.7 | 55.7 | 10.8 (287) | 11.5 (287) | | | |
+| Qwen2.5-14B chain (b1) | 60.0 | 60.3 | 20.8 (289) | 21.1 (289) | | | |
+| Llama-3.1-8B fan-in | 42.0 | 47.0 | | | 42.0 | 51.7 | 51.0 |
+| Qwen2.5-14B fan-in | 41.3 | 56.3 | | | 41.3 | 52.0 | 55.7 |
+
+**Pre-registered tests:**
+
+| Test | Model | Paired n | b / c | p | Δ [95% CI] | 90% CI | Verdict |
+|---|---|---|---|---|---|---|---|
+| Chain: real vs real@text (TOST ±5) | Llama | 300 | 10 / 4 | 0.18 | +2.0 [−0.3, +4.3] | [0.0, +4.0] | equivalent |
+| Chain: real vs real@text (TOST ±5) | 14B | 300 | 1 / 2 | 1.0 | −0.3 [−1.7, +0.7] | [−1.3, +0.7] | equivalent |
+| Fan-in: right_aligned vs real | Llama | 300 | 42 / 13 | 0.00011 (Holm 0.0002) | +9.7 [+5.0, +14.3] | | supported |
+| Fan-in: right_aligned vs real | 14B | 300 | 49 / 17 | 0.0001 (Holm 0.0002) | +10.7 [+5.7, +16.0] | | supported |
+
+**Secondary (not in the R-056 family, so no Holm):**
+- wrong vs wrong@text: Llama 0 / 2 (p = 0.5), 14B 0 / 1 (p = 1.0). The same wrong content scores the same through either channel.
+- real vs wrong: Llama +46.3 (137 / 4); 14B +39.1 (118 / 5). Both p < 1e-28. Text shows the same gaps.
+- reencode vs real: Llama +9.0 (p = 1e-4); 14B +14.3 (p = 3e-7).
+- reencode vs real@text: Llama +4.0 (p = 0.088); 14B −0.7 [−4.3, +2.7] (p = 0.86).
+- right_aligned vs real@text: Llama +4.7 (p = 0.087); 14B −4.3 [−9.3, +0.3] (p = 0.098). The 14B 90% CI [−8.3, −0.3] is not inside ±5.
+
+**Integrity:**
+- Every arm has 300 rows, with the model confirmed per row.
+- The smoke gate holds at full n: merge_concat = real on every question (0 / 0 discordant) for both models.
+- Garbage scan of final answers (CJK characters, 5-fold word repeats, runs of 10 identical characters):
+  - Llama: 0 in every arm.
+  - 14B: 7 in wrong and 7 in wrong@text, and 1 each in fan-in real, merge_concat and right_aligned.
+  - Every other arm has 0.
+- Wrong arm, no donor within 5%: Llama 13 questions (all at hop 1); 14B 11 questions (10 at hop 1, 1 at hop 2). These are unscored, in both channels alike.
+- **Donor handling, checked in the audit logs:**
+  - Donors are injected unmodified (`handling: shared_donor_record`), with no padding or cutting.
+  - At hop 1 the donor is within 5% in both channels.
+  - At hop 2 the cache donor/target ratio is 0.79–1.27, because the stream also holds the Verifier's own output generated over the wrong content.
+  - The paper's donor description must state this; the protocol v2 cells use the same design.
+- `git_commit` is `unknown` on every row. Modal ran from a copy of the code without `.git`, so the code version must be taken from the runner, not the rows.
+
+**Interpretation:**
+1. The content-matched result now holds on five model families and sizes: Qwen2.5-7B, Mistral-7B, Qwen3-8B, Llama-3.1-8B and Qwen2.5-14B. This answers the reviewer point "only 7–8B, mostly Qwen" and AC revision 2 (real and wrong through cache and through text, same donors) on two more models.
+2. The fan-in loss and its positional fix replicate on Llama and at 14B. On 14B the size of the loss (−15 vs text) matches Qwen2.5-7B. Size does not remove it.
+3. On 14B, merge_reencode reaches text and right_aligned does not, matching Qwen2.5-7B at K = 4 (R-075/R-080). On Llama, both are at or above text.
+
+**Does not show:**
+- Tuned accuracy levels. Both models are untuned, so only within-model gaps count.
+- Wrong vs none for these models. The b1 cells have no none arm.
+- Thinking mode, or K > 2.
+
+**Paper status:** adds Llama-3.1-8B and Qwen2.5-14B rows to the content-matched equivalence table (Table `tab:equiv`) and to the fan-in table.
+
+---
+
 ## R-081 Pre-registration: is the K >= 3 fan-in loss specific to KV relay? The content-matched text control at K = 2, 3, 4
 
 **Status: pre-registered 2026-12-17 evening, before any run. Branch `exp/acl-main-upgrades`, commit 9f10f76. Cells `ctm_k{2,3,4}_*` and `fix2c_wavea_k4_qwen25_q{239,276}`; queue `run_followups2.ps1` steps 9-12; analysis `python scripts/analyze_followups2.py --part 81`.**

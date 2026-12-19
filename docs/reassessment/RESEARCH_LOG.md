@@ -7,6 +7,47 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-19 (later): Modal cells found finished but unanalysed (R-082)
+
+The four R-056 cells finished on Modal on 13–14 Dec, but no one had pulled them. I downloaded the results and logs, read-only, into `LAKV_backup\modal_20261213`, and analysed them as R-082.
+- **Both pre-registered primaries hold:**
+  - cache = same-content text on Llama-3.1-8B and Qwen2.5-14B;
+  - right_aligned beats real in fan-in on both models.
+- **They answer the "only 7–8B / mostly Qwen" point directly.**
+- **One finding for the paper's donor description:** at hop 2 the cache stream includes the receiver's own generation, so its length is not within 5% of the target, even though nothing is padded.
+
+Status:
+- Nothing is running locally or on Modal.
+- The R-077 to R-081 queue has still not been launched.
+
+---
+
+## 2026-12-19: ARR meta-review for submission 6698 (overall 2, resubmit next cycle)
+
+The AC (JYkG) recommends 2, "resubmit next cycle". The meta-review was last modified 18 Dec. It concedes the topic is interesting.
+- **Reasons to publish:** the no-cache control, and the passage-access interventions in both directions.
+- **Revision 1:** rerun wrong-cache vs no-cache with unmodified, length-matched donors, and describe the donor handling.
+- **Revision 2:** compare real and wrong content through cache and through text, with the same donors.
+- **The AC's main complaint:** those controls were only promised in the rebuttal.
+
+**Checked against what has run.** Both revisions already exist under protocol v2, at n=300:
+- **Revision 1.** Donors are held out (questions 300-399) and length-matched within 5%. They are injected unmodified, with no padding or cutting (`causal_audit.select_length_matched`, and `fanin_arms.py` "wrong" = length_matched). Results are in R-009, R-010, R-036 and R-041:
+  - In the chain, wrong ≈ none on all three models and both datasets.
+  - In fan-in, wrong < none.
+- **Revision 2.** In the B1 cells (R-009, R-015, R-033, R-034, R-069), wrong vs wrong@text has 0-2 discordant pairs in every cell, and real vs real@text is TOST-equivalent.
+- **Draft status.** The v2 draft (`docs/latex/v2`) already reports revision 1 (03_setup, 04_relay_vs_text). It does not yet have:
+  - a 2x2 table (channel x content);
+  - the fan-in donor description;
+  - the count of unscored questions (no donor within 5%).
+
+**Decision proposed to the user:**
+- Don't file a meta-review issue report; the meta-review is fair.
+- Resubmit to the next cycle with the v2 draft, plus a revision note that maps each point to its table.
+
+Status of the R-081 queue: not launched yet. The last queue log is followups2_20261217_2014, the R-080 run.
+
+---
+
 ## 2026-12-17 (night): R-081 built and pre-registered (content-matched fan-in control at K = 2/3/4)
 
 Chosen after reviewing every open reviewer point against what has run:
