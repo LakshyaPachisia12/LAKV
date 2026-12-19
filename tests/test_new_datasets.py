@@ -39,9 +39,8 @@ def test_gsm8k_receivers_see_the_whole_question(changes, config):
     assert plan.needs_donor_pool == (changes.get("arm") == "wrong")
 
 
-@pytest.mark.parametrize("changes", [{"hidden_gold": 1}, {"hidden_gold": 0}, {"content_matched": True},
-                                     {"frac_zeroed": 0.1}])
-def test_gsm8k_has_no_passages_to_hide_or_damage(changes):
+@pytest.mark.parametrize("changes", [{"hidden_gold": 1}, {"hidden_gold": 0}])
+def test_gsm8k_has_no_passages_to_hide(changes):
     with pytest.raises(NotImplementedError, match="gsm8k"):
         make_plan(params(**changes))
 

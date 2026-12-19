@@ -1,4 +1,4 @@
-"""Neutral (protocol v2, D4) prompt sets for QuALITY and GSM8K: every sentence is true in every arm.
+"""Neutral (protocol v2, D4) prompt sets for QuALITY, GSM8K and MMLU-Pro: every sentence is true in every arm.
 
 The first agent always has the whole question, so its prompt is the same in every arm. The verifier and the final agent
 make no claim about what their context holds ("may or may not include earlier work"). Wordings, as in lakv/pipeline.py:
@@ -43,6 +43,16 @@ GSM8K_VERIFIER_END = " Then state your final answer to the question explicitly a
 GSM8K_FINAL_FORMAT = (" Output exactly one line in this format: The answer is <number>. Do not add explanation, units, or "
                       "any other text.")
 
+MMLU_PRO_REASONER = (
+    "You are a careful problem-solving assistant. Read the multiple-choice question and all of its lettered options, "
+    "reason through it step by step, and state a draft answer (the letter of one option) with a brief justification."
+)
+MMLU_PRO_CHECK = ("go through that reasoning step by step, check it against the question and the options, and correct any "
+                  "step that is wrong or incomplete.")
+MMLU_PRO_VERIFIER_END = " Then state your answer to the question explicitly as the letter of one option."
+MMLU_PRO_FINAL_FORMAT = (" Output exactly one line in this format: The answer is: <letter>. The answer should be one "
+                         "letter from A to J. Do not add explanation or any other text.")
+
 VERIFIER_OPENING = "You are a verification agent working on the question below. "
 FINAL_OPENING = "You are the final answer agent for the question below. "
 
@@ -61,5 +71,8 @@ def extra_prompt_sets(gsm8k_reasoner: str) -> Dict[str, List[str]]:
         sets["quality" + suffix] = neutral_set(QUALITY_READER, QUALITY_CHECK, QUALITY_VERIFIER_END,
                                                QUALITY_FINAL_FORMAT, wording)
         sets["gsm8k" + suffix] = neutral_set(gsm8k_reasoner, GSM8K_CHECK, GSM8K_VERIFIER_END, GSM8K_FINAL_FORMAT, wording)
+        sets["mmlupro" + suffix] = neutral_set(MMLU_PRO_REASONER, MMLU_PRO_CHECK, MMLU_PRO_VERIFIER_END,
+                                               MMLU_PRO_FINAL_FORMAT, wording)
     sets["quality"] = sets["quality_neutral"]   # QuALITY has no non-neutral set: the base key must exist for the pipelines
+    sets["mmlupro"] = sets["mmlupro_neutral"]   # the same for MMLU-Pro
     return sets

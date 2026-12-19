@@ -298,6 +298,12 @@ def load_quality(split: str = "validation", n: int = None, with_gold_titles: boo
     return data
 
 
+def load_mmlu_pro(split: str = "test", n: int = None):
+    """MMLU-Pro, the 10-option items in a fixed shuffled order (lakv/mmlu_pro.py). `split` is ignored: always the test split."""
+    from lakv.mmlu_pro import load_chain
+    return load_chain(n)
+
+
 def load_dataset_samples(dataset: str, split: str, n: int = None, with_gold_titles: bool = False):
     """Dispatch to the right loader by dataset name. with_gold_titles (hotpotqa / 2wikimultihopqa only)
     adds a 'gold_titles' key per item, needed by the *_hide<PCT> / *_hidegold<G> configs; default off."""
@@ -307,6 +313,7 @@ def load_dataset_samples(dataset: str, split: str, n: int = None, with_gold_titl
         "2wikimultihopqa": load_2wikimultihopqa,
         "musique": load_musique,
         "quality": load_quality,
+        "mmlupro": load_mmlu_pro,
     }
     if dataset == "quality":
         return load_quality(split, n)

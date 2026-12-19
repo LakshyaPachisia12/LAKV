@@ -26,6 +26,7 @@ from lakv.cache_corruption import (CONFIG_SUFFIX_RE, is_corruption_mode, split_m
                                    uses_length_matched_donor)
 from lakv.necessity_curve import HideSpec, make_receiver_question, split_hide_suffix
 from lakv.anchor_table import question_key as make_question_key
+from lakv.mmlu_pro import extract_option_letter
 from lakv.b1 import (DonorRecordStore, RecordedDonorSource, check_b1_order, first_unavailable,
                      split_text_stream)
 from lakv.d9_report import d9_report, format_cell
@@ -488,8 +489,13 @@ def score_sample(dataset_name: str, raw_text: str, gold, aliases=None) -> tuple:
     gold_s = str(gold).strip()
     if dataset_name == "gsm8k":
         pred = extract_answer(raw_text)
-        ok = pred is not None and pred.strip() == gold_s
+        # extract_answer drops thousands separators, so the gold must too ("2,125"), or it can never match.
+        ok = pred is not None and pred.strip() == gold_s.replace(",", "")
         return pred, ok, None
+    if dataset_name == "mmlupro":
+        pred = extract_option_letter(raw_text)
+        ok = pred is not None and pred == gold_s
+        return pred, ok, float(ok)
     if dataset_name == "quality":
         pred = extract_choice(raw_text)
         ok = pred is not None and pred == gold_s
