@@ -41,7 +41,7 @@ sys.path.insert(0, ROOT)
 
 from harness.condition_plan import make_plan  # noqa: E402
 from harness.condition_runner import LOG_ROOT, condition_log_path, read_log  # noqa: E402
-from harness.fanin_runner import N_CHILDREN, fanin_config  # noqa: E402
+from harness.fanin_runner import N_CHILDREN, fanin_config, saved_child_records  # noqa: E402
 from lakv.fanin_prune import merge_pruned_kv  # noqa: E402
 from lakv.protocol import resolve_switches  # noqa: E402
 from lakv.recursive_pipeline import RecursiveKVPipeline, block_bias_spans, merge_extra_shifts  # noqa: E402
@@ -113,7 +113,7 @@ def aggregator_weights(pipe, question, merged, layer_spans):
 
 
 def measure(pipe, row, strategies, n_children=N_CHILDREN, prune_percent=None):
-    children = row["agents"][:n_children]
+    children = saved_child_records(row["agents"], n_children)   # never the aggregator's record (RESULTS_LOG R-077 note)
     kvs = [pipe.rebuild_child_kv(child) for child in children]
     full = [int(kv[0][0].shape[2]) for kv in kvs]
     out = {"qid": row["qid"], "gold": row["gold"], "gold_group": gold_group(children, row["gold"]),

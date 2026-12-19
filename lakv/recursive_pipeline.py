@@ -73,6 +73,7 @@ from lakv.cache_corruption import is_corruption_mode, stable_seed
 from lakv.causal_audit import apply_causal_audit, KVAuditPool
 from lakv import mmlu_pro
 from lakv.confidence import ConfidenceStats, stats_from_logits
+from lakv.kv_compressor import KVCompressor
 from lakv.protocol import ProtocolSwitches, relay_tail, relayed_turn_ids, strip_leading_bos
 
 
@@ -207,6 +208,61 @@ def merge_extra_shifts(strategy: str, lengths: List[int], bias: float = 0.0) -> 
 def slice_kv(kv: tuple, end: int) -> tuple:
     """The first `end` slots of every layer's K and V."""
     return tuple((k[:, :, :end, :], v[:, :, :end, :]) for (k, v) in kv)
+
+
+def quantize_child_kv(kv: tuple, mode: str) -> Tuple[tuple, int, int]:
+    """One child's cache as the aggregator would receive it: quantized with KVCompressor(mode) and restored, on its
+    own, before any position shift. Returns (restored cache in the original dtype, original bytes, compressed bytes).
+
+    `mode` may end in ":k_only" or ":v_only" (R-072, an isolation ablation): the whole cache is still quantized, but only
+    that half is replaced by its restored values; the other half stays exactly as the child built it. The byte counts are
+    then those of the full quantization and do not describe what a sender would transmit.
+
+    `mode` may also be "KMODE|VMODE" (R-078, a mixed scheme): the keys are quantized and restored with KMODE and the
+    values with VMODE. The compressed bytes are then exact for what a sender would transmit: KMODE's key payload and key
+    scales/zero-points plus VMODE's value payload and value scales/zero-points (see mixed_mode_bytes)."""
+    if "|" in mode:
+        return _quantize_child_kv_mixed(kv, mode)
+    mode, _, only = mode.partition(":")
+    if only not in ("", "k_only", "v_only"):
+        raise ValueError(f"unknown component {only!r} (have k_only, v_only)")
+    compressor = KVCompressor(mode)
+    message = compressor.compress(kv)
+    restored = compressor.decompress(message, device=kv[0][0].device)
+    restored = tuple((k.to(kv[i][0].dtype), v.to(kv[i][1].dtype)) for i, (k, v) in enumerate(restored))
+    if only == "k_only":
+        restored = tuple((k, kv[i][1]) for i, (k, _) in enumerate(restored))
+    elif only == "v_only":
+        restored = tuple((kv[i][0], v) for i, (_, v) in enumerate(restored))
+    return restored, message.original_bytes, message.compressed_bytes
+
+
+def half_bytes(message, half: str) -> int:
+    """The bytes of one half ("k" or "v") of a KVMessage, counted the way KVCompressor.compress counts the whole: the
+    stored (packed) payload plus 4 bytes each for the scale and the zero-point of every group. A 16-bit layer has no
+    scales to send."""
+    total = 0
+    for layer in message.layers:
+        q = layer.k_q if half == "k" else layer.v_q
+        scale = layer.k_scale if half == "k" else layer.v_scale
+        total += q.nbytes
+        if layer.bits != 16:
+            total += scale.numel() * 4 * 2
+    return total
+
+
+def _quantize_child_kv_mixed(kv: tuple, mode: str) -> Tuple[tuple, int, int]:
+    """quantize_child_kv for "KMODE|VMODE": keys restored from KMODE, values from VMODE, exact transmitted bytes."""
+    k_mode, _, v_mode = mode.partition("|")
+    if not k_mode or not v_mode or ":" in mode or "|" in v_mode:
+        raise ValueError(f"mixed mode must be 'KMODE|VMODE' with no ':' suffix, got {mode!r}")
+    k_comp, v_comp = KVCompressor(k_mode), KVCompressor(v_mode)
+    k_msg, v_msg = k_comp.compress(kv), v_comp.compress(kv)
+    device = kv[0][0].device
+    k_restored = k_comp.decompress(k_msg, device=device)
+    v_restored = v_comp.decompress(v_msg, device=device)
+    restored = tuple((k_restored[i][0].to(k.dtype), v_restored[i][1].to(v.dtype)) for i, (k, v) in enumerate(kv))
+    return restored, k_msg.original_bytes, half_bytes(k_msg, "k") + half_bytes(v_msg, "v")
 
 
 def block_bias_spans(lengths: List[int], bias: float, n_layers: int) -> Dict[int, tuple]:
@@ -1048,14 +1104,17 @@ class RecursiveKVPipeline:
 
     def run_merge_from_saved(self, question: str, children: List[dict], strategy: str,
                              bias: float = 0.0, reverse_children: bool = False, prune: Optional[str] = None,
-                             prune_frac: float = 0.0) -> RecursiveRunResult:
+                             prune_frac: float = 0.0, compression: Optional[str] = None) -> RecursiveRunResult:
         """The aggregator's turn after merging the saved children's caches with `strategy` (MERGE_STRATEGIES).
 
         reverse_children: merge the same children in the order (c_K-1, ..., c0) (the ACL order-invariance arms). Only the
         merge input order changes; the logged agents keep their original order, and merge_log["child_order"] says which
         saved child went into each merge slot.
 
-        prune ("top" or "random", with prune_frac): cut every child's cache before merging (lakv/fanin_prune.py)."""
+        prune ("top" or "random", with prune_frac): cut every child's cache before merging (lakv/fanin_prune.py).
+
+        compression: a KVCompressor mode applied to each child's cache separately before the merge (R-067).
+        With both, the quantized caches are pruned."""
         if strategy not in MERGE_STRATEGIES:
             raise ValueError(f"unknown merge strategy {strategy!r} (have {MERGE_STRATEGIES})")
         if prune is not None:
@@ -1070,6 +1129,12 @@ class RecursiveKVPipeline:
         order = list(reversed(range(len(children)))) if reverse_children else list(range(len(children)))
         merge_children = [children[i] for i in order]
         kvs = [self.rebuild_child_kv(child) for child in merge_children]
+        sizes = None
+        if compression is not None:
+            quantized = [quantize_child_kv(kv, compression) for kv in kvs]
+            kvs = [q[0] for q in quantized]
+            sizes = {"compression": compression, "original_bytes": sum(q[1] for q in quantized),
+                     "compressed_bytes": sum(q[2] for q in quantized)}
         if strategy == "reencode_evidence":
             kvs = [slice_kv(kv, len(child["prompt_ids"])) for kv, child in zip(kvs, merge_children)]
         lengths = [int(kv[0][0].shape[2]) for kv in kvs]
@@ -1109,6 +1174,8 @@ class RecursiveKVPipeline:
                      "reencoded_findings": findings is not None}
         if prune_log is not None:
             merge_log["prune"] = prune_log
+        if sizes is not None:
+            merge_log.update(sizes)
         return RecursiveRunResult(answer=answer, child_texts=[child.get("output", "") for child in children],
                                   hop_stats=[], audit_logs=[merge_log], confidence=confidence, agents=agents)
 

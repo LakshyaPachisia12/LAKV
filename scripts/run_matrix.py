@@ -141,7 +141,8 @@ def settings_relay(cell, relay):
 def cell_question_ids(cell):
     """The cell's questions: n consecutive test questions starting at `offset` (default 0, the first n).
 
-    A cell with `qid_range: [first, last]` names its questions itself and may leave the test split (Wave A, R-064)."""
+    A cell with `qid_range: [first, last]` names its questions itself and may leave the test split (Wave A, R-064;
+    ported from exp/acl-next for R-077)."""
     if "qid_range" in cell:
         first, last = cell["qid_range"]
         if "offset" in cell or last - first + 1 != cell["n"] or first < 0:

@@ -25,6 +25,8 @@ class FaninArm:
     reverse_children: bool = False      # merge arms: put the saved children in the order (c_K-1, ..., c0) before merging
     prune: Optional[str] = None         # Wave A: "top" or "random", cut every child's cache before the merge
     prune_frac: float = 0.0             # Wave A: the share of each child's prompt tokens kept beside the first 8
+    compression: Optional[str] = None   # merge arms: a KVCompressor mode; each child's cache is quantized and restored
+                                        # on its own, before the merge (what a sender would transmit)
 
     @property
     def uses_saved_children(self) -> bool:
@@ -87,8 +89,28 @@ for _p in PRUNE_PERCENTS + (100,):
         PRUNE_ARMS[f"merge_pruned{_p}_{_strategy}"] = (_strategy, "top", _p)
 for _p in PRUNE_PERCENTS:
     PRUNE_ARMS[f"merge_random{_p}_right_aligned"] = ("right_aligned", "random", _p)
+# KIVI 4-bit x fan-in (RESULTS_LOG R-067): the saved children, each quantized with B_int4_kivi's scheme (K per channel,
+# V per head, 4 bits), then merged. arm -> (merge strategy, reverse the children).
+KIVI_MODE = "uniform_int4_kivi_k_channel"
+MERGE_KIVI_ARMS = {
+    "merge_concat_kivi": ("concat", False),
+    "merge_right_aligned_kivi": ("right_aligned", False),
+    "merge_right_aligned_kivi_rev": ("right_aligned", True),
+}
+# Why does 4-bit KIVI cost accuracy on Qwen3-8B (R-070)? RESULTS_LOG R-072: right-aligned merge of the saved children, each
+# quantized with another scheme. arm -> KVCompressor mode, optionally ":k_only" / ":v_only" (see quantize_child_kv).
+ABLATE_MERGE = "right_aligned"
+MERGE_ABLATE_ARMS = {
+    "merge_right_aligned_int8": "uniform_int8",
+    "merge_right_aligned_kivi_konly": KIVI_MODE + ":k_only",
+    "merge_right_aligned_kivi_vonly": KIVI_MODE + ":v_only",
+    # R-076 put the Qwen3-8B 4-bit cost in the values. RESULTS_LOG R-078: two value fixes. kivi_full is KIVI's own
+    # recipe (K per channel, V per token, both 4-bit); k4v8 keeps KIVI's 4-bit keys and sends the values as int8.
+    "merge_right_aligned_kivi_full": "uniform_int4_kivi_full",
+    "merge_right_aligned_k4v8": KIVI_MODE + "|uniform_int8",
+}
 ALL_ARMS = (tuple(KV_ARMS) + ("reverse_merge", "fanin_text_ids") + tuple(MERGE_ARMS) + tuple(MERGE_REV_ARMS)
-            + tuple(PRUNE_ARMS))
+            + tuple(PRUNE_ARMS) + tuple(MERGE_KIVI_ARMS) + tuple(MERGE_ABLATE_ARMS))
 
 
 def fanin_arm(arm: str, relay: str) -> FaninArm:
@@ -110,6 +132,12 @@ def fanin_arm(arm: str, relay: str) -> FaninArm:
     if arm in PRUNE_ARMS:
         strategy, mode, percent = PRUNE_ARMS[arm]
         return FaninArm(return_channel="kv", audit_mode="none", merge=strategy, prune=mode, prune_frac=percent / 100)
+    if arm in MERGE_KIVI_ARMS:
+        strategy, reverse = MERGE_KIVI_ARMS[arm]
+        return FaninArm(return_channel="kv", audit_mode="none", merge=strategy, reverse_children=reverse,
+                        compression=KIVI_MODE)
+    if arm in MERGE_ABLATE_ARMS:
+        return FaninArm(return_channel="kv", audit_mode="none", merge=ABLATE_MERGE, compression=MERGE_ABLATE_ARMS[arm])
     if arm not in KV_ARMS:
         raise NotImplementedError(f"fan-in arm {arm!r} does not exist (have: {sorted(ALL_ARMS)})")
     audit_mode, child_idx = KV_ARMS[arm]

@@ -96,8 +96,20 @@ def load_saved_children(plan: ConditionPlan, question_ids: Sequence[int], seed: 
     missing = [qid for qid in question_ids if qid not in logged]
     if missing:
         raise RuntimeError(f"run the real arm first, with the same settings: {path} has no row for questions {missing[:5]}")
-    return {qid: (logged[qid]["agents"][:plan.n_children] if logged[qid]["skip_reason"] is None else None)
+    return {qid: (saved_child_records(logged[qid]["agents"], plan.n_children) if logged[qid]["skip_reason"] is None
+                  else None)
             for qid in question_ids}
+
+
+def saved_child_records(agents: List[dict], n_children: int) -> List[dict]:
+    """The children among a real-arm row's agent records: the records with role "child", at most n_children of them.
+
+    A question with fewer passages than n_children runs with fewer children (e.g. 2 at K = 3 or 4), so its row is
+    [child, child, aggregator]. Slicing agents[:n_children] would then pass the real aggregator's record (its prompt and its
+    answer) to the merge as a third child; that happened in every K >= 3 replay arm before 2026-12-17 (RESULTS_LOG R-077
+    note). Records without a role are taken as children, as the oldest logs have no role field."""
+    children = [a for a in agents if a.get("role", "child") == "child"]
+    return children[:n_children]
 
 
 def run_fanin_question(pipe: RecursiveKVPipeline, plan: ConditionPlan, context: RunContext, qid: int,
@@ -117,7 +129,8 @@ def run_fanin_question(pipe: RecursiveKVPipeline, plan: ConditionPlan, context: 
         elif saved_children[qid] is not None and plan.fanin.merge is not None:
             result = pipe.run_merge_from_saved(question, saved_children[qid], plan.fanin.merge, plan.fanin.merge_bias,
                                                 reverse_children=plan.fanin.reverse_children, prune=plan.fanin.prune,
-                                                prune_frac=plan.fanin.prune_frac)
+                                                prune_frac=plan.fanin.prune_frac,
+                                                compression=plan.fanin.compression)
         elif saved_children[qid] is not None:
             result = pipe.run_from_stream(question, saved_children[qid])
         else:
