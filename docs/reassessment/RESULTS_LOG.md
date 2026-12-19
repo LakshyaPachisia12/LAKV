@@ -21,6 +21,64 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-102 Result of R-095 part A: where a zero key sits among the real keys' logits (n = 20, 3 models)
+
+**Run.** `scripts\run_exp2a.ps1` on the 4090, 2026-12-19, log `LAKV_backup\exp2a_20261219_1255.log`; HotpotQA questions 0-19; last **10%** of the sender cache zero-filled; the receiver's last prompt token, mean over questions, layers and heads. Analysis: `scripts\analyze_exp2a.py`. Files `results\attention_mass\<model>_hotpotqa_{intact,zeroed10}.jsonl` in the novelty-wave worktree.
+
+| Model | QK-norm | Mass on the last 10% slots, intact | Zeroed | Ratio | Formula prediction (zeroed) | Heads where zeros win | Share of real logits below 0 | Median real logit |
+|---|---|---|---|---|---|---|---|---|
+| Qwen2.5-7B | no | 0.122 | 0.446 | 3.66 | 0.470 | 56% | 74.3% | -4.31 |
+| Mistral-7B | no | 0.124 | 0.483 | 3.88 | 0.533 | 88% | 99.4% | -7.71 |
+| Qwen3-8B | yes | 0.131 | 0.009 | 0.07 | 0.008 | 5% | 57.7% | -0.85 |
+
+**Pre-registered checks.**
+- **P1 (order of zeroed mass, Mistral > Qwen2.5 > Qwen3-8B): met.** 0.483 > 0.446 > 0.009. Descriptive at n = 20; no p-value is computed.
+- **P2 (Spearman over (model, layer) points between the share of real logits below 0 and the zeroed mass above 0.5): met, +0.86.** Per model: Qwen2.5 +0.91, Mistral +0.58, Qwen3-8B +0.57. This is a pooled correlation over layers of three models, not independent samples (the reading rule says so).
+- **P3 (formula m/(m+Z_kept) within 0.05 of the measured zeroed mass, all three models): at the limit, not clearly met.** Qwen2.5 0.024 off, Qwen3-8B 0.001 off, Mistral 0.050 off from the rounded table values (0.533 vs 0.483). I have not recomputed Mistral's gap from unrounded values, so I do not call it met.
+
+**Layers with the most zero capture:** Qwen2.5 layers 4, 5, 8 (0.99, 0.98, 0.91); Mistral layers 1, 8, 7 (0.83, 0.73, 0.67); Qwen3-8B layers 10, 4, 0 (0.10, 0.04, 0.03). Layer 0 takes 0.036, 0.114 and 0.034.
+
+**Interpretation.** At 10% the picture of R-023 and R-024 (taken at 20%) holds: a zeroed tail takes about half the receiver's attention on Qwen2.5 and Mistral, whose real logits mostly sit below the zero key's logit of 0, and almost none on Qwen3-8B, where QK-norm keeps real logits near 0 (median -0.85). Where 0 falls in the real logit distribution orders the three models, and across layers it tracks the captured mass (P2).
+
+**Does not show:** that the captured attention causes the accuracy loss (R-032, R-088 and R-092 do, by masking); anything at other fractions; OLMo-2 (a separate Modal run, R-100: it was not part of this analysis, so its logit distribution was not measured); effects beyond the receiver's last prompt token.
+**Paper use:** fills the mechanism paragraph of section 5, with the P3 caveat.
+
+---
+
+## R-101 Result of R-089: content-matched cache vs text on GSM8K with Mistral-7B (n = 300)
+
+**Run.** `scripts\run_r089_mistral_gsm8k.ps1` in `LAKV_wt\acl-wave-c`, 2026-12-19: smoke `wavec_smoke_b1_gsm8k_mistral` passed its gate, then `b1_gsm8k_mistral_n300` ran 10:29 to 19:52 (9 h 23 min, against 12 h estimated). Arms real, real@text, wrong, wrong@text; `content_matched: true`, 512 tokens. `verify_wave_c.py cell b1_gsm8k_mistral_n300` reported ALL CHECKS PASSED (300 unique question ids 0-299 per arm; every unscored row is a missing donor). I recomputed the table and statistics below from `results\matrix\b1_gsm8k_mistral_n300\*.jsonl`.
+
+| Arm | Accuracy | Scored |
+|---|---|---|
+| real | 56.3% | 300 |
+| real@text | 56.0% | 300 |
+| wrong | 8.5% | 294 |
+| wrong@text | 8.5% | 294 |
+
+Six questions have no length-matched donor, in both wrong arms; they are reported, not scored.
+
+| Comparison | Difference | 95% CI | 90% CI | Discordant (first only / second only) | p |
+|---|---|---|---|---|---|
+| real - real@text (primary) | +0.3 | [0.0, +1.0] | [0.0, +1.0] | 1 / 0 | 1.0 |
+| wrong - wrong@text | 0.0 | [0.0, 0.0] | [0.0, 0.0] | 0 / 0 | 1.0 |
+| real - wrong (cache) | +46.9 | [+40.5, +53.1] | [+41.5, +52.1] | 146 / 8 | 6e-34 |
+| real@text - wrong@text (text) | +46.6 | [+40.1, +52.7] | [+41.2, +51.7] | 146 / 9 | 5e-33 |
+
+Exact McNemar, two-sided; bootstrap 10,000 paired resamples, seed 0. The first two rows use the paired questions scored in both arms.
+
+**Reading of the pre-registered predictions.**
+- **Primary (real vs real@text equivalent at +-5, 90% CI): met.** 90% CI [0.0, +1.0]; the two channels disagree on one question of 300.
+- **Secondary (wrong vs wrong@text equivalent): met**, with zero disagreeing questions.
+- **Secondary (real > wrong on each channel, p < 0.001): met** on both (about 47 points).
+
+**Interpretation.** On GSM8K with a non-Qwen model, the cache and the same content as text give the same answers, and a wrong donor's content destroys accuracy equally through either channel (8.5% in both; there is no none arm in this design, so I cannot say how it compares with no cache). This is the third dataset and a second family for the content x channel table.
+
+**Does not show:** a none arm (not in the design); Mistral is the only model here; the six no-donor questions could differ systematically (long questions are the likely reason; I did not check); other prompt templates.
+**Paper use:** a third dataset (math) and a non-Qwen family for the content x channel table.
+
+---
+
 ## R-100 Result of R-095 part B: zero-key masking on OLMo-2-7B-Instruct (Modal L40S, n = 100)
 
 **Run.** Cells `zk_intact_olmo2_n100` (arms real, none), `zk_zeroed10_olmo2_n100`, `zk_masked10_olmo2_n100`, questions 0-99, frozen settings inherited from Llama (v2_neutral_c, 512 tokens, untuned), launched with `scripts\launch_modal_smoke_then_full.ps1` from `LAKV_wt\novelty-wave` on 2026-12-19. Results and logs read from the Modal volume `lakv-vol` (`results/matrix/zk_*_olmo2_n100`, `logs/run_condition/OLMo-2-1124-7B-Instruct_edb75e`). All four arms: 100 of 100 questions scored.

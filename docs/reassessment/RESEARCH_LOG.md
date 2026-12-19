@@ -7,6 +7,14 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-19 (night): results logged: R-089 (R-101), Experiment 2A (R-102), OLMo-2 (R-100); Experiment 1 still running
+
+- R-089 finished at 19:52: real 56.3 vs real@text 56.0 on Mistral GSM8K (90% CI [0.0, +1.0]), wrong 8.5 on both channels. Logged as R-101.
+- Experiment 2A finished: P1 and P2 met (Spearman +0.86), P3 at the limit for Mistral (0.050). Logged as R-102.
+- OLMo-2 zero-key (Modal): masked10 54 vs zeroed10 56 vs intact 57 vs none 19; equivalence at +-5 not shown (90% CI [-8, +4]); logged as R-100.
+- The timing rerun the user pasted is the one already logged as R-093 (same numbers); nothing new to add.
+- Experiment 1 is on its first cell (`x1_qwen25_k2_n200`, 11 arms) after 1.5 h at 22:16, slower than the 6 h estimate for the whole experiment; the queue for Experiments 3-6 waits for `results\exp1_summary.json`. At my last check it had not been submitted in the user's window.
+
 ## 2026-12-19 (evening): novelty wave Experiments 3-6 built and pre-registered (R-096 to R-099)
 
 - User launched Experiment 2A -> 1 (queued behind R-089, PID 33144 still running at my last check) and the OLMo-2 Modal smoke (Experiment 2B). Two older `launch_modal_smoke_then_full.ps1` windows from the `acl-next` folder (`zk_zeroed1...` cells) were also still open; not mine, I did not touch them.
