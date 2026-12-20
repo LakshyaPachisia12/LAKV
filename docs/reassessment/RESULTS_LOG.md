@@ -64,6 +64,34 @@ So at the uncapped sender the cache and the same tokens as text are equivalent w
 
 ---
 
+## R-105 Result of R-096 (Experiment 3, Qwen2.5-7B part): latent bandwidth on the 4090 (n = 200, seven cells)
+
+**Run.** `scripts\run_exp3to6.ps1` on the 4090, 19-20 Dec 2026 (family 3), log `LAKV_backup\exp3to6_20261219_2226.log`; HotpotQA questions 0-199, receivers do not see the passages, `v2_neutral_c`, 448 tokens, relay = cache (real) vs the capped sender's message as text (real@text, message only). Cells `lb_qwen25_cap{0,8,16,32,64}_n200`, `lb_qwen25_uncapped_n200` (also `none`), `lb_qwen25_distract_n200`. `scripts/verify_exp3to6.py`: all seven cells PASS (200 rows per arm, 0 problems).
+
+| Sender | real (cache) | real@text | real - real@text (95% CI) | discordant | McNemar p | Holm p (7 cells) |
+|---|---|---|---|---|---|---|
+| cap 0 | 58.5 | 19.0 | +39.5 [+32.0, +46.5] | 84 / 5 | 1.4e-19 | 7.1e-19 |
+| cap 8 | 58.0 | 20.5 | +37.5 [+30.5, +44.5] | 78 / 3 | 7.3e-20 | 4.4e-19 |
+| cap 16 | 58.0 | 25.0 | +33.0 [+25.5, +40.5] | 73 / 7 | 5.8e-15 | 2.3e-14 |
+| cap 32 | 58.5 | 33.0 | +25.5 [+18.0, +32.5] | 60 / 9 | 2.2e-10 | 6.7e-10 |
+| cap 64 | 57.0 | 44.0 | +13.0 [+6.5, +19.5] | 37 / 11 | 2.2e-4 | 4.4e-4 |
+| uncapped | 56.5 | 53.5 | +3.0 [-2.5, +8.5] | 17 / 11 | 0.35 | 0.35 |
+| distractor | 57.5 | 17.0 | +40.5 [+33.0, +48.0] | 85 / 4 | 8.3e-21 | 5.8e-20 |
+
+`none` (uncapped cell, same questions): 19.5. Paired (95% CI, 10,000 resamples, seed 0): cap 0 real - none +39.0 [+31.0, +47.0] (88 / 10, p = 9.9e-17); distractor real - none +38.0 [+30.5, +45.5] (81 / 5, p = 9.6e-19); cap 0 real - uncapped real +2.0 [-3.5, +7.0]; cap 0 real@text - none -0.5 (90% CI -4.5 to +3.5); distractor real@text - none -2.5 (90% CI -6.0 to +1.0).
+**Integrity.** No sender wrote more than its cap and the relayed lengths match (verifier). The `hit_limit` flags of the log compare a turn with the cell's token budget, not with the sender's cap, so they are not a cap-hit rate: they are 0 for every agent in every Qwen2.5 cell (and for the Llama cells in R-103 the counts I labelled "sender cap-hit" are these flags, 0 / 0 / 0 / 1 / 0, with receiver flags 0-3). The distractor-leakage check (the sender's message does not contain the gold answer) was **not** done: the rows do not hold the message text.
+
+**Predictions against the result (Qwen2.5).** P1 met (real - none +39.0; real@text - none -0.5, inside +-5). P2 met (cap 0 within 2.0 of the uncapped cache; CI [-3.5, +7.0] inside +-8). P3 met as a ranking: the gap falls with the cap, 39.5 (0), 37.5 (8), 33.0 (16), 25.5 (32), 13.0 (64), 3.0 (uncapped); no test of the ordering itself. P4 met (distractor real - real@text +40.5, real - none +38.0). P5 (the sign of P1 and P4 replicates on Llama): met on both models (R-103). The cache is flat at 56.5-58.5 for every sender; the message-only text climbs from 19.0 to 53.5.
+
+**Both models side by side (cache / message-only text / gap):** cap 0 Qwen2.5 58.5 / 19.0 / +39.5, Llama 58.0 / 20.0 / +38.0; cap 16 58.0 / 25.0 / +33.0 vs 56.5 / 26.0 / +30.5; cap 64 57.0 / 44.0 / +13.0 vs 56.5 / 43.0 / +13.5; uncapped 56.5 / 53.5 / +3.0 vs 57.0 / 49.5 / +7.5; distractor 57.5 / 17.0 / +40.5 vs 63.5 / 20.0 / +43.5. The Llama distractor cache (63.5) has no Qwen2.5 counterpart (R-106 Finding 2).
+
+**Reading (pre-registered rule).** "The cache is a copy of the sender's reading, not of its thinking" is supported on both models: P1, P2 and P4 hold with Holm p < 0.05 in every cell except Qwen2.5 uncapped (a gap of +3.0 that is not distinguishable from 0 there). "The cache carries nothing the text does not" fails against the message-only text (gaps of about 40 points at cap 0 and in the distractor arm). That rule is only meaningful against full text (passages plus the sender's output as text); at the uncapped sender, full text and the cache are equivalent on both models (R-106 Finding 1), and the capped and distractor full-text arms are pre-registered in R-106, not yet run.
+
+**Does not show:** that the cache holds the passages verbatim (only that the receiver answers as well as with the full sender); a model other than Qwen2.5 and Llama; dependence on the number of passages; a trained or compressed sender.
+**Paper status:** the bandwidth curve for section 4, one row per model, with the message-only caveat until the full-text cells run. Not yet in the paper. Google Doc not yet updated.
+
+---
+
 ## R-104 Result of R-094 (Experiment 1): where the K >= 3 fan-in loss comes from, Qwen2.5-7B and Qwen3-8B (n = 200 per cell). **All six cells failed the pre-registered agreement gate; exploratory.**
 
 **Run.** `scripts\run_exp1.ps1` on the 4090, started 2026-12-19 20:05, finished 2026-12-20 16:29, log `LAKV_backup\exp1_20261219_2005.log`; summary `results\exp1_summary.json` in the novelty-wave worktree (`scripts/analyze_exp1.py`). Questions 0-199, K = 2, 3, 4, replayed saved children (K = 3 questions 100-199 generated first).
@@ -117,7 +145,7 @@ Hiding the first 4 slots of children 2..K from the right-aligned merge (nosink4)
 
 `none` (no relay, from the uncapped cell, same questions): 19.0. Other paired comparisons (95% CI, 10,000 resamples, seed 0): cap 0 real - none +39.0 [+31.5, +46.5] (83/5, p = 2.7e-19); distractor real - none +44.5 [+37.0, +52.0] (94/5, p = 2.4e-22); cap 0 real - uncapped real +1.0 [-4.5, +6.5]. real@text - none: cap 0 +1.0, cap 16 +7.0, cap 64 +24.0, uncapped +30.5, distractor +1.0.
 
-**Integrity checks done.** `scripts/verify_exp3to6.py` on all five cells: 200 rows in every arm, 0 problems (the intervention happened: sender token counts and relayed cache lengths as designed; at cap 0 the sender generated nothing). Sender cap-hit (agent 0) counts, real arm: 0, 0, 0, 1 (uncapped), 0. Receiver token-limit hits (agent 1): 3, 2, 0, 2, 1 of 200; agent 2: 0 everywhere.
+**Integrity checks done.** `scripts/verify_exp3to6.py` on all five cells: 200 rows in every arm, 0 problems (the intervention happened: sender token counts and relayed cache lengths as designed; at cap 0 the sender generated nothing). Token-limit flags of the log (a turn against the cell's budget, not against the sender's cap), agent 0, real arm: 0, 0, 0, 1 (uncapped), 0. Receiver flags (agent 1): 3, 2, 0, 2, 1 of 200; agent 2: 0 everywhere.
 **Not done:** the pre-registered check that the distractor sender's message does not hold the gold answer. The saved rows do not carry the message text, so this is **not checked**; the distractor result is reported without that check. Repetition loops not counted.
 
 **Predictions against the result (Llama).**

@@ -7,6 +7,12 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-20 (night): Experiment 3 on Qwen2.5 finished and logged (R-105)
+
+- `lb_qwen25_cap32_n200` finished; all seven Qwen2.5 cells pass the verifier. R-105: the cache is flat at 56.5-58.5 for every sender, message-only text climbs from 19.0 (cap 0) to 53.5 (uncapped); gap +39.5 at cap 0, +40.5 distractor, +3.0 uncapped (p = 0.35). Same shape as Llama (R-103). Distractor-leakage check still not done.
+- Corrected R-103's wording: the "sender cap-hit" counts were the log's token-limit flags against the cell budget, not against the cap.
+- The 4090 queue moves on to family 5 (band patching). Google Doc not yet updated with R-105 to R-107.
+
 ## 2026-12-20 (late evening): paper v2 R-101 row; Exp 1 fp32 check built; Exp 3 full-text arm and the Llama distractor anomaly
 
 - User relaunched the Modal Llama GSM8K/MMLU-Pro run with the relaxed smoke gate; the 4090 queue was not touched (CPU only).
