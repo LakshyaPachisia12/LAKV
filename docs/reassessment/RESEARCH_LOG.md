@@ -7,6 +7,13 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-21 (morning): Modal cross-family runs prepared (R-110, R-111, R-112), not launched
+
+- Fixed R-108's count (76 disagreements, not 86). R-109: verifier passes on both Llama full-text cells; 90% CIs of cache minus full text are inside +-5 (cap 0 -0.5 [-2.5, +1.5], distractor +1.5 [-0.5, +4.0]).
+- Built and CPU-tested (full suite 2,463 passed): `scripts/modal_exp2a.py` (OLMo-2 and Llama on L40S, Qwen2.5-14B on A100-80GB), `analyze_exp2a.py` for six models, ten new matrix cells (`bp_*_llama31_n100`, `rc_llama31_{caps,marker}_n200`, all dry-run clean), and a Modal smoke gate that now runs `verify_exp3to6.py` on lb_/rc_/bp_ cells.
+- Bp and rc Llama cells log to one shared file (config `A_nopass`), so they go in one sequential L40S call, not two parallel ones.
+- Pre-registered before any run. Launch commands handed over; nothing started.
+
 ## 2026-12-21 (early): fp32 check and Llama full-text cells came back (R-108, R-109)
 
 - R-108: all 76 (question, pair) disagreements from Exp 1 (Qwen2.5 49 pairs, Qwen3-8B 27) agree in fp32 -> "bf16 near-ties". The R-104 gate failure was rounding. Only the previously disagreeing questions were rerun.
