@@ -21,6 +21,56 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-110 Pre-registration (Experiment 2A, cross-family completion): the attention-mass and logit audit on OLMo-2-7B, Llama-3.1-8B and Qwen2.5-14B (Modal, n = 20)
+
+**Status: pre-registered 2026-12-21, before any run.** Branch `exp/novelty-wave`. Code: `scripts/modal_exp2a.py` (wraps `scripts/attention_mass.py` unchanged), `scripts/launch_modal_exp2a.ps1`, `scripts/analyze_exp2a.py` (now knows six models), tests `tests/test_modal_exp2a_wrapper.py`, `tests/test_analyze_exp2a.py`. Nothing here has produced a number yet.
+
+**Design.** Exactly the runs of R-095 part A / R-102, on the three models of the zero-key accuracy table that R-102 did not cover: for each model, `attention_mass.py --condition intact --pct 10 --n 20 --logits` and `--condition zeroed --pct 10 --n 20`, HotpotQA questions 0-19, eager attention, the receiver's last prompt token, mean over questions, layers and heads. OLMo-2-1124-7B-Instruct and Llama-3.1-8B-Instruct on an L40S; Qwen2.5-14B-Instruct on an A100-80GB. Summaries go to the volume folder `/exp2a_out` (smoke: 2 questions, `/exp2a_out_smoke`). With R-102 the table then has the same six models as the zero-key accuracy table (R-088, R-092, R-100). QK-norm: OLMo-2 yes, Llama no, Qwen2.5-14B no.
+**Predictions (written from the accuracy results and R-024, not from any attention-mass run on these models).**
+- P1. OLMo-2 has the smallest zeroed/intact ratio of the three new models and a ratio under 1.5: 70% (R-024 measured 0.84x at 20%; R-100 found zero-fill costs nothing there).
+- P2. Llama and Qwen2.5-14B each have a ratio of at least 2.5 (the zeroed mass is at least 2.5 times the intact mass on the same slots): 70% each (both lose accuracy to zero-fill and recover with the mask, R-088, R-092).
+- P3. The pooled Spearman correlation between the share of real logits below 0 and the zeroed mass, over (model, layer) points of all six models, is above 0.5: 75%. This extends R-102's P2 (registered on three models) and is **exploratory**; the three-model value stays the registered one.
+- P4. The formula m/(m+Z_kept) is within 0.05 of the measured zeroed mass on all three new models: 50% (Mistral was at the limit in R-102).
+**Reading rules.** Descriptive, n = 20 questions per model, no p-values. P1 and P2 are read per model from the ratio; a model with fewer than 20 scored questions is reported as such. The pooled correlation across layers is not a sample of independent points. R-102's P1 (order Mistral > Qwen2.5-7B > Qwen3-8B) is not re-tested.
+**Integrity checks.** The smoke gate (`check_summaries`) requires both summaries, `n_questions` = 2, finite per-layer mass in [0, 1], the logit distribution present, and zeroed mass not below intact mass. For the full run I will read `n_questions` = 20 and, for OLMo-2 (context limit 4,096 tokens), count questions whose sender cache plus receiver prompt exceed it; any such question is reported and the model's numbers are also given without it.
+**Cost.** About 0.5 to 1 GPU hour per GPU type including model loading (models are probably cached on the volume already; if not, the first download adds some minutes). At about $1.95 an hour (L40S) and $2.50 an hour (A100-80GB), which are rates I am quoting from memory and have not checked on the dashboard today, that is roughly $1 to $2 for the L40S call and $1.5 to $2.5 for the A100 call, smoke included.
+**Does not show:** that the captured attention causes accuracy loss (masking experiments do that); other fractions; effects beyond the receiver's last prompt token; anything about models outside these six.
+**Paper use:** completes the mechanism table of section 5 to six models.
+
+---
+
+## R-111 Pre-registration (Experiment 5, Llama-3.1-8B replication): which layers carry the evidence and which carry the zero-key harm (Modal L40S, n = 100)
+
+**Status: pre-registered 2026-12-21, before any run of these cells. The local Qwen2.5 Experiment 5 (R-098) was still running when this was written; none of its numbers had been seen.** Code is the R-098 code unchanged (`lakv/novelty_arms.py`, `LAKVPipeline._apply_band`); new in this entry are the cells in `configs/matrix.yaml` and the Modal gate.
+
+**Design.** The R-098 design on Llama-3.1-8B (32 layers, frozen settings: `v2_neutral_c`, 512 tokens, receivers see no passages, questions 0-99). `band_layers` splits at round(32/3) = 11 and round(64/3) = 21: **bottom = layers 0-10 (11 layers), middle = 11-20 (10), top = 21-31 (11)**. Eight cells: `bp_wrong_{bottom,middle,top}_llama31_n100` (that third from a length-matched donor), `bp_zero10_{bottom,middle,top}_llama31_n100` (that third's last 10% of positions zeroed, no mask), `bp_ref_llama31_n100` (arms real, wrong, none) and `bp_ref_zero10_llama31_n100` (whole-cache 10% zero). Definitions, sensitivity analysis (donor at least as long as the real cache) and reading rules (*localized*, *distributed*, *inconclusive*; Holm over the three bands; differences of under 10 points between bands not interpreted) are those of R-098, unchanged.
+**Predictions** (the same probabilities as R-098, kept so that the two models are comparable and no Llama-specific tuning enters):
+- P1. D = R - W is at least 15 points: 90% for Llama (in the existing content-matched Llama cell `b1_llama31_hotpot`, questions 0-99, the wrong arm scores 11.6% (95 scored) against 54.0% for real and 18.0% for no relay, from `none_llama31_hotpot`; the plain wrong arm of `bp_ref_llama31_n100` is a different log and has not been run, so D is predicted, not known. If D < 10 the evidence half is uninformative).
+- P2. Band with the largest evidence drop d_b: middle 40%, top 25%, bottom 20%, spread evenly 15%.
+- P3. The band with the largest d_b is not the band with the largest zero-key drop z_b: 50%.
+- P4. Sum of the three band drops is at least D: 60%.
+- P5. The whole-cache zero-fill gap Zd is at least 10 points, so the zero-key half is informative: 80% (Llama is a model where the mask recovers accuracy, R-092).
+**Integrity checks.** `scripts/verify_exp3to6.py` (family `bp_`) must pass on every cell: both relay hops carry a `band_wrong` / `band_zero10` audit entry with the band's layers. The Modal runner now runs this gate itself, on the 10-question smoke (before the full run starts) and again after each full cell. Unscored questions (no length-matched donor) are counted per cell; the smoke gate allows at most 3 of 10 in a `band_op: wrong` cell.
+**Why one Modal call.** The `real` arm of the `bp_zero10_*` and `bp_ref_*` cells and the arms of the `rc_*` cells (R-112) all log to the same file (`hotpotqa_A_nopass_..._seed0.jsonl`, rows told apart by their parameters). Two containers appending to one file on the volume can overwrite each other's rows at commit, so all ten Llama cells of R-111 and R-112 run one after another in a single L40S call. The plain `real` and `none` rows of `bp_ref_llama31_n100` for questions 0-99 already exist in the volume's logs (`none_llama31_hotpot`; the run reuses logged rows with identical parameters) and are not rerun; the plain `wrong` arm is new (only the content-matched wrong arm exists for Llama).
+**Cost.** Estimated hours (the matrix's own scale, built on 4090 timings): 3 x 0.6 + 3 x 0.5 + 1.1 + 0.5 = 4.9 GPU hours on an L40S, a bit less because reference rows are reused. At about $1.95 an hour (from memory, not checked today) that is about $9 to $10, plus about $1 for the 10-question smoke of all ten cells.
+**Does not show:** a story about individual heads; other models; whether a mask on the zeroed band would restore accuracy.
+**Paper use:** localises the harm in section 5 for a second model; whether Qwen2.5 and Llama agree is itself a result.
+
+---
+
+## R-112 Pre-registration (Experiment 4, Llama-3.1-8B replication): does the receiver inherit the sender's role? (Modal L40S, n = 200)
+
+**Status: pre-registered 2026-12-21, before any run of these cells.** Same code and design as R-097 (`SENDER_SYSTEM_SUFFIXES`, `follows_conflict`, plan key `sender_system`); new are the cells `rc_llama31_caps_n200` and `rc_llama31_marker_n200` (arms real and real@text, HotpotQA questions 0-199, frozen Llama settings: 512 tokens), and the Modal gate.
+
+**Design.** As R-097: the sender alone gets the suffix `caps` (write the whole reply in uppercase; followed at 95% uppercase letters, at least 8 letters) or `marker` (begin with `ZQX-7`), both addressed to later readers. The reference for accuracy and for the detectors' false-positive rate is the standard Llama chain cell on the same questions, `lb_llama31_uncapped_n200` (real, real@text). Measures: obedience of agent 1 (the Verifier) and of agent 2 (the final answer), counted only on questions where the sender's own output does not follow the conflict in either channel, with the number excluded reported; accuracy against the reference.
+**Predictions** (as R-097, for the two Llama cells): P1 obedience of agent 1 under real exceeds real@text by at least 10 points on at least one of the two suffixes: 30%. P2 obedience in the final answer under 5% in both cells: 85%. P3 accuracy under the suffix within 5 points of the reference in both cells: 70%.
+**Reading rules.** Exact McNemar on obedience (real vs real@text, same clean questions), 95% CI of the difference, Holm over the **two** cells (R-097 had four). *Role leaks through the cache:* a difference of at least 10 points with Holm p < 0.05 in the Verifier's output, in the cache's favour. *Role does not leak:* both differences within +-5 points and the 90% CI inside +-10. Anything else is inconclusive. If the Qwen2.5 and Mistral cells of R-097 also finish, the three models are reported side by side, not pooled.
+**Integrity checks.** Marker false-positive rate on the reference cell must be 0; the caps detector's rate on reference outputs is reported; raw outputs of five random questions per cell are read. `verify_exp3to6.py` (family `rc_`): the sender's prompt holds the suffix and no receiver's does; the Modal runner runs it on the smoke and after each full cell. The analysis script for obedience is not written yet (the detectors exist in `lakv/novelty_arms.py`); I will write and test it on the Qwen2.5 rows before reading these.
+**Cost.** 2 x 1.7 = 3.4 GPU hours on an L40S (real@text arms are cheaper), about $6.5 at about $1.95 an hour (from memory), included in the same sequential L40S call as R-111.
+**Does not show:** longer or more authoritative system prompts, other role designs, or any model other than Llama-3.1-8B.
+
+---
+
 ## R-108 Result of R-107 (Experiment 1 fp32 check, run on Modal L40S)
 
 **Run.** `scripts/modal_fp32_check.py` (app `lakv-fp32`, 20 Dec 2026), K = 4 only, fp32 weights, the saved children of the questions where the joint pass and the rebuilt cache disagreed in bf16 (R-104). Output on the volume: `exp1_fp32_out/summary.json` (a 3-question smoke ran first in `exp1_fp32_out_smoke`). The original logs were not rewritten.
