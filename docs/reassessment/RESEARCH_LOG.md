@@ -14,6 +14,7 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 - Exp 1 breakdown printed from `results/exp1_summary.json` (all six cells). `scripts/exp1_fp32_check.py` built and CPU-tested; R-107 pre-registers it. **It cannot run on the 4090**: fp32 weights are about 30-32 GiB. The script refuses instead of running out of memory; the realistic place is a Modal L40S/A100, which needs a wrapper and the saved children logs on the volume (not built).
 - Exp 3: a full-text arm already exists at the uncapped sender (B1 `real@text`, same questions), and it matches the cache (Qwen2.5 +0.5, Llama +1.5 cache minus full text). It does not exist at cap 0 or in the distractor arm. Four cells added and pre-registered (R-106), dry-run clean, CPU-tested; not queued.
 - Llama distractor 63.5 vs uncapped 57.0 (22/9, p = 0.029, Holm 0.064, post hoc) is not a Qwen2.5 effect (15/13) and not explained by sender trace length. No mechanism claimed.
+- Built the Modal L40S wrapper for the fp32 check (R-107) and staged its K=4 bundle on `lakv-vol`; built `scripts/run_exp3_fulltext_qwen25.ps1` (waits for `run_exp3to6.ps1`, then the two Qwen2.5 full-text cells). User decided to skip the Llama counting-prompt distractor test (post hoc, Holm p = 0.064, no Qwen2.5 replication).
 
 ## 2026-12-20 (evening): why the Modal b1 launch never ran; Exp 1 gate diagnosis; R-083 and full-text checks
 
