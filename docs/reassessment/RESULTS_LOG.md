@@ -21,6 +21,48 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-106 Pre-registration and CPU findings (Experiment 3 follow-up): the "full text" arm, and the Llama distractor anomaly
+
+**Status: CPU findings below are from saved runs (20 Dec). The new cells are pre-registered 20 Dec 2026, before any run.** Branch `exp/novelty-wave` (worktree `LAKV_wt\novelty-wave`). Not yet queued: the 4090 queue `run_exp3to6.ps1` was already running and was not edited.
+
+**Finding 1 (CPU): a full-text arm already exists at the uncapped sender, and it matches the cache.** The B1 content-matched `real@text` arm (`b1_qwen25` and `b1_llama31_hotpot`, HotpotQA) re-reads the sender's whole stream as text, passages included, which is exactly the "passages + sender output" baseline. Its settings equal the Exp 3 `uncapped` cell except `content_matched`, and the cache arm is identical question for question (`real`: 200 of 200 same outcomes, both models). Questions 0-199:
+
+| Model | cache | full text (B1 real@text) | message-only text (Exp 3 uncapped real@text) | cache - full text | full text - message-only |
+|---|---|---|---|---|---|
+| Qwen2.5-7B | 56.5 | 56.0 | 53.5 | +0.5 (90% CI 0.0 to +1.5; 1 / 0; p = 1) | +2.5 (90% CI -2.0 to +7.0; 17 / 12; p = 0.46) |
+| Llama-3.1-8B | 57.0 | 55.5 | 49.5 | +1.5 (90% CI -1.0 to +4.0; 6 / 3; p = 0.51) | +6.0 (90% CI +1.0 to +11.0; 24 / 12; p = 0.065) |
+
+So at the uncapped sender the cache and the same tokens as text are equivalent within +-5 (both 90% CIs inside +-5), as in the paper's content x channel table; the message-only text is what trails. **What is missing is the capped and distractor senders:** there is no full-text arm at cap 0 or in the distractor arm, which are the two cells where the cache-vs-message-only gap is about 40 points. R-103's reading rule "the cache carries nothing the text does not" can only be tested against full text.
+
+**Finding 2 (CPU): the Llama distractor result (63.5%) is not explained by a shorter sender trace, and it does not replicate on Qwen2.5.** Llama cache arm, n = 200: distractor 63.5, cap 0 58.0, cap 16 56.5, cap 64 56.5, uncapped 57.0. Paired distractor minus other: vs uncapped +6.5 (22 / 9, p = 0.029), vs cap 0 +5.5 (16 / 5, p = 0.027), vs cap 16 (22 / 8, p = 0.016), vs cap 64 (22 / 8, p = 0.016); Holm over these four is p = 0.064, and the comparison was not pre-registered (post hoc). On Qwen2.5 the distractor is 57.5 against 56.5-58.5 for the others (15 / 13, p = 0.85 vs uncapped), so there is no effect there. The sender's trace length is not the driver: cap 0 and cap 16 senders are as short as the distractor sender (0 and 16 tokens against a median of 2) and score 58.0 and 56.5. Mean tokens written by the first receiver (agent 1) are shorter in the distractor arm (127) than in cap 0 (146) and uncapped (172), and the distractor's near-miss wrong answers (F1 >= 0.5) are fewer (23 against 27-31), but I did not test whether either is a cause. The distractor sender's prompt holds the counting question in place of the real one; cap 0 holds the real question. I do not know which of these differences, or chance, produces the +5.5 to +6.5. **Not claimed:** any mechanism. A cheap discriminating cell, not built: cap 0 with `sender_task: count` (the counting prompt, no generated tokens).
+
+**New cells (arm `real@text` only, `content_matched: true`, same frozen settings as the lb cells: Qwen2.5 448 tokens, Llama 512).** `lb_qwen25_full_cap0_n200`, `lb_qwen25_full_distract_n200`, `lb_llama31_full_cap0_n200`, `lb_llama31_full_distract_n200`; questions 0-199. Code: `check_novelty_keys` now allows `sender_tokens` and `sender_task` with `content_matched` on the real arm (everything else, and the wrong arm, is still refused); CPU tests `tests/test_full_text_arm.py` (the receiver's stream equals the cache arm's relayed length in both channels; cap 0 sends nothing; the distractor stream uses the swapped-question prompt; plan overrides reach the text-stream pipeline) and a verifier branch for the receiver's stream length. Dry run: 0 NOT IMPLEMENTED.
+**Predictions (before any run).**
+- P1 (cap 0): full text within +-5 of the cache on both models: 85%.
+- P2 (cap 0): full text exceeds message-only text (the lb cap-0 `real@text`: 19.0 Qwen2.5, 20.0 Llama) by at least 30 points on both models: 90%.
+- P3 (distractor): full text within +-5 of the cache on both models: 75% (lower because the Llama distractor cache is the unexplained 63.5).
+- P4 (Llama distractor): full text is also above 60: 25%. If it is, the effect is in what the sender's prompt holds, not in the channel.
+**Primary:** cache minus full text, paired exact McNemar, 90% CI for the TOST at +-5, per (model, cap 0 / distractor); Holm over the four.
+**Reading rules.** *The cache carries nothing the same tokens as text do not (at that sender):* the 90% CI of cache minus full text lies inside +-5 in the cell. *The cache carries something extra:* cache minus full text above +5 with the 95% CI above 0. Anything else: inconclusive. A three-curve table (cache, full text, message-only) is reported per sender only for the cells that ran; uncapped uses Finding 1.
+**Integrity checks:** the sender wrote 0 tokens at cap 0 and no more than 16 in the distractor; `b1_relay` cache_len equals text_len at hop 1 and exceeds the sender's prompt length by at most 3 tokens at cap 0 (`verify_exp3to6.py`); the cache arm of the same sender (lb cell) is the comparison, same questions.
+**Cost.** About 1.5 GPU hours per cell (the receiver re-reads about 1.5-2k tokens as text): about 3 hours on the 4090 for the two Qwen2.5 cells, and about $6 on a Modal L40S for the two Llama cells (about $2 an hour, not confirmed today). `-Only` in the queue script cannot select them as written; run them with `scripts\run_matrix.py --cell <id>` after the queue, or on Modal with `launch_modal_smoke_then_full.ps1 -Cells lb_llama31_full_cap0_n200,lb_llama31_full_distract_n200`.
+**Does not show:** anything about a wrong donor with a capped sender (the wrong arm is refused for these cells).
+
+---
+
+## R-107 Pre-registration (Experiment 1 follow-up): is the failed 97% token-agreement gate bf16 noise? Rerun the disagreeing questions in fp32
+
+**Status: pre-registered 20 Dec 2026, before any run.** Script `scripts/exp1_fp32_check.py` (CPU-tested, `tests/test_exp1_fp32_check.py`, 6 tests); nothing has been run on a GPU. Follows R-104.
+
+**What it does.** For each (model, K), the questions whose aggregator tokens differ in at least one of the four gate pairs are the disagreeing set (K = 4: Qwen2.5 44 questions, Qwen3-8B 25; K = 3: 29 and 20; K = 2: 28 and 23). It reruns the eight arms of the four pairs on those questions only, on the same saved children, in fp32, into its own folder (`results/exp1_fp32/`; the original logs are never written; a test checks the original files are byte-identical afterwards).
+**Reading rule.** "bf16 near-ties" if at least 90% of the previously disagreeing (question, pair) cases agree token for token in fp32 AND the projected agreement of every pair, (200 minus the cases still disagreeing) / 200, is at least 97%. If fewer than 90% become identical, the gate failure is **not** explained by bf16 and a real difference between the joint pass and the rebuilt caches remains to be found. The projection assumes questions that agreed in bf16 also agree in fp32; those are not rerun.
+**Memory warning.** fp32 weights of a 7-8B model are about 30-32 GiB; the RTX 4090 has 24 GiB, so the script **refuses** to start on it (instead of running out of memory). Options: a 48 GB+ GPU (Modal L40S or A100: the script and the saved children logs for the model must be available there, not yet arranged), or `--max_gpu_gib N` (accelerate offload to CPU: very slow and not tested with the attention hooks used by the joint arms). I did not build the Modal wrapper.
+**Predictions (before any run).** bf16 near-ties on every cell: 70%; on K = 4 of both models: 75%. fp32 agreement of the `ctx` pair (the control, one full-causal pass either way) is 100% of its disagreeing cases: 55% (fp32 can still flip a near-tie at about 1e-6, so exact identity is not guaranteed).
+**Cost.** Per model about 25-45 questions x 8 arms per K, each a 1.5-4k-token prefill plus a short answer: about 1-1.5 GPU hours per model on an L40S including loading, roughly $3-6 for both.
+**If the rule says "NOT explained":** R-104 stays exploratory and the joint path needs a debugging pass before any use of its decomposition.
+
+---
+
 ## R-104 Result of R-094 (Experiment 1): where the K >= 3 fan-in loss comes from, Qwen2.5-7B and Qwen3-8B (n = 200 per cell). **All six cells failed the pre-registered agreement gate; exploratory.**
 
 **Run.** `scripts\run_exp1.ps1` on the 4090, started 2026-12-19 20:05, finished 2026-12-20 16:29, log `LAKV_backup\exp1_20261219_2005.log`; summary `results\exp1_summary.json` in the novelty-wave worktree (`scripts/analyze_exp1.py`). Questions 0-199, K = 2, 3, 4, replayed saved children (K = 3 questions 100-199 generated first).

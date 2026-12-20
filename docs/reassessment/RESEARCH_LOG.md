@@ -7,6 +7,14 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-20 (late evening): paper v2 R-101 row; Exp 1 fp32 check built; Exp 3 full-text arm and the Llama distractor anomaly
+
+- User relaunched the Modal Llama GSM8K/MMLU-Pro run with the relaxed smoke gate; the 4090 queue was not touched (CPU only).
+- Paper v2 (commit 2977198): Mistral-7B GSM8K row added to the content x channel table (nine settings now; no none arm), counts in abstract, section 4, setup and limitations updated; `REVISION_NOTE.md` line 5 fixed (R-089 finished, R-101).
+- Exp 1 breakdown printed from `results/exp1_summary.json` (all six cells). `scripts/exp1_fp32_check.py` built and CPU-tested; R-107 pre-registers it. **It cannot run on the 4090**: fp32 weights are about 30-32 GiB. The script refuses instead of running out of memory; the realistic place is a Modal L40S/A100, which needs a wrapper and the saved children logs on the volume (not built).
+- Exp 3: a full-text arm already exists at the uncapped sender (B1 `real@text`, same questions), and it matches the cache (Qwen2.5 +0.5, Llama +1.5 cache minus full text). It does not exist at cap 0 or in the distractor arm. Four cells added and pre-registered (R-106), dry-run clean, CPU-tested; not queued.
+- Llama distractor 63.5 vs uncapped 57.0 (22/9, p = 0.029, Holm 0.064, post hoc) is not a Qwen2.5 effect (15/13) and not explained by sender trace length. No mechanism claimed.
+
 ## 2026-12-20 (evening): why the Modal b1 launch never ran; Exp 1 gate diagnosis; R-083 and full-text checks
 
 - **Modal Llama GSM8K/MMLU-Pro (`b1_*_llama31_n300`) never started because the smoke gate rejected it, not because Modal failed.** The smoke ran and wrote all arms (10 rows each, in `lakv-vol:results/matrix_smoke`). GSM8K passed (10 scored in every arm). MMLU-Pro's `wrong` and `wrong@text` arms had 8 scored of 10 (two questions without a length-matched donor, by design; R-101 had 6 of 300 on Mistral). `check_smoke` demanded 10 scored rows in every arm, so it returned a problem, `modal_runner.py` exited 1 and the launcher printed "SMOKE FAILED, full run NOT started" for both cells (they share one call). Fix in the novelty-wave worktree: wrong arms need all 10 rows and at least 7 scored; other arms unchanged; 4 new CPU tests (`tests/test_modal_smoke_check.py`). Not committed or relaunched yet.
