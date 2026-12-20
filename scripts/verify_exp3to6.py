@@ -51,6 +51,16 @@ def check_rows(cell: dict, arm: str, rows: list) -> list:
                     problems.append(f"q{q}: receiver's cache is {extra} longer than the sender's prompt")
             if cap == 0 and arm.endswith("@text") and "'s response:\n" not in agents[1]["prompt"] + "'s response:\n":
                 problems.append(f"q{q}: text relay prompt malformed")
+            if cap == 0 and arm.endswith("@text") and ov.get("content_matched"):
+                # the "full text" arm: the receiver re-reads the sender's whole prompt stream, passages included
+                hop = (r.get("b1_relay") or {}).get("1")
+                if not hop:
+                    problems.append(f"q{q}: no b1_relay record for the receiver's stream")
+                else:
+                    extra = hop["cache_len"] - len(agents[0]["prompt_ids"])
+                    if not 0 <= extra <= TAIL_SLACK or hop["text_len"] != hop["cache_len"]:
+                        problems.append(f"q{q}: receiver's stream is {extra} longer than the sender's prompt "
+                                        f"(text {hop['text_len']}, cache {hop['cache_len']})")
         if "sender_task" in ov:
             prompt = agents[0]["prompt"]
             if na.SENDER_TASKS[ov["sender_task"]] not in prompt or "Context:" not in prompt:

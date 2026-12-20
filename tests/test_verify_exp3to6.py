@@ -69,3 +69,14 @@ def test_rows_for_finds_the_arm_by_config_and_params(tmp_path):
     text = v.rows_for(cell, "real@text", tmp_path)
     assert [r["qid"] for r in cache] == [0] and [r["qid"] for r in text] == [0]
     assert v.rows_for(cell, "real", tmp_path, qids=[5]) == []
+
+
+def test_full_text_cell_checks_the_receivers_stream():
+    cell = {"id": "full", "overrides": {"content_matched": True, "sender_tokens": 0}}
+    good = dict(row(0, cache=(0, 0)), b1_relay={"1": {"cache_len": 31, "text_len": 31}, "2": {"cache_len": 50, "text_len": 50}})
+    assert v.check_rows(cell, "real@text", [good]) == []
+    short = dict(good, b1_relay={"1": {"cache_len": 90, "text_len": 90}})               # far longer than the sender's prompt
+    assert v.check_rows(cell, "real@text", [short])
+    drift = dict(good, b1_relay={"1": {"cache_len": 31, "text_len": 29}})              # the decode/encode round trip changed it
+    assert v.check_rows(cell, "real@text", [drift])
+    assert v.check_rows(cell, "real@text", [row(0, cache=(0, 0))])                      # no b1_relay record at all

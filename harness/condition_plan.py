@@ -113,8 +113,15 @@ def check_novelty_keys(params: Dict[str, object]) -> None:
     from lakv.novelty_arms import (BAND_NAMES, BAND_OPS, MAX_DEPTH, MIN_DEPTH, SENDER_SYSTEM_SUFFIXES, SENDER_TASKS)
     if params["layout"] != "chain":
         raise NotImplementedError(f"{used} are chain settings; layout {params['layout']!r} does not have them")
-    if params.get("content_matched", False) or has_damage(params) or params.get("hidden_gold") is not None:
+    if has_damage(params) or params.get("hidden_gold") is not None:
         raise NotImplementedError(f"{used} cannot be combined with content_matched, frac_zeroed or hidden_gold")
+    if params.get("content_matched", False):
+        # Experiment 3's "full text" arm (R-096 follow-up): the receiver re-reads the sender's whole stream as text, passages
+        # included, while the sender is capped or given another task. Only the sender settings, and only the real arm
+        # (the wrong arm's donors are built from standard chains, so a capped sender has no matching donors).
+        if set(used) - {"sender_tokens", "sender_task"} or params["arm"] != "real":
+            raise NotImplementedError(f"{used} cannot be combined with content_matched, frac_zeroed or hidden_gold "
+                                      "(content_matched allows only sender_tokens / sender_task, and only the real arm)")
     if params.get("thinking", False):
         raise NotImplementedError(f"{used} with thinking: not defined")
     tokens = params.get("sender_tokens")
