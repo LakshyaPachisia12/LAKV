@@ -21,6 +21,47 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-108 Result of R-107 (Experiment 1 fp32 check, run on Modal L40S)
+
+**Run.** `scripts/modal_fp32_check.py` (app `lakv-fp32`, 20 Dec 2026), K = 4 only, fp32 weights, the saved children of the questions where the joint pass and the rebuilt cache disagreed in bf16 (R-104). Output on the volume: `exp1_fp32_out/summary.json` (a 3-question smoke ran first in `exp1_fp32_out_smoke`). The original logs were not rewritten.
+
+| Model | Pair | bf16 disagreeing | still disagree in fp32 |
+|---|---|---|---|
+| Qwen2.5-7B | joint_concat vs merge_concat | 16 | 0 |
+| Qwen2.5-7B | joint_ra vs merge_right_aligned | 11 | 0 |
+| Qwen2.5-7B | joint_ra_nosink4 vs merge_right_aligned_nosink4 | 12 | 0 |
+| Qwen2.5-7B | joint_ctx vs text_ids | 10 | 0 |
+| Qwen3-8B | joint_concat vs merge_concat | 8 | 0 |
+| Qwen3-8B | joint_ra vs merge_right_aligned | 8 | 0 |
+| Qwen3-8B | joint_ra_nosink4 vs merge_right_aligned_nosink4 | 7 | 0 |
+| Qwen3-8B | joint_ctx vs text_ids | 4 | 0 |
+
+All 86 (question, pair) disagreements are compared (none missing) and every one agrees in fp32; script verdict "bf16 near-ties" for both models (projected agreement 100% per pair, rule: at least 90% fixed and at least 97% projected).
+
+**Reading.** The R-104 gate failure (agreement below 97% at K = 4) was bf16 rounding, not a difference between the joint pass and the rebuilt cache. Within these two models at K = 4, the joint-pass and rebuild constructions give the same tokens once the arithmetic is fp32.
+**Does not show:** K = 2 or 8; Llama or Mistral (not rerun); that fp32 agreement carries over to the bf16 pipeline's accuracy (accuracies in R-104 were already within 1.5 points). Only the previously disagreeing questions were rerun; the questions that agreed in bf16 were assumed to agree in fp32 (the "projected" figure rests on that assumption).
+**Paper status:** supports calling the R-104 token disagreements numerical; not yet in the paper. Google Doc: row to add.
+
+---
+
+## R-109 Result of R-106 (Llama-3.1-8B, full-text arm of Experiment 3), n = 200
+
+**Run.** Modal L40S, cells `lb_llama31_full_cap0_n200` and `lb_llama31_full_distract_n200` (relay as text of the sender's whole token stream, passages included; `content_matched`, cap 0 or distractor cap 16). Same 200 questions as R-103. `verify_exp3to6.py` was not rerun on the pulled copy (200 rows per cell, qids 0-199 present).
+
+| Sender | cache | message-only text | full text | cache - full (95% CI) | disc. | p | full - message-only | p |
+|---|---|---|---|---|---|---|---|---|
+| cap 0 | 58.0 | 20.0 | 58.5 | -0.5 [-3.0, +2.0] | 3 / 4 | 1.0 | +38.5 [+31.0, +46.0] | 5e-19 |
+| distractor | 63.5 | 20.0 | 62.0 | +1.5 [-1.0, +4.0] | 5 / 2 | 0.45 | +42.0 [+35.0, +49.0] | 3e-23 |
+
+(Uncapped, from R-106 Finding 1: cache 57.0, full text 55.5, message-only 49.5.)
+
+**Reading.** At cap 0 and in the distractor arm, text that carries the passages matches the cache within about 2 points (both CIs include 0, discordant pairs 3/4 and 5/2). The 38-42 point gaps of R-103 were therefore the missing passages, not something the cache holds that text cannot. By the R-106 reading rule (90% CI of cache minus full text inside +-5) the cache carries nothing the text of the passages does not, at cap 0 and in the distractor arm: the 95% CIs are already inside +-4, so the 90% CIs are inside +-5. The earlier rejection of that rule against message-only text was the wrong comparison. The rule's own CI is the 90% one; I used the 95% bootstrap CI as a conservative stand-in, not the 90% interval itself.
+**Distractor anomaly (R-106 Finding 2).** The Llama distractor advantage over cap 0 appears for full text too (62.0 vs 58.5), so it is not specific to the cache. Not tested for significance; no mechanism claimed. Qwen2.5 does not show it in the cache arm (R-105).
+**Does not show:** the same for Qwen2.5 (its full-text cells are queued behind the 4090 family); that the cache is a lossless copy of the passages.
+**Paper status:** this reverses the headline reading of R-103/R-105: the section 4 bandwidth curve must be presented with the full-text arm, and the claim becomes "the cache is as good as the text of the passages", not "the cache carries more than text". Google Doc: row to add.
+
+---
+
 ## R-106 Pre-registration and CPU findings (Experiment 3 follow-up): the "full text" arm, and the Llama distractor anomaly
 
 **Status: CPU findings below are from saved runs (20 Dec). The new cells are pre-registered 20 Dec 2026, before any run.** Branch `exp/novelty-wave` (worktree `LAKV_wt\novelty-wave`). Not yet queued: the 4090 queue `run_exp3to6.ps1` was already running and was not edited.

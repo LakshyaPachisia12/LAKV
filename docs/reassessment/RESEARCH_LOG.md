@@ -7,6 +7,12 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-21 (early): fp32 check and Llama full-text cells came back (R-108, R-109)
+
+- R-108: all 86 (question, pair) disagreements from Exp 1 (Qwen2.5 49 pairs, Qwen3-8B 27) agree in fp32 -> "bf16 near-ties". The R-104 gate failure was rounding. Only the previously disagreeing questions were rerun.
+- R-109: Llama full text vs cache: cap 0 58.5 vs 58.0, distractor 62.0 vs 63.5, both within about 2 points; message-only text is 38-42 points lower. So the large gaps of R-103/R-105 were the missing passages. This changes how the bandwidth result is worded in the paper. The distractor bump shows in full text too (62.0 vs 58.5).
+- Modal GSM8K/MMLU-Pro job still running (GSM8K `wrong` arm at 25/300 when pulled; no MMLU-Pro folder yet). Qwen2.5 full-text script still waiting on the 4090 queue.
+
 ## 2026-12-20 (night): Experiment 3 on Qwen2.5 finished and logged (R-105)
 
 - `lb_qwen25_cap32_n200` finished; all seven Qwen2.5 cells pass the verifier. R-105: the cache is flat at 56.5-58.5 for every sender, message-only text climbs from 19.0 (cap 0) to 53.5 (uncapped); gap +39.5 at cap 0, +40.5 distractor, +3.0 uncapped (p = 0.35). Same shape as Llama (R-103). Distractor-leakage check still not done.
