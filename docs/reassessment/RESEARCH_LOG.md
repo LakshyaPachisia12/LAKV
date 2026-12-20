@@ -7,6 +7,13 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-20 (evening): why the Modal b1 launch never ran; Exp 1 gate diagnosis; R-083 and full-text checks
+
+- **Modal Llama GSM8K/MMLU-Pro (`b1_*_llama31_n300`) never started because the smoke gate rejected it, not because Modal failed.** The smoke ran and wrote all arms (10 rows each, in `lakv-vol:results/matrix_smoke`). GSM8K passed (10 scored in every arm). MMLU-Pro's `wrong` and `wrong@text` arms had 8 scored of 10 (two questions without a length-matched donor, by design; R-101 had 6 of 300 on Mistral). `check_smoke` demanded 10 scored rows in every arm, so it returned a problem, `modal_runner.py` exited 1 and the launcher printed "SMOKE FAILED, full run NOT started" for both cells (they share one call). Fix in the novelty-wave worktree: wrong arms need all 10 rows and at least 7 scored; other arms unchanged; 4 new CPU tests (`tests/test_modal_smoke_check.py`). Not committed or relaunched yet.
+- R-083 (`none_qwen25_14b_hotpot`) finished and is logged as R-091; the Llama and 14B none cells in `docs/latex/v2/sections/04_relay_vs_text.tex` are filled (18.5 and 20.4). The remaining `\pending{}` marks in v2 are other items (queue 2 / R-022, R-089 text). `REVISION_NOTE.md` line 5 still says R-089 is pending and running; it finished (R-101) and is not in the paper yet.
+- Exp 1 gate failure diagnosed on saved logs (see the R-104 "Gate diagnosis"): short answers diverging a few tokens in, outcome differences 0-4 questions per pair, accuracy differences at most 1.5 points; reads as bf16 numerics, unproven; fp32 rerun of the disagreeing questions would settle it.
+- Exp 3 has no full-text (passages plus sender output) baseline on either model; R-103 now says so.
+
 ## 2026-12-20 (afternoon): Experiment 1 finished (R-104, gates failed); Experiment 3 Llama part analysed (R-103); Experiment 3-6 queue started
 
 - Experiment 1 finished 16:29. Every cell failed the 97% token-agreement gate (92-98.5%, none under 90%), so R-104 is exploratory by the pre-registered rule; no rerun. Result: gap reproduced at K = 4 (+8.0, +12.0), classifier says mixed, not sink-bound; the "context" step is large only on the path where positions are still contiguous.
