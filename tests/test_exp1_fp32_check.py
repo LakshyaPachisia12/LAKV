@@ -89,3 +89,49 @@ def test_a_missing_saved_child_is_an_error(context, tmp_path):
 def test_out_must_not_be_the_source(tmp_path):
     with pytest.raises(SystemExit):
         chk.main(["list", "--src_root", str(tmp_path), "--out", str(tmp_path)])
+
+
+# ── the Modal bundle: sets.json plus only the saved children of the disagreeing questions ──────────────
+
+
+def make_source(context, tmp_path, qids=(0, 1, 2)):
+    from harness.condition_plan import make_plan
+    from harness.fanin_runner import run_fanin_plan
+    src = tmp_path / "src"
+    source = with_root(context, src)
+    for arm in ["real"] + chk.all_arms():
+        params = chk.arm_params(MODEL, arm, 2, SETTINGS)
+        run_fanin_plan(make_plan(params), params, list(qids), 0, source)
+    return src
+
+
+def test_bundle_holds_sets_and_only_the_needed_children_and_run_reads_it(context, tmp_path, monkeypatch):
+    src = make_source(context, tmp_path)
+    # make the sets non-trivial by pretending question 1 disagrees in one pair
+    fake = {f"{a} vs {b}": ([1] if a == "fanin_joint_ra" else []) for a, b in chk.PAIRS}
+    monkeypatch.setattr(chk, "disagreeing", lambda root, model, k, settings=None: fake)
+    monkeypatch.setattr(chk, "arm_params", lambda model, arm, k, settings=None, _orig=chk.arm_params: _orig(model, arm, k, SETTINGS))
+    stage = tmp_path / "stage"
+    sets = chk.write_bundle(src, stage, {"tiny": MODEL}, [2])
+    assert list(sets) == ["tiny_k2"] and (stage / "sets.json").exists()
+    real = chk.arm_log(stage, MODEL, 2, "real", SETTINGS)
+    rows = [__import__("json").loads(line) for line in real.read_text(encoding="utf-8").splitlines()]
+    assert [r["qid"] for r in rows] == [1]                                  # only the disagreeing question's children
+    assert not any(p for p in (stage / "logs").rglob("*.jsonl") if "real" not in p.name)   # no other arm's log is shipped
+    read = chk.read_sets(stage / "sets.json", {"tiny": MODEL}, [2])
+    assert read[("tiny", 2)] == fake
+    with pytest.raises(SystemExit):
+        chk.read_sets(stage / "sets.json", {"tiny": MODEL}, [4])             # a cell that was not bundled
+
+
+def test_limit_keeps_the_first_questions_of_the_set():
+    per_pair = {"a vs b": [5, 9], "c vs d": [2, 9], "e vs f": []}
+    assert chk.limit_sets(per_pair, 2) == {"a vs b": [5], "c vs d": [2], "e vs f": []}
+    assert chk.limit_sets(per_pair, None) is per_pair
+
+
+def test_stage_must_be_a_new_folder(tmp_path):
+    with pytest.raises(SystemExit):
+        chk.main(["bundle", "--src_root", str(tmp_path), "--stage", str(tmp_path)])
+    with pytest.raises(SystemExit):
+        chk.main(["bundle", "--src_root", str(tmp_path)])

@@ -3,6 +3,11 @@
   python scripts/exp1_fp32_check.py list   [--model qwen25|qwen3_8b|all] [--k 2 3 4]    CPU only: who disagrees, per gate pair
   python scripts/exp1_fp32_check.py run    --model qwen25 --k 4 [--dry_run]           loads the model in fp32 (GPU)
   python scripts/exp1_fp32_check.py report [--model ...] [--k ...]                     summarise a finished run, CPU only
+  python scripts/exp1_fp32_check.py bundle --stage <dir> [--model ...] [--k ...]       CPU only: write sets.json plus ONLY the saved
+                                                                                      children rows the run needs, to upload to Modal
+Options for run/report/list: --sets_json <file> reads the disagreeing sets from a bundle instead of from the original logs, and
+--limit N keeps only the first N disagreeing questions of each cell (a smoke test; its verdict is "incomplete" by design).
+Modal: scripts/modal_fp32_check.py runs `run` on an L40S (48 GB) from a bundle staged on the volume.
 
 The four gate pairs (joint pass vs the rebuilt-cache arm it should equal; R-094 gate 2):
   fanin_joint_concat    vs merge_concat
@@ -198,6 +203,49 @@ def load_fp32(model_name: str, max_gpu_gib: Optional[float] = None):
     return model, tokenizer
 
 
+def limit_sets(per_pair: Dict[str, List[int]], n: Optional[int]) -> Dict[str, List[int]]:
+    """Keep only the first n questions of the disagreeing SET (sorted) in every pair. None = no limit."""
+    if n is None:
+        return per_pair
+    keep = set(disagreeing_set(per_pair)[:n])
+    return {key: [q for q in qids if q in keep] for key, qids in per_pair.items()}
+
+
+def sets_key(short: str, k: int) -> str:
+    return f"{short}_k{k}"
+
+
+def write_bundle(src_root, stage, models: Dict[str, str], ks: Sequence[int]) -> dict:
+    """Everything a remote run needs, and nothing else: sets.json and, per (model, K), the real-arm rows (the saved children) of
+    the disagreeing questions only, under the same logs/run_condition layout the script reads. Returns the sets written."""
+    stage = Path(stage)
+    sets = {}
+    for short, name in models.items():
+        for k in ks:
+            per_pair = disagreeing(src_root, name, k)
+            if not disagreeing_set(per_pair):
+                continue
+            sets[sets_key(short, k)] = {"model": name, "k": k, "pairs": per_pair}
+            prepare_children(src_root, stage, name, k, disagreeing_set(per_pair))
+    stage.mkdir(parents=True, exist_ok=True)
+    (stage / "sets.json").write_text(json.dumps(sets, indent=1), encoding="utf-8")
+    return sets
+
+
+def read_sets(path, models: Dict[str, str], ks: Sequence[int]) -> Dict[Tuple[str, int], Dict[str, List[int]]]:
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    found = {}
+    for short, name in models.items():
+        for k in ks:
+            entry = data.get(sets_key(short, k))
+            if entry is None:
+                raise SystemExit(f"{path} has no disagreeing set for {short} K={k}")
+            if entry["model"] != name:
+                raise SystemExit(f"{path}: {sets_key(short, k)} is for {entry['model']}, not {name}")
+            found[(short, k)] = entry["pairs"]
+    return found
+
+
 def models_from(arg: str) -> Dict[str, str]:
     return MODELS if arg == "all" else {arg: MODELS[arg]}
 
@@ -216,22 +264,40 @@ def print_list(src_root, models: Dict[str, str], ks: Sequence[int]) -> Dict[Tupl
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=("list", "run", "report"))
+    ap.add_argument("command", choices=("list", "run", "report", "bundle"))
     ap.add_argument("--model", default="all", choices=("all", *MODELS))
     ap.add_argument("--k", type=int, nargs="+", default=[4])
     ap.add_argument("--src_root", default=str(ROOT), help="worktree holding the original logs (read only)")
     ap.add_argument("--out", default=str(DEFAULT_OUT), help="where the fp32 logs and summary go (never the original logs)")
     ap.add_argument("--max_gpu_gib", type=float, default=None)
+    ap.add_argument("--sets_json", default=None, help="disagreeing sets from a bundle (instead of reading the original logs)")
+    ap.add_argument("--limit", type=int, default=None, help="smoke test: only the first N disagreeing questions per cell")
+    ap.add_argument("--stage", default=None, help="bundle: the folder to write")
     ap.add_argument("--dry_run", action="store_true")
     args = ap.parse_args(argv)
     out_root = Path(args.out)
     if out_root.resolve() == Path(args.src_root).resolve():
         raise SystemExit("--out must not be the folder that holds the original logs")
     models = models_from(args.model)
-    found = print_list(args.src_root, models, args.k)
+    if args.command == "bundle":
+        if not args.stage:
+            raise SystemExit("bundle needs --stage <folder>")
+        if Path(args.stage).resolve() in (Path(args.src_root).resolve(), out_root.resolve()):
+            raise SystemExit("--stage must be a new folder, not the source or the output folder")
+        sets = write_bundle(args.src_root, args.stage, models, args.k)
+        for key, entry in sets.items():
+            print(f"{key}: {len(disagreeing_set(entry['pairs']))} questions staged")
+        print(f"bundle written to {args.stage}")
+        return 0
+    if args.sets_json:
+        found = read_sets(args.sets_json, models, args.k)
+    else:
+        found = print_list(args.src_root, models, args.k)
+    found = {key: limit_sets(per_pair, args.limit) for key, per_pair in found.items()}
     if args.command == "list":
         return 0
     summary = {}
+    context = None
     for short, name in models.items():
         cells = [(k, found[(short, k)]) for k in args.k if disagreeing_set(found[(short, k)])]
         if args.command == "run" and cells and not args.dry_run:
@@ -250,15 +316,24 @@ def main(argv=None):
                 prepare_children(args.src_root, out_root, name, k, qids)
                 run_arms(context, name, k, all_arms(), qids)
             rows = pair_report(out_root, name, k, per_pair)
-            summary[f"{short}_k{k}"] = {"rows": rows, "verdict": verdict(rows)}
+            summary[f"{short}_k{k}"] = {"rows": rows, "verdict": "smoke only (--limit)" if args.limit else verdict(rows)}
             print(f"\n{short} K={k}: {summary[f'{short}_k{k}']['verdict']}")
             for r in rows:
                 share = "n/a" if r["fixed_share"] is None else f"{100 * r['fixed_share']:.0f}%"
                 print(f"  {r['pair']:<62} bf16 differ {r['bf16_disagree']:>2} -> fp32 agree {r['fp32_agree']:>2}/{r['fp32_compared']:<2} ({share}), "
                       f"projected agreement {100 * r['projected_agreement']:.1f}%")
-    if args.command == "report" or not args.dry_run:
+        if context is not None:      # one fp32 model at a time: two do not fit in 48 GB
+            import gc
+            import torch
+            context = model = tokenizer = None
+            gc.collect()
+            torch.cuda.empty_cache()
+    if (args.command == "report" or not args.dry_run) and summary:
         out_root.mkdir(parents=True, exist_ok=True)
-        (out_root / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
+        path = out_root / "summary.json"
+        merged = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        merged.update(summary)       # a later run of another model or K adds to the file instead of replacing it
+        path.write_text(json.dumps(merged, indent=1), encoding="utf-8")
     return 0
 
 
