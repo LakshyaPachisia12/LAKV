@@ -2,7 +2,7 @@
 
 <!-- Draft 19 Dec 2026. Every number below is in RESULTS_LOG (R-009, R-010, R-015, R-033, R-034, R-036, R-041, R-082,
      R-083, R-087, R-090, R-091, R-092, R-093) and in the paper. -->
-<!-- Pending: R-089 (Mistral-7B GSM8K content-matched chain), running 19 Dec. -->
+<!-- R-089 (Mistral-7B GSM8K content-matched chain) finished 19 Dec and is logged as R-101; it is the ninth row of the content x channel table (no none arm, so it is not in the wrong-vs-none counts). -->
 
 
 We thank the area chair and the reviewers. The meta-review asked for two revisions and noted that, at rebuttal time, the
@@ -55,13 +55,13 @@ We also checked the logs of every substitution. Each donor is between 0.950 and 
 **What we did.**
 - We added a content-matched text arm: the receiver re-reads, as ordinary input, exactly the token stream the cache holds.
 - We crossed it with real and wrong content. Both wrong arms use the same donor.
-- This now runs on eight settings: three tuned models on two datasets, plus Llama-3.1-8B and Qwen2.5-14B on HotpotQA.
+- This now runs on nine settings: three tuned models on two datasets, plus Llama-3.1-8B and Qwen2.5-14B on HotpotQA, plus Mistral-7B on GSM8K (cache 56.3, text 56.0, 90% CI [0.0, +1.0]; wrong 8.5 on both channels, 0 disagreeing questions; no none arm).
 - A new table in §4 shows the full 2 × 2 for each setting.
 
 **Result.**
 - **Real content:**
-  - Cache and text are equivalent on all eight settings (two one-sided tests, ±5-point margin).
-  - Every 90% interval lies within ±2 points on the six tuned settings, and within [−1.3, +4.0] on the two new models.
+  - Cache and text are equivalent on all nine settings (two one-sided tests, ±5-point margin).
+  - Every 90% interval lies within ±2 points on the six tuned settings and on Mistral-7B GSM8K, and within [−1.3, +4.0] on the two new models.
 - **Wrong content:**
   - The cache and text arms disagree on at most 2 of 285-297 questions in any setting.
   - Real beats wrong by 20-46 points, by nearly the same amount through either channel. The two channels' gaps differ by at most 2.7 points.

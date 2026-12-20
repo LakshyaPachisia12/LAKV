@@ -4,7 +4,7 @@
 \textbf{Scale and models.} All three topologies run on three 7--8B models; the content-matched chain and the fan-in
 merge also run on Llama-3.1-8B and Qwen2.5-14B, but untuned, and nothing larger than 14B is tested. The mechanism study
 goes down to 1.2B. All agents in a pipeline share weights; relay between different fine-tunes or families is not studied.
-\textbf{Tasks.} Multi-hop QA (HotpotQA, 2WikiMultihopQA, MuSiQue) with short answers; exact match penalises correct but
+\textbf{Tasks.} Multi-hop QA (HotpotQA, 2WikiMultihopQA, MuSiQue) with short answers, plus one GSM8K cell on one model with no no-cache arm; exact match penalises correct but
 reformatted answers, so we report F1 alongside it. \textbf{Causality of QK-norm.} The architecture split is predicted and
 explained by Eq.~\ref{eq:damping}, but we cannot remove QK-norm from a trained model, so we claim association plus
 mechanism, not that QK-norm alone causes robustness. \textbf{Statistics.} One greedy decode per question; the

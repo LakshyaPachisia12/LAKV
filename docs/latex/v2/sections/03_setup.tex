@@ -61,7 +61,8 @@ any run (the Qwen2.5 template, a 512-token budget for every agent), so their acc
 tuned models' and only their paired, within-model differences are interpreted. The
 mechanism study in \S\ref{sec:zero} adds \pending{12} models from 1.2B to 8B parameters. Questions come from the
 HotpotQA distractor setting~\citep{hotpotqa2018} (validation questions 0--299), 2WikiMultihopQA~\citep{twowiki2020} and,
-as a harder check, MuSiQue~\citep{musique2022}.
+as a harder check, MuSiQue~\citep{musique2022}. One cell (Mistral-7B, 300 questions) uses GSM8K~\citep{gsm8k2021} as a non-QA check of the
+content $\times$ channel result.
 
 \paragraph{Statistics.} All comparisons are paired over questions: exact two-sided McNemar tests, paired bootstrap 95\%
 intervals (10{,}000 resamples), and Holm correction within each pre-declared family. Equivalence uses two one-sided tests

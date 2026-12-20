@@ -29,16 +29,16 @@ caches from three or more children falls 8--13.5 points behind the same tokens r
 
 \paragraph{Cache and text are equivalent when they carry the same content, right or wrong.} Table~\ref{tab:equiv}
 crosses content (real, wrong) with channel (cache, same-content text), with the same donor in both wrong arms. With real
-content the cache is equivalent to text within the $\pm$5-point margin on all eight settings (five models, two
-datasets): every 90\% interval lies inside $\pm$2 points on the six tuned settings and inside $[-1.3, +4.0]$ on the two
-untuned models. With wrong content the two channels disagree on at most 2 of 285--297 questions in every setting.
-Real beats wrong by about 20--46 points through either channel, and by nearly the same amount in both (the two
+content the cache is equivalent to text within the $\pm$5-point margin on all nine settings (five models, three
+datasets): every 90\% interval lies inside $\pm$2 points on the six tuned settings and on Mistral-7B GSM8K, and inside
+$[-1.3, +4.0]$ on the two untuned models. With wrong content the two channels disagree on at most 2 of 285--297 questions in every setting.
+Real beats wrong by about 20--47 points through either channel, and by nearly the same amount in both (the two
 channels' gaps differ by at most 2.7 points). On the tuned settings the receiver gives the same
 final answer in about 96\% of questions, while re-reading 13--22$\times$ fewer tokens
 (Figure~\ref{fig:pareto}): with the cache, the receiver's prefill is its own prompt (177--228 tokens); with the same
 content as text it is the whole stream (3{,}043--3{,}963 tokens). The equivalence margin was fixed after the first
-four cells had run; the four cells run after it (Mistral and Qwen3-8B on 2Wiki, Llama-3.1-8B, Qwen2.5-14B) are the
-confirmatory test, and all four pass.
+four cells had run; the five cells run after it (Mistral and Qwen3-8B on 2Wiki, Llama-3.1-8B, Qwen2.5-14B, Mistral-7B on GSM8K) are the
+confirmatory test, and all five pass.
 
 \paragraph{The usual text baseline drops evidence.} The common comparison relays the previous agent's \emph{message}.
 That arm trails the cache by 2.3--7.6 points (52.7 vs 56.7, Qwen2.5; 41.7 vs 49.3, Mistral; 54.0 vs 60.7, Qwen3-8B), but
@@ -68,6 +68,7 @@ Qwen2.5-7B HotpotQA & 56.7 & 56.3 & $+0.3$ [$-0.7$, $+1.3$] & 16.8 & 16.8 & 0/0 
 Qwen2.5-7B 2Wiki & 45.0 & 45.3 & $-0.3$ [$-0.7$, $0.0$] & 23.6 & 24.2 & 0/2 & 21.2 & $+2.4$ [$-1.3$, $+6.4$] \\
 Mistral-7B HotpotQA & 49.3 & 49.3 & $0.0$ [$-0.7$, $+1.0$] & 20.4 & 20.4 & 0/0 & 21.1 & $-0.7$ [$-3.5$, $+2.1$] \\
 Mistral-7B 2Wiki & 39.3 & 39.7 & $-0.3$ [$-1.0$, $+0.3$] & 18.9 & 18.6 & 1/0 & 18.6 & $+0.3$ [$-4.1$, $+4.8$] \\
+Mistral-7B GSM8K$^\ddagger$ & 56.3 & 56.0 & $+0.3$ [$0.0$, $+1.0$] & 8.5 & 8.5 & 0/0 & --- & --- \\
 Qwen3-8B HotpotQA & 60.7 & 60.0 & $+0.7$ [$0.0$, $+1.7$] & 16.0 & 15.3 & 2/0 & 18.8 & $-2.8$ [$-5.6$, $-0.3$] \\
 Qwen3-8B 2Wiki & 57.7 & 57.0 & $+0.7$ [$0.0$, $+1.3$] & 24.7 & 24.3 & 1/0 & 24.3 & $+0.3$ [$-3.0$, $+3.7$] \\
 \midrule
@@ -80,6 +81,7 @@ passages. Real: cache vs the same token stream re-read as text; two one-sided te
 (90\% CI): equivalent in every row. Wrong: one unmodified donor per question and hop, length-matched within 5\% in both
 channels and shared by the cache and text arms; scored on the 285--297 questions with an eligible donor. Disc.: questions
 right only through the cache / only through text. None and wrong$-$none are on the same questions, paired (wrong cache vs
-no relay). $^\dagger$Untuned (one setting fixed before any run); compare within the row only.}
+no relay). $^\ddagger$512-token budget, fixed before the run; scored on 294 of 300 questions in the wrong arms (six have no
+eligible donor); no none arm was run, so the last two columns are empty. $^\dagger$Untuned (one setting fixed before any run); compare within the row only.}
 \label{tab:equiv}
 \end{table*}
