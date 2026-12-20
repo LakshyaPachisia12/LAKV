@@ -43,3 +43,17 @@ def test_unscored_row_in_a_real_arm_still_fails(tmp_path, monkeypatch):
 def test_missing_wrong_rows_fail(tmp_path, monkeypatch):
     arms = _setup(tmp_path, monkeypatch, [1] * 7)
     assert len(modal_runner.check_smoke("c", arms)) == 2
+
+
+def test_band_wrong_cell_may_leave_unscored_rows(tmp_path, monkeypatch):
+    monkeypatch.setattr(modal_runner, "REMOTE_ROOT", str(tmp_path))
+    _write(tmp_path, "bp", "real", [1, None, 0, 1, None, 0, 0, 0, 1, 0])
+    assert modal_runner.check_smoke("bp", ["real"], {"band": "middle", "band_op": "wrong"}) == []
+    assert len(modal_runner.check_smoke("bp", ["real"], {"band": "middle", "band_op": "zero10"})) == 1
+    assert len(modal_runner.check_smoke("bp", ["real"])) == 1
+
+
+def test_verify_command_only_for_novelty_wave_cells():
+    assert modal_runner.verify_command("bp_ref_llama31_n100", True)[1:] == ["scripts/verify_exp3to6.py", "bp_ref_llama31_n100", "--smoke"]
+    assert modal_runner.verify_command("rc_llama31_caps_n200", False)[1:] == ["scripts/verify_exp3to6.py", "rc_llama31_caps_n200"]
+    assert modal_runner.verify_command("b1_gsm8k_llama31_n300", True) is None

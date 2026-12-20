@@ -50,3 +50,28 @@ def test_a_summary_without_the_distribution_is_refused(tmp_path, capsys):
     (tmp_path / "Qwen2.5-7B-Instruct_hotpotqa_zeroed10.summary.json").write_text(json.dumps({"mass_damaged_mean": 0.2}))
     assert ae.main(["--dir", str(tmp_path)]) == 1
     assert "predates the logit distribution" in capsys.readouterr().out
+
+
+def test_three_added_models_extend_the_table_without_changing_the_pre_registered_p1_p2(tmp_path, capsys):
+    write_summaries(tmp_path, "Mistral-7B-Instruct-v0.3", 0.13, 0.45, [0.2, 0.3, 0.4])
+    write_summaries(tmp_path, "Qwen2.5-7B-Instruct", 0.13, 0.30, [0.15, 0.25, 0.35])
+    write_summaries(tmp_path, "Qwen3-8B", 0.14, 0.01, [0.01, 0.02, 0.03])
+    write_summaries(tmp_path, "Llama-3.1-8B-Instruct", 0.12, 0.40, [0.3, 0.2, 0.1])
+    write_summaries(tmp_path, "Qwen2.5-14B-Instruct", 0.12, 0.25, [0.2, 0.3, 0.4])
+    write_summaries(tmp_path, "OLMo-2-1124-7B-Instruct", 0.12, 0.02, [0.01, 0.02, 0.03])
+    out_json = tmp_path / "out6.json"
+    assert ae.main(["--dir", str(tmp_path), "--json", str(out_json)]) == 0
+    text = capsys.readouterr().out
+    for name in ("Llama-3.1-8B", "Qwen2.5-14B", "OLMo-2-7B"):
+        assert name in text
+    assert "exploratory" in text
+    data = json.loads(out_json.read_text())
+    assert set(data["rows"]) == set(ae.MODELS) and data["P1"] is True
+    three = tmp_path / "three"
+    three.mkdir()
+    for stem in ("Mistral-7B-Instruct-v0.3", "Qwen2.5-7B-Instruct", "Qwen3-8B"):
+        for f in tmp_path.glob(f"{stem}_*"):
+            (three / f.name).write_text(f.read_text())
+    out3 = tmp_path / "out3.json"
+    ae.main(["--dir", str(three), "--json", str(out3)])
+    assert abs(json.loads(out3.read_text())["rho"] - data["rho"]) < 1e-12      # the registered rho ignores the added models

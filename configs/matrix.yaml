@@ -382,6 +382,9 @@ cells:
   - {id: rc_qwen25_marker_n200, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.4, overrides: {sender_system: marker}}
   - {id: rc_mistral_caps_n200, tier: 4, model: mistral, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.4, overrides: {sender_system: caps}}
   - {id: rc_mistral_marker_n200, tier: 4, model: mistral, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.4, overrides: {sender_system: marker}}
+  # Llama-3.1-8B on Modal L40S (R-112): the same two suffixes, questions 0-199, frozen Llama settings (512 tokens). Reference: lb_llama31_uncapped_n200.
+  - {id: rc_llama31_caps_n200, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.7, overrides: {sender_system: caps}}
+  - {id: rc_llama31_marker_n200, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.7, overrides: {sender_system: marker}}
 
   # ---------- Experiment 5 (R-098): layer-wise causal localisation on Qwen2.5-7B (28 layers: bottom 0-8, middle 9-18, top 19-27).
   # bp_wrong_*: only that third of the relayed cache comes from a length-matched donor. bp_zero10_*: only that third has its last
@@ -394,6 +397,17 @@ cells:
   - {id: bp_zero10_top_qwen25_n100, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.4, overrides: {band: top, band_op: zero10}}
   - {id: bp_ref_qwen25_n100, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real, wrong, none], est_hours: 0.9}
   - {id: bp_ref_zero10_qwen25_n100, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.4, overrides: {frac_zeroed: 0.1}}
+
+  # Experiment 5 on Llama-3.1-8B, Modal L40S (R-111). 32 layers: bottom 0-10, middle 11-20, top 21-31 (band_layers: round(n/3), round(2n/3)).
+  # Same design and question range as the Qwen2.5 cells above; frozen Llama settings (512 tokens).
+  - {id: bp_wrong_bottom_llama31_n100, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.6, overrides: {band: bottom, band_op: wrong}}
+  - {id: bp_zero10_bottom_llama31_n100, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.5, overrides: {band: bottom, band_op: zero10}}
+  - {id: bp_wrong_middle_llama31_n100, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.6, overrides: {band: middle, band_op: wrong}}
+  - {id: bp_zero10_middle_llama31_n100, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.5, overrides: {band: middle, band_op: zero10}}
+  - {id: bp_wrong_top_llama31_n100, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.6, overrides: {band: top, band_op: wrong}}
+  - {id: bp_zero10_top_llama31_n100, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.5, overrides: {band: top, band_op: zero10}}
+  - {id: bp_ref_llama31_n100, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real, wrong, none], est_hours: 1.1}
+  - {id: bp_ref_zero10_llama31_n100, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.5, overrides: {frac_zeroed: 0.1}}
 
   # ---------- Experiment 6 (R-099): serial depth H = relay hops (agents = H + 1) on MuSiQue, with and without KIVI-4bit on every hop.
   # H=2 is the standard three-agent chain. sd_kivi_*: each relayed cache is quantized, then the next hop extends and requantizes it.

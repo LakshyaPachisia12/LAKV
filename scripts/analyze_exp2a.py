@@ -14,8 +14,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-MODELS = {"Qwen2.5-7B": "Qwen2.5-7B-Instruct", "Mistral-7B": "Mistral-7B-Instruct-v0.3", "Qwen3-8B": "Qwen3-8B"}
-QK_NORM = {"Qwen2.5-7B": False, "Mistral-7B": False, "Qwen3-8B": True}
+MODELS = {"Qwen2.5-7B": "Qwen2.5-7B-Instruct", "Mistral-7B": "Mistral-7B-Instruct-v0.3", "Qwen3-8B": "Qwen3-8B",
+          # R-110 (Modal, scripts/modal_exp2a.py): the three models added so that the table has the zero-key table's six models
+          "Llama-3.1-8B": "Llama-3.1-8B-Instruct", "Qwen2.5-14B": "Qwen2.5-14B-Instruct", "OLMo-2-7B": "OLMo-2-1124-7B-Instruct"}
+QK_NORM = {"Qwen2.5-7B": False, "Mistral-7B": False, "Qwen3-8B": True, "Llama-3.1-8B": False, "Qwen2.5-14B": False,
+           "OLMo-2-7B": True}
+PRE_REGISTERED = ("Qwen2.5-7B", "Mistral-7B", "Qwen3-8B")   # R-095: P1 and P2 were registered on these three only
 ORDER_PREDICTION = ("Mistral-7B", "Qwen2.5-7B", "Qwen3-8B")        # pre-registered, most to least zero capture
 RHO_THRESHOLD = 0.5
 
@@ -98,16 +102,24 @@ def main(argv=None):
     present = [m for m in ORDER_PREDICTION if m in rows]
     ordered = all(rows[a]["zeroed_mass"] > rows[b]["zeroed_mass"] for a, b in zip(present, present[1:]))
     print(f"\nP1 order of zeroed mass {' > '.join(ORDER_PREDICTION)}: {'MET' if ordered and len(present) == 3 else 'NOT MET or incomplete'}")
-    x, y = [], []
-    per_model_rho = {}
-    for name, r in rows.items():
-        per_model_rho[name] = spearman(r["frac_below_zero_per_layer"], r["zeroed_mass_per_layer"])
-        x += r["frac_below_zero_per_layer"]
-        y += r["zeroed_mass_per_layer"]
-    rho = spearman(x, y)
-    print(f"P2 Spearman over (model, layer), share of real logits below 0 vs measured zeroed mass: {rho:+.2f} "
+    per_model_rho = {name: spearman(r["frac_below_zero_per_layer"], r["zeroed_mass_per_layer"]) for name, r in rows.items()}
+
+    def pooled(names):
+        x, y = [], []
+        for name in names:
+            x += rows[name]["frac_below_zero_per_layer"]
+            y += rows[name]["zeroed_mass_per_layer"]
+        return spearman(x, y)
+
+    registered = [m for m in PRE_REGISTERED if m in rows] or list(rows)
+    rho = pooled(registered)
+    print(f"P2 Spearman over (model, layer), share of real logits below 0 vs measured zeroed mass, pre-registered models "
+          f"({', '.join(registered)}): {rho:+.2f} "
           f"(per model {', '.join(f'{m} {v:+.2f}' for m, v in per_model_rho.items())}) -> "
           f"{'MET' if rho > RHO_THRESHOLD else 'NOT MET'} (threshold {RHO_THRESHOLD})")
+    rho_all = pooled(list(rows))
+    if len(rows) > len(registered):
+        print(f"P2 extended to all {len(rows)} models (exploratory, not pre-registered): {rho_all:+.2f}")
     for name, r in rows.items():
         top = sorted(range(len(r["zeroed_mass_per_layer"])), key=lambda i: -r["zeroed_mass_per_layer"][i])[:3]
         print(f"  {name}: layers with the most zero capture {top} "
@@ -115,7 +127,7 @@ def main(argv=None):
     if args.json:
         Path(args.json).parent.mkdir(parents=True, exist_ok=True)
         Path(args.json).write_text(json.dumps({"rows": rows, "P1": bool(ordered and len(present) == 3), "rho": rho,
-                                               "per_model_rho": per_model_rho}, indent=2), encoding="utf-8")
+                                               "rho_all_models": rho_all, "per_model_rho": per_model_rho}, indent=2), encoding="utf-8")
     return 0
 
 

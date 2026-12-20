@@ -42,6 +42,7 @@ GPU_FOR_MODEL = {"llama31": "L40S", "qwen25_14b": "A100-80GB", "olmo2": "L40S"}
 CLOUD_CELLS = ("b1_llama31_hotpot", "p2_fanin_merge_llama31_n300", "b1_qwen25_14b_hotpot", "p2_fanin_merge_qwen25_14b_n300")
 SMOKE_N = 10
 MAX_UNSCORED_WRONG = 3  # a wrong arm may leave this many smoke questions unscored (no length-matched donor)
+VERIFIED_PREFIXES = ("lb_", "rc_", "bp_")  # cells that scripts/verify_exp3to6.py can gate (R-096 to R-099 families)
 COMMIT_EVERY_S = 300
 
 image = (
@@ -75,7 +76,14 @@ def link_persisted_folders():
             link.symlink_to(target, target_is_directory=True)
 
 
-def check_smoke(cell: str, arms: list) -> list:
+def verify_command(cell: str, smoke: bool):
+    """The gate command for a cell of the novelty-wave families, or None for any other cell. Pure, so it is testable."""
+    if not cell.startswith(VERIFIED_PREFIXES):
+        return None
+    return [sys.executable, "scripts/verify_exp3to6.py", cell] + (["--smoke"] if smoke else [])
+
+
+def check_smoke(cell: str, arms: list, overrides: dict = None) -> list:
     """Mechanical checks only: 10 scored rows per arm; for fan-in, merge_concat gives the same outcomes as real."""
     problems, outcomes = [], {}
     for arm in arms:
@@ -87,7 +95,8 @@ def check_smoke(cell: str, arms: list) -> list:
         # The wrong-donor arms leave a question unscored when no length-matched donor exists (R-101: 6 of 300 on
         # Mistral GSM8K; in a 10-question smoke on MMLU-Pro, 2 of 10). That is by design, so a wrong arm needs all
         # SMOKE_N rows present and at most MAX_UNSCORED_WRONG of them unscored; every other arm needs all scored.
-        is_wrong = arm.split("@")[0] == "wrong"
+        # band_op "wrong" (Experiment 5) takes the band from a length-matched donor, so it can leave a question unscored too
+        is_wrong = arm.split("@")[0] == "wrong" or (overrides or {}).get("band_op") == "wrong"
         if is_wrong:
             if len(outcomes[arm]) != SMOKE_N or len(scored) < SMOKE_N - MAX_UNSCORED_WRONG:
                 problems.append(f"{cell}/{arm}: {len(outcomes[arm])} rows, {len(scored)} scored, want {SMOKE_N} rows "
@@ -130,7 +139,12 @@ def run_cells_remote(cells: list, smoke: bool) -> list:
                     continue
                 break
             if smoke:
-                problems += check_smoke(cell, matrix[cell]["arms"])
+                problems += check_smoke(cell, matrix[cell]["arms"], matrix[cell].get("overrides"))
+            gate = verify_command(cell, smoke)
+            if gate is not None:
+                print(f"== gate: {' '.join(gate[1:])}", flush=True)
+                if subprocess.run(gate).returncode != 0:
+                    problems.append(f"{cell}: verify_exp3to6 failed{' (smoke)' if smoke else ''}")
     finally:
         stop.set()
         volume.commit()
