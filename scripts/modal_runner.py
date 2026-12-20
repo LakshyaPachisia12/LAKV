@@ -41,6 +41,7 @@ CODE_FILES = ("run.py",)
 GPU_FOR_MODEL = {"llama31": "L40S", "qwen25_14b": "A100-80GB", "olmo2": "L40S"}
 CLOUD_CELLS = ("b1_llama31_hotpot", "p2_fanin_merge_llama31_n300", "b1_qwen25_14b_hotpot", "p2_fanin_merge_qwen25_14b_n300")
 SMOKE_N = 10
+MAX_UNSCORED_WRONG = 3  # a wrong arm may leave this many smoke questions unscored (no length-matched donor)
 COMMIT_EVERY_S = 300
 
 image = (
@@ -83,7 +84,15 @@ def check_smoke(cell: str, arms: list) -> list:
         outcomes[arm] = {row["qid"]: row["correct"] for row in rows}
         scored = [v for v in outcomes[arm].values() if v is not None]
         print(f"  {arm:<22} {len(outcomes[arm])} rows, {len(scored)} scored, {sum(scored)} correct")
-        if len(scored) != SMOKE_N:
+        # The wrong-donor arms leave a question unscored when no length-matched donor exists (R-101: 6 of 300 on
+        # Mistral GSM8K; in a 10-question smoke on MMLU-Pro, 2 of 10). That is by design, so a wrong arm needs all
+        # SMOKE_N rows present and at most MAX_UNSCORED_WRONG of them unscored; every other arm needs all scored.
+        is_wrong = arm.split("@")[0] == "wrong"
+        if is_wrong:
+            if len(outcomes[arm]) != SMOKE_N or len(scored) < SMOKE_N - MAX_UNSCORED_WRONG:
+                problems.append(f"{cell}/{arm}: {len(outcomes[arm])} rows, {len(scored)} scored, want {SMOKE_N} rows "
+                                f"and at least {SMOKE_N - MAX_UNSCORED_WRONG} scored")
+        elif len(scored) != SMOKE_N:
             problems.append(f"{cell}/{arm}: {len(scored)} scored rows, want {SMOKE_N}")
     if "merge_concat" in outcomes and outcomes["merge_concat"] != outcomes.get("real"):
         problems.append(f"{cell}: merge_concat differs from real")
