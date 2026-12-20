@@ -7,6 +7,14 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-20 (afternoon): Experiment 1 finished (R-104, gates failed); Experiment 3 Llama part analysed (R-103); Experiment 3-6 queue started
+
+- Experiment 1 finished 16:29. Every cell failed the 97% token-agreement gate (92-98.5%, none under 90%), so R-104 is exploratory by the pre-registered rule; no rerun. Result: gap reproduced at K = 4 (+8.0, +12.0), classifier says mixed, not sink-bound; the "context" step is large only on the path where positions are still contiguous.
+- Modal: the five Llama Experiment 3 cells had finished. Pulled them and the run logs into the worktree; verifier passes (200 rows per arm, 0 problems). R-103: a 0-token sender's cache gives 58.0 vs 20.0 for text (none 19.0); distractor sender 63.5. Distractor-leakage check not done (rows do not carry the message text).
+- Gap in my reporting: I could not verify the Modal GSM8K/MMLU-Pro (`b1_*_llama31_n300`) cells; the volume has no output folder for them. Unknown whether the smoke failed or never ran; the user's launcher window has the answer.
+- The 4090 queue (`run_exp3to6.ps1`) started at 16:29 with `lb_qwen25_cap0_n200`.
+- Google Doc "Causal Audit Results" not yet updated with R-103/R-104.
+
 ## 2026-12-19 (night): results logged: R-089 (R-101), Experiment 2A (R-102), OLMo-2 (R-100); Experiment 1 still running
 
 - R-089 finished at 19:52: real 56.3 vs real@text 56.0 on Mistral GSM8K (90% CI [0.0, +1.0]), wrong 8.5 on both channels. Logged as R-101.

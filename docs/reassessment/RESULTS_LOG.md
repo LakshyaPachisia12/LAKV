@@ -21,6 +21,77 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-104 Result of R-094 (Experiment 1): where the K >= 3 fan-in loss comes from, Qwen2.5-7B and Qwen3-8B (n = 200 per cell). **All six cells failed the pre-registered agreement gate; exploratory.**
+
+**Run.** `scripts\run_exp1.ps1` on the 4090, started 2026-12-19 20:05, finished 2026-12-20 16:29, log `LAKV_backup\exp1_20261219_2005.log`; summary `results\exp1_summary.json` in the novelty-wave worktree (`scripts/analyze_exp1.py`). Questions 0-199, K = 2, 3, 4, replayed saved children (K = 3 questions 100-199 generated first).
+
+**Gates.** Gate 1 (`merge_concat` equals the imported real arm) passed on every cell (0 differing). **Gate 2 (identical aggregator tokens >= 97%) failed on every cell**: the four agreement rates per cell range 92.0% to 98.5%, none below 90%, and every cell has at least one pair below 97% (for example Qwen2.5 K = 4: 92.0 / 94.5 / 94.0 / 95.0; Qwen3-8B K = 4: 96.0 / 96.0 / 96.5 / 98.0). By the pre-registered rule, 90-97% means the decomposition is reported as exploratory with the agreement stated, not rerun with other settings. No cell was rerun. (Prediction "gates pass on all six cells, 80%" was wrong.)
+
+**Accuracy (%), n = 200.**
+
+| Arm | Q2.5 K2 | Q2.5 K3 | Q2.5 K4 | Q3-8B K2 | Q3-8B K3 | Q3-8B K4 |
+|---|---|---|---|---|---|---|
+| merge_concat | 35.0 | 31.5 | 21.5 | 49.0 | 45.0 | 32.5 |
+| merge_right_aligned | 49.0 | 37.5 | 32.0 | 60.5 | 51.0 | 47.0 |
+| merge_right_aligned_nosink4 | 50.5 | 39.5 | 34.0 | 61.5 | 52.5 | 49.0 |
+| fanin_text_ids | 49.0 | 42.5 | 40.0 | 61.0 | 60.0 | 59.0 |
+| joint_ctx (full attention, contiguous) | 49.5 | 42.5 | 40.0 | 61.0 | 60.0 | 58.5 |
+| joint_ra_ctx (full attention, right-aligned) | 38.5 | 33.0 | 29.0 | 56.0 | 43.0 | 45.5 |
+| joint_sink4 (shared sink, contiguous) | 29.0 | 19.5 | 12.0 | 52.0 | 49.0 | 36.0 |
+
+**Gap text_ids - right_aligned (paired, 95% CI):** Q2.5 K2 +0.0 [-5.5, +5.5] (p = 1); K3 +5.0 [-2.0, +12.0] (p = 0.20); **K4 +8.0 [+1.0, +15.0] (33/17, p = 0.033)**. Q3-8B K2 +0.5 [-4.0, +5.0]; K3 +9.0 [+3.5, +14.5] (p = 0.003); **K4 +12.0 [+6.0, +18.0] (32/8, p = 1.8e-4)**. Right-aligned over concat at K4: +10.5 (Q2.5, p = 0.004) and +14.5 (Q3-8B, p = 3.9e-5).
+
+**Decomposition at K = 4 (percentage points; each path sums to the gap).**
+
+| | Path X: context | sink sharing | positions | gate | Path Y: positions (with context) | context (under right-aligned) | gate |
+|---|---|---|---|---|---|---|---|
+| Qwen2.5 | +28.0 (p = 7e-14) | -10.5 (p = 1e-4) | -9.5 (p = 0.008) | 0.0 | +11.0 (p = 0.012) | -3.0 (p = 0.50) | 0.0 |
+| Qwen3-8B | +23.0 (p = 1e-10) | +4.0 (p = 0.057) | -15.5 (p = 1.5e-5) | +0.5 | +13.5 (p = 1e-4) | -2.0 (p = 0.61) | +0.5 |
+
+Hiding the first 4 slots of children 2..K from the right-aligned merge (nosink4) gains +2.0 [-1.5, +5.5] on both models (about 25% and 17% of the gap; CIs include 0). Classifier output (`analyze_exp1.py::classify`) at K = 4: **mixed** on both models; K = 2 and K = 3 are not classified (gap not large enough or not on both).
+
+**Predictions against the result.** Gap reproduced at K = 4 on both models (CI above 0): yes (80% prediction). K = 2 within +-5: yes on both. Reading: "mixed" (35% prediction), not context-bound (40%). Gates: failed (80% prediction of passing).
+
+**Reading (exploratory, gate failed).** Not sink-bound (nosink4 recovers well under half of the gap). Not context-bound by the pre-registered rule either: context is large on path X (+28.0, +23.0) only because the same step contains the contiguous-position benefit, and it is about zero on path Y (-3.0, -2.0, p > 0.5), where positions are already right-aligned. Descriptively: full cross-child attention with right-aligned positions (`ra_ctx`: 29.0 / 45.5) is no better than the merge (32.0 / 47.0), whereas full attention with contiguous positions reproduces text (40.0 / 58.5). Cross-child context helps only under contiguous positions, and right-aligned positions help only when children cannot see each other (concat to right-aligned). The two missing pieces interact, so neither fix alone is supported by this decomposition. The path split is what shows this; it is not a finding about either factor alone.
+**Gate caveat.** The joint pass and the rebuilt caches agree on 92-98.5% of questions; the differences are plausibly bf16 near-ties (this was the stated concern), but I did not test that. The "joint vs rebuilt" step is +0.0 to +0.5 in every cell. The numbers above could shift by a few points with exact arithmetic.
+
+**Does not show:** the cause on other datasets or K > 4; that a combined fix (contiguous positions plus cross-child attention) is practical for a cache merge (it requires recomputing children together, which is the text/joint arm itself).
+**Paper status:** §6 K-scaling paragraph, as exploratory with the gate failure stated. Not yet in the paper. Google Doc not yet updated.
+
+---
+
+## R-103 Result of R-096 (Experiment 3, Llama-3.1-8B part): latent bandwidth, how much of the cache's value is the sender's message (Modal L40S, n = 200)
+
+**Run.** `scripts\launch_modal_smoke_then_full.ps1 -Cells lb_llama31_uncapped_n200,lb_llama31_cap0_n200,...` on Modal L40S, 2026-12-19; results `lakv-vol:results/matrix/lb_llama31_*_n200`, per-run logs `lakv-vol:logs/run_condition/Llama-3.1-8B-Instruct_08a20b`, copied into the novelty-wave worktree. HotpotQA questions 0-199, receivers do not see the passages, `v2_neutral_c`, 512 tokens, relay = cache (real) vs the capped sender message as text (real@text). The cap-0/16/64 and distractor cells have arms real and real@text; the uncapped cell also has none. The Qwen2.5 cells of this experiment have not run yet (queued on the 4090), so P5 is half-tested.
+
+| Sender | real (cache) | real@text | real - real@text (95% CI) | discordant | McNemar p | Holm p (5 cells) |
+|---|---|---|---|---|---|---|
+| cap 0 (prompt cache only) | 58.0 | 20.0 | +38.0 [+30.5, +45.5] | 81 / 5 | 9.6e-19 | 3.8e-18 |
+| cap 16 | 56.5 | 26.0 | +30.5 [+23.5, +37.5] | 66 / 5 | 1.2e-14 | 3.6e-14 |
+| cap 64 | 56.5 | 43.0 | +13.5 [+7.0, +20.0] | 39 / 12 | 2.0e-4 | 4.0e-4 |
+| uncapped | 57.0 | 49.5 | +7.5 [+2.0, +13.5] | 25 / 10 | 0.017 | 0.017 |
+| distractor ("how many passages") | 63.5 | 20.0 | +43.5 [+36.5, +50.5] | 89 / 2 | 3.4e-24 | 1.7e-23 |
+
+`none` (no relay, from the uncapped cell, same questions): 19.0. Other paired comparisons (95% CI, 10,000 resamples, seed 0): cap 0 real - none +39.0 [+31.5, +46.5] (83/5, p = 2.7e-19); distractor real - none +44.5 [+37.0, +52.0] (94/5, p = 2.4e-22); cap 0 real - uncapped real +1.0 [-4.5, +6.5]. real@text - none: cap 0 +1.0, cap 16 +7.0, cap 64 +24.0, uncapped +30.5, distractor +1.0.
+
+**Integrity checks done.** `scripts/verify_exp3to6.py` on all five cells: 200 rows in every arm, 0 problems (the intervention happened: sender token counts and relayed cache lengths as designed; at cap 0 the sender generated nothing). Sender cap-hit (agent 0) counts, real arm: 0, 0, 0, 1 (uncapped), 0. Receiver token-limit hits (agent 1): 3, 2, 0, 2, 1 of 200; agent 2: 0 everywhere.
+**Not done:** the pre-registered check that the distractor sender's message does not hold the gold answer. The saved rows do not carry the message text, so this is **not checked**; the distractor result is reported without that check. Repetition loops not counted.
+
+**Predictions against the result (Llama).**
+- P1 met: real - none +39.0 at N = 0 (needs 10), real@text - none +1.0 (needs within 5).
+- P2 met: N = 0 real is within 1.0 of the uncapped real (needs within 8; CI [-4.5, +6.5]).
+- P3 met: the gap ranks 38.0 > 30.5 > 13.5 > 7.5 for N = 0 > 16 > 64 > uncapped (ranking only; no test of the ordering itself).
+- P4 met: distractor real is +43.5 over real@text and +44.5 over none.
+- P5: the sign of P1 and P4 holds on Llama; the Qwen2.5 half is pending.
+
+**Reading (pre-registered rule).** The reading "the cache is a copy of the sender's reading, not of its thinking" is supported on Llama: P1, P4 and P2 hold, with Holm p < 0.05 everywhere. The "cache carries nothing the text does not" rule fails (the N = 0 and distractor gaps are about 40 points, far outside +-5). Subject to the missing distractor-leakage check.
+**Reading of the curve (descriptive).** Text relay recovers as the message grows (20 at cap 0 to 49.5 uncapped, against 19 for none); the cache is flat at 56.5-58 for every cap. The uncapped text relay is still 7.5 below the cache.
+
+**Does not show:** a model other than Llama (Qwen2.5 pending); that a trained or compressed sender could carry more; dependence on the number of passages; that the cache holds the passages verbatim (only that the receiver answers as well as with the full sender).
+**Paper status:** §4 bandwidth row for Llama. Not yet in the paper. Google Doc not yet updated.
+
+---
+
 ## R-102 Result of R-095 part A: where a zero key sits among the real keys' logits (n = 20, 3 models)
 
 **Run.** `scripts\run_exp2a.ps1` on the 4090, 2026-12-19, log `LAKV_backup\exp2a_20261219_1255.log`; HotpotQA questions 0-19; last **10%** of the sender cache zero-filled; the receiver's last prompt token, mean over questions, layers and heads. Analysis: `scripts\analyze_exp2a.py`. Files `results\attention_mass\<model>_hotpotqa_{intact,zeroed10}.jsonl` in the novelty-wave worktree.
