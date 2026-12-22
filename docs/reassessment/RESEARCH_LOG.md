@@ -7,6 +7,15 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-22 (afternoon): local 4090 queue for three Experiment 4/5 follow-ups designed, tested and pre-registered (R-118, R-119, R-120)
+
+- Modal R-110 smoke stopped on my own gate (zeroed < intact on OLMo-2, which is the predicted direction for a QK-norm model); gate fixed for OLMo-2 only, test added, rerun launched by the user; Qwen2.5-14B Exp 2A finished (0.1437 -> 0.3844). Logged under R-110.
+- New work, CPU only, nothing run: `scripts/run_exp4_5_followup.ps1` on `exp/novelty-wave`, four steps in cost order: M (Qwen2.5 role leak with the sender's suffix tokens hidden from attention, 2 cells, about 1.1 h), S (Qwen2.5 top third in three sub-bands under zero10, 3 cells, about 0.9 h), B (Mistral-7B zero-key bands, 5 cells, about 1.5 h), Q (Qwen3-8B role leak, 2 cells, about 2.6 h, behind an uptake gate). About 6.5 GPU hours with model loads.
+- Design decisions worth remembering: (1) the mask hides the 30-32 whole tokens of the suffix only, not the whole system prompt, because position 0 is the attention sink and hiding it would wreck generation and confound the result; the cost is that later sender tokens that already absorbed the suffix are untouched, which is exactly the "downstream entanglement" arm of the reading rule. (2) The Qwen3 gate asks that the suffix take effect at the sender OR the Verifier on at least 1 of 10 questions, not that the sender obey: on Qwen2.5 caps the sender obeys on 3.5% and the Verifier on 17.1%, so the request's "sender obeys" gate would have rejected the one positive result. (3) Mistral Exp 5 skips evidence patching (R-115: chimeric caches). (4) The Mistral reference real/zero10 numbers are already known (52.0 / 5.0 at n = 100, `c1_dose_mistral`), so the new reference cells double as a determinism check.
+- Verifier bug found and fixed: `rows_for` accepted rows with a novelty setting the cell does not have (plain `A_nopass` rows are shared by lb_, rc_, bp_ and sd_ cells), so a plain arm could be checked against band or role rows and a new masked cell would have contaminated the plain rc cells' rows (and `analyze_exp4.pick`). Rows with extra novelty keys are now excluded in both; all 23 earlier local cells re-PASS; R-116 reproduces to the digit (17.1 / 1.0, +16.1, p = 7.9e-9). Band checks now compare the logged layers with `band_layers(n_layers, band)`.
+- The echo (voice-opening) definition in R-116's raw read is whitespace-normalised; the script now uses the same definition and reproduces 11.0 / 26.5 / 7.0.
+- Tests: 28 new (`tests/test_followup_exp4_5.py`), full suite 2,494 passed (the earlier 2,467 plus these), including the whole pipeline on CPU with the real Qwen2.5 and Qwen3 chat templates and tokenizers and a tiny random model, and a direct test that masked cache positions cannot affect the logits. Not tested: the GPU run itself; the smoke steps in the queue are the check.
+
 ## 2026-12-22 (midday): raw read for R-116, four paper figures, manuscript integration to R-117
 
 - Modal R-110, R-111, R-112 launched by the user; nothing on Modal touched from here.
