@@ -38,7 +38,8 @@ DELEGATION_LAYOUTS = ("delegation", "delegation_v2")   # delegation_v2: docs/rlm
 
 # Novelty wave (RESULTS_LOG R-096 to R-099), chain layout only: sender_tokens / sender_task (Exp 3), sender_system
 # (Exp 4), band / band_op (Exp 5), depth / compression (Exp 6). See lakv/novelty_arms.py.
-NOVELTY_KEYS = ("sender_tokens", "sender_task", "sender_system", "band", "band_op", "depth", "compression")
+# mask_sender_sys (R-118): the receivers cannot attend to the sender's system-prompt suffix tokens (cache relay, arm real only).
+NOVELTY_KEYS = ("sender_tokens", "sender_task", "sender_system", "mask_sender_sys", "band", "band_op", "depth", "compression")
 KNOWN_KEYS = {"model", "dataset", "layout", "relay", "arm", "prompt_template", "max_new_tokens", "few_shot",
               "thinking", "content_matched", "frac_zeroed", "mask_damaged", "hidden_gold", "n_children",
               *NOVELTY_KEYS}
@@ -110,7 +111,7 @@ def check_novelty_keys(params: Dict[str, object]) -> None:
     used = [key for key in NOVELTY_KEYS if key in params]
     if not used:
         return
-    from lakv.novelty_arms import (BAND_NAMES, BAND_OPS, MAX_DEPTH, MIN_DEPTH, SENDER_SYSTEM_SUFFIXES, SENDER_TASKS)
+    from lakv.novelty_arms import (ALL_BAND_NAMES, BAND_OPS, MAX_DEPTH, MIN_DEPTH, SENDER_SYSTEM_SUFFIXES, SENDER_TASKS)
     if params["layout"] != "chain":
         raise NotImplementedError(f"{used} are chain settings; layout {params['layout']!r} does not have them")
     if has_damage(params) or params.get("hidden_gold") is not None:
@@ -131,11 +132,19 @@ def check_novelty_keys(params: Dict[str, object]) -> None:
         raise NotImplementedError(f"sender_task {params['sender_task']!r}: known tasks are {sorted(SENDER_TASKS)}")
     if "sender_system" in params and params["sender_system"] not in SENDER_SYSTEM_SUFFIXES:
         raise NotImplementedError(f"sender_system {params['sender_system']!r}: known are {sorted(SENDER_SYSTEM_SUFFIXES)}")
+    if "mask_sender_sys" in params:
+        if params["mask_sender_sys"] is not True:
+            raise ValueError(f"mask_sender_sys must be true when given, got {params['mask_sender_sys']!r}")
+        if "sender_system" not in params:
+            raise NotImplementedError("mask_sender_sys hides the sender's system suffix, so it needs sender_system")
+        if params["relay"] != "cache" or params["arm"] != "real":
+            raise NotImplementedError("mask_sender_sys is defined for arm real with relay cache (a text relay carries no "
+                                      "system prompt to hide)")
     if ("band" in params) != ("band_op" in params):
         raise ValueError("band and band_op go together")
     if "band" in params:
-        if params["band"] not in BAND_NAMES or params["band_op"] not in BAND_OPS:
-            raise NotImplementedError(f"band {params['band']!r} / band_op {params['band_op']!r}: bands {BAND_NAMES}, ops {BAND_OPS}")
+        if params["band"] not in ALL_BAND_NAMES or params["band_op"] not in BAND_OPS:
+            raise NotImplementedError(f"band {params['band']!r} / band_op {params['band_op']!r}: bands {ALL_BAND_NAMES}, ops {BAND_OPS}")
         if params["relay"] != "cache" or params["arm"] != "real":
             raise NotImplementedError("band patching is defined for arm real with relay cache (the arm names the cache that "
                                       "is patched; band_op says how)")
@@ -164,6 +173,8 @@ def chain_overrides(params: Dict[str, object]) -> tuple:
         pairs.append(("agent0_task", params["sender_task"]))
     if "sender_system" in params:
         pairs.append(("agent0_system_suffix", SENDER_SYSTEM_SUFFIXES[params["sender_system"]]))
+    if params.get("mask_sender_sys"):
+        pairs.append(("mask_region", "sender_suffix"))
     if "band" in params:
         pairs.append(("band_op", params["band_op"]))
         pairs.append(("band_name", params["band"]))   # resolved to layer indices once the model's depth is known

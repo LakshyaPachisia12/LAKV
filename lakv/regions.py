@@ -10,6 +10,10 @@ segment boundary is known exactly. Regions:
   reasoning : every generated segment of every hop (hop 0 and hop 1 generations at the Finalizer)
   other     : system prompt, question and template tokens of every hop
 
+A fourth region, `sender_suffix` (R-118), is not part of the partition above: it is the tokens of the sender-only system-prompt
+suffix inside the hop-0 prompt (visible-passages setting too, and with the D3 stop tail, since only the start of the cache is
+touched).
+
 Masking is done through the existing hidden-position mechanism (2D attention mask = 0, RoPE
 positions unchanged), i.e. the same as deleting those keys.
 """
@@ -71,3 +75,33 @@ def region_ranges(mask: str, trace: Dict[int, dict], upto_hop: int, tokenizer,
         return [(s["start"], s["end"]) for s in segs if s["kind"] == "gen" and s["end"] > s["start"]]
     a, b = passage_token_span(tokenizer, trace[0]["prompt_ids"])
     return [(a, b)]
+
+
+SENDER_SUFFIX_REGION = "sender_suffix"
+
+
+def sender_suffix_span(tokenizer, prompt_ids: Sequence[int], suffix: str) -> Tuple[int, int]:
+    """[start, end) token range of the sender-only system suffix inside the hop-0 prompt (R-118).
+
+    The suffix text must occur exactly once in the decoded prompt and the re-tokenised ids must reproduce the recorded ids. A
+    token that straddles either end of the suffix is NOT counted, so it stays visible (as for the passages)."""
+    if not suffix:
+        raise ValueError("the sender has no system suffix to mask")
+    ids = [int(i) for i in prompt_ids]
+    text = tokenizer.decode(ids, skip_special_tokens=False)
+    lo = text.find(suffix)
+    if lo < 0:
+        raise ValueError("the sender's system suffix is not in the hop-0 prompt")
+    if text.find(suffix, lo + 1) >= 0:
+        raise ValueError("the sender's system suffix occurs twice in the hop-0 prompt")
+    hi = lo + len(suffix)
+    enc = tokenizer(text, add_special_tokens=False, return_offsets_mapping=True)
+    if [int(i) for i in enc["input_ids"]] != ids:
+        raise ValueError("re-tokenised prompt does not reproduce the recorded prompt ids")
+    inside = [i for i, (a, b) in enumerate(enc["offset_mapping"]) if a >= lo and b <= hi and b > a]
+    if not inside:
+        raise ValueError("no whole token lies inside the sender's system suffix")
+    start, end = inside[0], inside[-1] + 1
+    if inside != list(range(start, end)):
+        raise ValueError("suffix tokens are not contiguous")
+    return start, end

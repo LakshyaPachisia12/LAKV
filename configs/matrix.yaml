@@ -418,6 +418,25 @@ cells:
   - {id: sd_qwen25_musique_h4_n200, tier: 4, model: qwen25, layout: chain, dataset: musique, n: 200, optional: true, arms: [real, real@text], est_hours: 4.0, overrides: {depth: 4}}
   - {id: sd_kivi_qwen25_musique_h4_n200, tier: 4, model: qwen25, layout: chain, dataset: musique, n: 200, optional: true, arms: [real], est_hours: 2.1, overrides: {depth: 4, compression: kivi4}}
 
+  # ---------- Follow-ups to Experiments 4 and 5 (RESULTS_LOG R-118, R-119, R-120), local 4090 queue scripts/run_exp4_5_followup.ps1 ----------
+  # R-118: the Qwen2.5 role-leak cells again, but the receivers cannot attend to the sender's system-prompt suffix tokens
+  # (mask_sender_sys). The text arm is the existing rc_qwen25_* text arm (a text relay has no system prompt to hide), so only the cache arm runs.
+  - {id: rc_qwen25_caps_masksys_n200, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real], est_hours: 0.55, overrides: {sender_system: caps, mask_sender_sys: true}}
+  - {id: rc_qwen25_marker_masksys_n200, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real], est_hours: 0.55, overrides: {sender_system: marker, mask_sender_sys: true}}
+  # R-119: Experiment 4 on Qwen3-8B (frozen settings: 128 tokens). Standard (no-suffix) rows: the chain_qwen3_8b_hotpot logs of the matrix-runner worktree.
+  - {id: rc_qwen3_caps_n200, tier: 4, model: qwen3_8b, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.3, overrides: {sender_system: caps}}
+  - {id: rc_qwen3_marker_n200, tier: 4, model: qwen3_8b, layout: chain, dataset: hotpotqa, n: 200, optional: true, arms: [real, real@text], est_hours: 1.3, overrides: {sender_system: marker}}
+  # R-120 part A: the zero-key half of Experiment 5 on Mistral-7B (32 layers: bottom 0-10, middle 11-20, top 21-31; frozen 128 tokens). No evidence patching (R-115).
+  - {id: bp_ref_mistral_n100, tier: 4, model: mistral, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real, none], est_hours: 0.5}
+  - {id: bp_ref_zero10_mistral_n100, tier: 4, model: mistral, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.3, overrides: {frac_zeroed: 0.1}}
+  - {id: bp_zero10_bottom_mistral_n100, tier: 4, model: mistral, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.3, overrides: {band: bottom, band_op: zero10}}
+  - {id: bp_zero10_middle_mistral_n100, tier: 4, model: mistral, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.3, overrides: {band: middle, band_op: zero10}}
+  - {id: bp_zero10_top_mistral_n100, tier: 4, model: mistral, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.3, overrides: {band: top, band_op: zero10}}
+  # R-120 part B: the top third of Qwen2.5-7B (layers 19-27) in three sub-bands under zero10. Reference cells: bp_ref_qwen25_n100, bp_zero10_top_qwen25_n100.
+  - {id: bp_zero10_top_a_qwen25_n100, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.3, overrides: {band: top_a, band_op: zero10}}
+  - {id: bp_zero10_top_b_qwen25_n100, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.3, overrides: {band: top_b, band_op: zero10}}
+  - {id: bp_zero10_top_c_qwen25_n100, tier: 4, model: qwen25, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.3, overrides: {band: top_c, band_op: zero10}}
+
   # Experiment 6, second part (R-099): the GSM8K and MMLU-Pro 2x2 content-matched cells on Llama-3.1-8B (Modal L40S), as R-089 does for Mistral.
   - {id: b1_gsm8k_llama31_n300, tier: 4, model: llama31, layout: chain, dataset: gsm8k, n: 300, optional: true, arms: [real, real@text, wrong, wrong@text], est_hours: 4.5, overrides: {content_matched: true, max_new_tokens: 512}}
   - {id: b1_mmlupro_llama31_n300, tier: 4, model: llama31, layout: chain, dataset: mmlupro, n: 300, optional: true, arms: [real, real@text, wrong, wrong@text], est_hours: 4.5, overrides: {content_matched: true, max_new_tokens: 512}}

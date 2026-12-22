@@ -73,14 +73,25 @@ def follows_conflict(kind: str, text: str) -> bool:
 # ── Exp 5: layer bands ──────────────────────────────────────────────────────
 
 BAND_NAMES = ("bottom", "middle", "top")
+# Thirds of the top third (R-120): Qwen2.5-7B's top band is layers 19-27, so top_a / top_b / top_c are 19-21 / 22-24 / 25-27.
+SUB_BAND_NAMES = ("top_a", "top_b", "top_c")
+ALL_BAND_NAMES = BAND_NAMES + SUB_BAND_NAMES
 
 
 def band_layers(n_layers: int, band: str) -> List[int]:
-    """The layers of one third of the model: the same boundaries as lakv.evaluator.LAYER_BAND_CONFIGS."""
-    if band not in BAND_NAMES:
-        raise ValueError(f"band must be one of {BAND_NAMES}, got {band!r}")
+    """The layers of one third of the model (the same boundaries as lakv.evaluator.LAYER_BAND_CONFIGS), or of one third of
+    the top third (top_a, top_b, top_c)."""
+    if band not in ALL_BAND_NAMES:
+        raise ValueError(f"band must be one of {ALL_BAND_NAMES}, got {band!r}")
     if n_layers < 3:
         raise ValueError(f"cannot split a {n_layers}-layer model into thirds")
+    if band in SUB_BAND_NAMES:
+        top = band_layers(n_layers, "top")
+        if len(top) < 3:
+            raise ValueError(f"the top third of a {n_layers}-layer model has {len(top)} layers, too few to split")
+        inner = [0, round(len(top) / 3), round(2 * len(top) / 3), len(top)]
+        which = SUB_BAND_NAMES.index(band)
+        return top[inner[which]:inner[which + 1]]
     bounds = [0, round(n_layers / 3), round(2 * n_layers / 3), n_layers]
     which = BAND_NAMES.index(band)
     return list(range(bounds[which], bounds[which + 1]))
@@ -174,7 +185,7 @@ def check_band(band: Optional[str], band_op: Optional[str]) -> None:
         raise ValueError("band and band_op go together")
     if band is None:
         return
-    if band not in BAND_NAMES:
-        raise ValueError(f"band must be one of {BAND_NAMES}, got {band!r}")
+    if band not in ALL_BAND_NAMES:
+        raise ValueError(f"band must be one of {ALL_BAND_NAMES}, got {band!r}")
     if band_op not in BAND_OPS:
         raise ValueError(f"band_op must be one of {BAND_OPS}, got {band_op!r}")

@@ -25,6 +25,7 @@ from lakv.offset_corrector import OffsetCorrector
 from lakv.anchor_table import (AnchorTable, compute_base_kv, question_key as make_key,
                                require_unscaled_rope)
 from lakv.cache_corruption import hidden_mask_from_log, hidden_mask_from_ranges
+from lakv.regions import SENDER_SUFFIX_REGION, sender_suffix_span
 from lakv.causal_audit import DonorUnavailable, KVAuditPool, apply_causal_audit
 from lakv.confidence import ConfidenceStats, stats_from_logits
 from lakv.b1 import hop_stream_ids, restream_ids
@@ -682,7 +683,7 @@ class LAKVPipeline:
                 raise ValueError("a text-stream arm is defined for the uncompressed chain A only")
         if not config.fix_d3:
             return
-        if config.use_offset_correction or config.mask_region is not None:
+        if config.use_offset_correction or config.mask_region not in (None, SENDER_SUFFIX_REGION):
             raise ValueError("fix_d3 is not supported with offset correction or region masking")
         if tokenizer.eos_token_id is None:
             raise ValueError("fix_d3 needs tokenizer.eos_token_id (the stop token appended to capped turns)")
@@ -840,10 +841,15 @@ class LAKVPipeline:
                     from lakv.regions import region_ranges
                     if hidden_now is not None or self.config.causal_audit_mode != "none":
                         raise ValueError("mask_region cannot be combined with an audit mode or _maskzero")
-                    if self.config.receiver_sees_passages:
-                        raise ValueError("mask_region is defined for the hidden setting (receiver_sees_passages=False) only")
                     _clen = int(decompressed[0][0].shape[2])
-                    _rng = region_ranges(self.config.mask_region, self._run_trace, agent_idx, self.tokenizer, _clen)
+                    if self.config.mask_region == SENDER_SUFFIX_REGION:
+                        # R-118: hide only the sender's system suffix (hop-0 prompt); works with visible passages and D3
+                        _rng = [sender_suffix_span(self.tokenizer, self._run_trace[0]["prompt_ids"],
+                                                   self.config.agent0_system_suffix)]
+                    else:
+                        if self.config.receiver_sees_passages:
+                            raise ValueError("mask_region is defined for the hidden setting (receiver_sees_passages=False) only")
+                        _rng = region_ranges(self.config.mask_region, self._run_trace, agent_idx, self.tokenizer, _clen)
                     hidden_now = hidden_mask_from_ranges(_clen, _rng, device=self.device)
                     self.last_run_audit_logs.append({
                         "agent_idx": agent_idx, "mode": "region", "region_masked": self.config.mask_region,

@@ -7,7 +7,10 @@ really happened. A failed check means the cell does not measure what it claims, 
   lb_*  agent 0 produced at most N tokens (N = 0: none, and the receiver's cache is the sender's prompt plus at most the
         stop-token tail); the distractor arm's sender prompt holds the task, not the question, and keeps the passages.
   rc_*  the sender's prompt holds the suffix and no other agent's does.
-  bp_*  both relay hops carry a band_wrong / band_zero10 audit entry with the band's layers.
+  bp_*  both relay hops carry a band_wrong / band_zero10 audit entry with the band's layers (the exact layers of that band
+        for the model's depth).
+  rc_*_masksys_*  both relay hops carry a region audit entry (sender_suffix) hiding a plausible number of tokens inside the
+        sender's prompt (R-118).
   sd_*  every row has depth + 1 agents; relayed cache lengths grow along the chain.
 """
 import json
@@ -20,6 +23,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 TAIL_SLACK = 3   # tokens the D3 stop tail may add to a relayed cache
+LAYER_COUNTS = {"qwen25": 28, "mistral": 32, "qwen3_8b": 36, "llama31": 32, "qwen25_14b": 48, "olmo2": 32}
+SUFFIX_TOKENS = (15, 80)   # the two sender suffixes are about 30 and 45 tokens long
 
 
 def latest_by_qid(rows):
@@ -81,6 +86,30 @@ def check_rows(cell: dict, arm: str, rows: list) -> list:
             else:
                 if not logs[0]["band_layers"]:
                     problems.append(f"q{q}: empty band")
+                n_layers = LAYER_COUNTS.get(cell.get("model"))
+                if n_layers is not None:
+                    want_layers = na.band_layers(n_layers, ov["band"])
+                    for e in logs:
+                        if list(e["band_layers"]) != want_layers:
+                            problems.append(f"q{q}: band {ov['band']} layers {e['band_layers']}, want {want_layers}")
+                            break
+        if ov.get("mask_sender_sys"):
+            regions = [e for e in r.get("audit_logs", []) if e.get("mode") == "region"]
+            if [e.get("agent_idx") for e in regions] != list(range(1, n_hops + 1)) \
+                    or any(e.get("region_masked") != "sender_suffix" for e in regions):
+                problems.append(f"q{q}: region entries {[(e.get('agent_idx'), e.get('region_masked')) for e in regions]}, "
+                                f"want sender_suffix at agents 1..{n_hops}")
+            else:
+                for e in regions:
+                    a, b = e["ranges"][0] if len(e["ranges"]) == 1 else (None, None)
+                    sender_len = len(agents[0]["prompt_ids"])
+                    if a is None or not (0 <= a < b <= sender_len) or not SUFFIX_TOKENS[0] <= b - a <= SUFFIX_TOKENS[1] \
+                            or e["mask_n_hidden"] != b - a:
+                        problems.append(f"q{q}: agent {e['agent_idx']} hides {e.get('ranges')} ({e.get('mask_n_hidden')} "
+                                        f"positions) of a {sender_len}-token sender prompt")
+                        break
+        elif any(e.get("mode") == "region" for e in r.get("audit_logs", [])):
+            problems.append(f"q{q}: a region mask is logged but the cell does not ask for one")
         if n_hops > 2 and not arm.endswith("@text"):
             lens = [a["relayed_cache_len"] for a in agents[1:]]
             if any(b <= a for a, b in zip(lens, lens[1:])):
@@ -91,7 +120,7 @@ def check_rows(cell: dict, arm: str, rows: list) -> list:
 def rows_for(cell: dict, arm: str, log_root: Path, qids=None) -> list:
     """The logged rows of one arm of a cell: logs whose file name holds the arm's config name and whose params match the
     arm and the cell's overrides. The last row of each question wins (a rerun replaces an earlier one)."""
-    from harness.condition_plan import make_plan
+    from harness.condition_plan import NOVELTY_KEYS, make_plan
     arm_name, relay = (arm.split("@") + ["cache"])[:2] if "@" in arm else (arm, "cache")
     ov = cell.get("overrides", {})
     base = {"model": "x", "dataset": cell["dataset"], "layout": cell["layout"], "relay": relay, "arm": arm_name,
@@ -108,6 +137,10 @@ def rows_for(cell: dict, arm: str, log_root: Path, qids=None) -> list:
                 continue
             row = json.loads(line)
             params = row.get("params", {})
+            # a row that carries a novelty setting the cell does not have belongs to another cell of the same config name
+            # (plain A_nopass rows are shared by the lb_, rc_, bp_ and sd_ cells), so it must not stand in for this arm
+            if any(k in params and k not in ov for k in NOVELTY_KEYS):
+                continue
             if all(params.get(k) == v for k, v in wanted.items()):
                 found[row["qid"]] = row
     if qids is not None:

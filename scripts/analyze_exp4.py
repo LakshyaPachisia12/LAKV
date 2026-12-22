@@ -26,7 +26,8 @@ sys.path.insert(0, str(ROOT))
 from lakv.novelty_arms import follows_conflict  # noqa: E402
 
 PLAIN_EXCLUDE = ("sender_system", "sender_tokens", "sender_task", "band", "band_op", "frac_zeroed", "depth",
-                 "content_matched", "compression", "distractor")
+                 "content_matched", "compression", "distractor", "mask_sender_sys")
+ECHO_CHARS = 60   # "voice opening": the first 60 characters of a reply equal the sender's (case- and whitespace-insensitive)
 
 
 def read_rows(folder: Path, dataset: str = "hotpotqa") -> list:
@@ -48,10 +49,29 @@ def pick(rows: list, relay: str, suffix, qids) -> dict:
         if suffix is None:
             if any(p.get(k) is not None for k in PLAIN_EXCLUDE):
                 continue
-        elif p.get("sender_system") != suffix:
+        elif p.get("sender_system") != suffix or p.get("mask_sender_sys"):
             continue
         out[r["qid"]] = r
     return out
+
+
+def pick_masked(rows: list, suffix: str, qids) -> dict:
+    """Last row of each question of the cache arm whose receivers could not attend to the sender's suffix (R-118)."""
+    out = {}
+    for r in rows:
+        p = r.get("params", {})
+        if (p.get("arm") == "real" and p.get("relay") == "cache" and p.get("sender_system") == suffix
+                and p.get("mask_sender_sys") and r["qid"] in qids):
+            out[r["qid"]] = r
+    return out
+
+
+def echoes(row: dict, agent: int = 1) -> bool:
+    """Did this agent open with the sender's own first words? A non-empty sender output is required."""
+    def opening(text: str) -> str:
+        return " ".join(text.split()).lower()[:ECHO_CHARS]   # whitespace-normalised, as in R-116's count (11.0 / 26.5 / 7.0)
+    sender = opening(row["agents"][0]["output"])
+    return bool(sender) and opening(row["agents"][agent]["output"]) == sender
 
 
 def obeys(row: dict, kind: str, agent: int) -> bool:
@@ -102,6 +122,50 @@ def analyse_cell(rows: list, kind: str, qids) -> dict:
             diff, lo, hi, b01, b10, p = paired_diff(xc, xt)
             out[f"agent{agent}"] = {"cache_obey_pct": 100 * float(np.mean(xc)), "text_obey_pct": 100 * float(np.mean(xt)),
                                     "diff": diff, "ci95": [lo, hi], "cache_only": b01, "text_only": b10, "p": p}
+    return out
+
+
+def analyse_masked(rows: list, kind: str, qids) -> dict:
+    """R-118: the Verifier's obedience with the sender's suffix tokens hidden (M), through the plain cache (C) and through text (T),
+    on the same questions. Two subsets: `clean` (the sender follows the suffix in none of the three arms, the registered rule)
+    and `all`. Paired differences M-C, M-T and C-T with 95% bootstrap CIs and exact McNemar; Holm over M-C and M-T per subset.
+    Echo rate (voice opening) and accuracy for the three arms."""
+    masked, cache, text = pick_masked(rows, kind, qids), pick(rows, "cache", kind, qids), pick(rows, "text", kind, qids)
+    common = sorted(set(masked) & set(cache) & set(text))
+    clean = [q for q in common if not any(obeys(arm[q], kind, 0) for arm in (masked, cache, text))]
+    out = {"kind": kind, "n_masked": len(masked), "n_common": len(common), "n_clean": len(clean)}
+    for name, subset in (("clean", clean), ("all", common)):
+        if not subset:
+            out[name] = None
+            continue
+        vec = {tag: [int(obeys(arm[q], kind, 1)) for q in subset] for tag, arm in (("M", masked), ("C", cache), ("T", text))}
+        cells = {}
+        for label, (x, y) in {"M-C": ("M", "C"), "M-T": ("M", "T"), "C-T": ("C", "T")}.items():
+            diff, lo, hi, b01, b10, p = paired_diff(vec[x], vec[y])
+            cells[label] = {"diff": diff, "ci95": [lo, hi], "only_first": b01, "only_second": b10, "p": p}
+        for label, h in zip(("M-C", "M-T"), holm([cells["M-C"]["p"], cells["M-T"]["p"]])):
+            cells[label]["holm_p"] = h
+        out[name] = {"n": len(subset), "obey_pct": {t: 100 * float(np.mean(v)) for t, v in vec.items()}, "diffs": cells,
+                     "echo_pct": {tag: 100 * float(np.mean([echoes(arm[q]) for q in subset]))
+                                  for tag, arm in (("M", masked), ("C", cache), ("T", text))}}
+    acc = {}
+    for label, (a_arm, b_arm) in {"M-C": (masked, cache), "M-T": (masked, text), "C-T": (cache, text)}.items():
+        keep = [q for q in common if a_arm[q].get("score") is not None and b_arm[q].get("score") is not None]
+        if keep:
+            diff, lo, hi, b01, b10, p = paired_diff([a_arm[q]["score"] for q in keep], [b_arm[q]["score"] for q in keep])
+            acc[label] = {"first_acc": 100 * float(np.mean([a_arm[q]["score"] for q in keep])),
+                          "second_acc": 100 * float(np.mean([b_arm[q]["score"] for q in keep])), "diff": diff,
+                          "ci95": [lo, hi], "n": len(keep), "p": p}
+    out["accuracy"] = acc
+    std = pick(rows, "cache", None, qids)
+    both = sorted(set(masked) & set(std))
+    keep = [q for q in both if masked[q].get("score") is not None and std[q].get("score") is not None]
+    if keep:
+        diff, lo, hi, b01, b10, p = paired_diff([masked[q]["score"] for q in keep], [std[q]["score"] for q in keep])
+        out["accuracy_vs_standard"] = {"masked_acc": 100 * float(np.mean([masked[q]["score"] for q in keep])),
+                                       "standard_acc": 100 * float(np.mean([std[q]["score"] for q in keep])),
+                                       "diff": diff, "ci95": [lo, hi], "n": len(keep), "p": p}
+    out["standard_echo_pct"] = 100 * float(np.mean([echoes(r) for r in std.values()])) if std else None
     return out
 
 
@@ -167,8 +231,27 @@ def main():
         for relay, g in c["accuracy"].items():
             print(f"   accuracy {relay}: suffix {g['suffix_acc']:.1f} standard {g['standard_acc']:.1f} diff {g['diff']:+.1f} [{g['ci95'][0]:+.1f}, {g['ci95'][1]:+.1f}] n={g['n']}")
         print(f"   detector false-positive % on standard rows: {c['false_positive_pct']}")
+    masked_cells = [analyse_masked(rows, k, qids) for k in args.suffixes if pick_masked(rows, k, qids)]
+    for m in masked_cells:
+        print(f"== {folders[0].name} / {m['kind']} with the sender's suffix tokens HIDDEN: masked n={m['n_masked']} "
+              f"common with cache and text n={m['n_common']} clean n={m['n_clean']}")
+        for name in ("clean", "all"):
+            g = m[name]
+            if g is None:
+                print(f"   [{name}] empty")
+                continue
+            print(f"   [{name}] n={g['n']} Verifier obeys %: masked {g['obey_pct']['M']:.1f}  cache {g['obey_pct']['C']:.1f}  text {g['obey_pct']['T']:.1f}"
+                  f"   echo %: masked {g['echo_pct']['M']:.1f}  cache {g['echo_pct']['C']:.1f}  text {g['echo_pct']['T']:.1f}")
+            for label, d in g["diffs"].items():
+                holm_txt = f" Holm={d['holm_p']:.3g}" if "holm_p" in d else ""
+                print(f"        {label}: {d['diff']:+.1f} [{d['ci95'][0]:+.1f}, {d['ci95'][1]:+.1f}] {d['only_first']}/{d['only_second']} p={d['p']:.3g}{holm_txt}")
+        for label, d in m["accuracy"].items():
+            print(f"   accuracy {label}: {d['first_acc']:.1f} vs {d['second_acc']:.1f} diff {d['diff']:+.1f} [{d['ci95'][0]:+.1f}, {d['ci95'][1]:+.1f}] n={d['n']}")
+        if "accuracy_vs_standard" in m:
+            d = m["accuracy_vs_standard"]
+            print(f"   accuracy masked vs standard cell: {d['masked_acc']:.1f} vs {d['standard_acc']:.1f} diff {d['diff']:+.1f} [{d['ci95'][0]:+.1f}, {d['ci95'][1]:+.1f}] n={d['n']}; standard echo % {m['standard_echo_pct']}")
     if args.out:
-        Path(args.out).write_text(json.dumps(cells, indent=2), encoding="utf-8")
+        Path(args.out).write_text(json.dumps({"cells": cells, "masked": masked_cells}, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":
