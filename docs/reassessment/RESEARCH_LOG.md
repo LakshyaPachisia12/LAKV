@@ -7,6 +7,16 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-22 (morning): local 4090 family and Modal Llama GSM8K/MMLU-Pro read and logged (R-113 to R-117)
+
+- Modal app list was empty. Both Llama cells (`b1_gsm8k_llama31_n300`, `b1_mmlupro_llama31_n300`) are complete (300 rows per arm), `verify_wave_c.py` passes: real equals real@text within +-5 on both (R-113). Nothing to resume.
+- The 4090 queue had finished everything (Exp 3 full-text Qwen2.5, Exp 5, 4, 6). `verify_exp3to6.py` passes on all 20 cells after one verifier fix: `rows_for` did not match on dataset, so `bp_ref_qwen25_n100` real was checked against MuSiQue rows and reported 20 false problems (fixed, regression test; result files were never affected).
+- R-114: Qwen2.5 full text matches the cache at cap 0 and in the distractor arm; all four R-106 predictions met across two models.
+- R-115: zero-key harm sits in the top third only (+20.0 of +40.0). Evidence patching: top band worst (5.4%, below no relay), the rule says "distributed", but the band patch makes a chimeric cache, so d_b is not a clean location measure. P2 and P3 failed.
+- R-116: unexpected. The Qwen2.5 Verifier obeys the sender's uppercase instruction 17.1% through the cache against 1.0% through text (+16.1, p 8e-9), and the marker 13.0% against 1.5% (unregistered, because the sender obeys the marker itself on all 200 questions and the registered clean subset is empty). Mistral shows nothing, but its sender ignores the instruction, so that null says nothing about its cache. The obedience script `scripts/analyze_exp4.py` is new. Five-random-question raw read not done (three obeying questions read).
+- R-117: KIVI cost 4.0-6.5 points at every depth, does not grow; depth flat; rule outcome inconclusive. MuSiQue accuracy near the floor, no `none` arm.
+- Not launched, by the user's rule: Modal R-110 (Exp 2A), R-111 (Exp 5 Llama), R-112 (Exp 4 Llama).
+
 ## 2026-12-21 (morning): Modal cross-family runs prepared (R-110, R-111, R-112), not launched
 
 - Fixed R-108's count (76 disagreements, not 86). R-109: verifier passes on both Llama full-text cells; 90% CIs of cache minus full text are inside +-5 (cap 0 -0.5 [-2.5, +1.5], distractor +1.5 [-0.5, +4.0]).

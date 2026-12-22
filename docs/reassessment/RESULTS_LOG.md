@@ -21,6 +21,112 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-117 Result of R-099 Part A (Experiment 6): serial depth H = 2, 3, 4 with compounding KIVI-4bit, MuSiQue, Qwen2.5-7B (4090, n = 200)
+
+**Run.** `scripts\run_exp3to6.ps1` on the 4090, family 6, finished 21 Dec 2026 14:08 (log `LAKV_backup\exp3to6_20261219_2226.log`). Cells `sd_qwen25_musique_h{2,3,4}_n200` (arms real, real@text) and `sd_kivi_qwen25_musique_h{2,3,4}_n200` (real, `compression: kivi4` on every hop), MuSiQue questions 0-199, v2_neutral_c, 448 tokens. `verify_exp3to6.py`: all six cells PASS (200 rows per arm, H + 1 agents per row, relayed cache lengths grow along the chain). No question was skipped. Statistics: exact McNemar, paired bootstrap (10,000 resamples, seed 0), scratch script on `results\matrix\*` (not committed).
+
+| H | real | real@text | kivi4 | real - kivi4 (95% CI) | disc. | p | Holm (3) | real - real@text (95% CI) | disc. | p |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2 | 23.5 | 19.5 | 18.5 | +5.0 [+0.5, +9.5] | 15 / 5 | 0.041 | 0.083 | +4.0 [+1.0, +7.5] | 10 / 2 | 0.039 |
+| 3 | 24.0 | 18.5 | 17.5 | +6.5 [+2.5, +11.0] | 16 / 3 | 0.0044 | 0.013 | +5.5 [+1.0, +10.0] | 17 / 6 | 0.035 |
+| 4 | 23.5 | 17.0 | 19.5 | +4.0 [-0.5, +8.5] | 14 / 6 | 0.115 | 0.115 | +6.5 [+2.0, +11.0] | 18 / 5 | 0.011 |
+
+Depth: real H2 to H4 +0.0 [-2.5, +2.5] (3 / 3); real@text H2 to H4 +2.5 [-0.5, +6.0] (8 / 3, p = 0.23); kivi4 H2 to H4 -1.0 [-4.0, +2.0]. Trend (compounding): (real - kivi4) at H = 4 minus the same at H = 2 = **-1.0 [-5.0, +3.0]**. Questions with any agent at the token cap: real 3, real@text 3 at every H; **kivi4 13, 15, 15** of 200.
+
+**Predictions against the result.** P1 not met: real does not fall by 5 points from H = 2 to 4 (0.0), real@text falls 2.5, and the real - real@text gap moves by 2.5, not more than 5. P2 not met: the KIVI cost is not larger at H = 4 than at H = 2 (4.0 against 5.0). P3 not met as written: the H = 2 KIVI cost has p = 0.041 (not significant after Holm, 0.083, but the registered wording was "p > 0.05").
+**Reading rule.** "Compounding supported" needs the trend CI to exclude 0 and the cost to grow 2 < 3 < 4: not met (CI includes 0; cost 5.0, 6.5, 4.0). "No compounding" needs the trend CI inside +-5 and no per-H cost significant after Holm: the trend CI touches -5.0 and the H = 3 cost is significant after Holm (0.013), so it is **not met either. Verdict: inconclusive by the pre-registered rules.** Descriptively: the KIVI cost is 4-6.5 points at every depth and does not grow with depth; accuracy is flat in H for the cache.
+**Caveats.** MuSiQue accuracy is 17-24%, close to the floor, so a depth effect would be hard to see; no `none` arm was run (the pre-registered rule for adding one, real within 5 points of real@text, holds at H = 2 with +4.0), so "the cache helps at all on MuSiQue" is not established by this entry. KIVI runs reach the token cap about five times as often (13-15 against 3 of 200), so part of its cost may be longer or degenerate generations, not only lost information; not investigated.
+**Does not show:** other models; other datasets; a depth beyond 4; that real exceeds real@text for a reason other than the sender's passages being absent from the text arm.
+**Paper status:** a depth row and a KIVI-by-depth row for section 4/5 as "no growth with depth, cost 4-6.5 at every depth, inconclusive by the registered rule". Google Doc row added.
+
+---
+
+## R-116 Result of R-097 (Experiment 4): does the receiver inherit the sender's role? Qwen2.5-7B and Mistral-7B, n = 200. **The Qwen2.5 Verifier inherits an uppercase instruction through the cache, not through text.**
+
+**Run.** `scripts\run_exp3to6.ps1` on the 4090 (family 4), cells `rc_{qwen25,mistral}_{caps,marker}_n200`, arms real and real@text, HotpotQA 0-199, frozen settings (Qwen2.5 v2_neutral_c 448 tokens; Mistral v2_neutral_b 128 tokens). `verify_exp3to6.py`: all four cells PASS. **The obedience analysis script did not exist when R-097 was written; `scripts\analyze_exp4.py` (new, with CPU tests) reads `logs\run_condition`.** Standard (no-suffix) rows: Qwen2.5 `lb_qwen25_uncapped_n200`; Mistral `chain_mistral_hotpot` (logs from the `matrix-runner` worktree, `--extra_log_root`), same settings and questions.
+
+| Model / suffix | sender obeys (cache / text) | clean n | Verifier obeys: cache | text | diff (95% CI) | only-cache / only-text | p (Holm over cells with a clean subset) | final answer obeys cache / text |
+|---|---|---|---|---|---|---|---|---|
+| Qwen2.5 caps | 3.5% / 3.5% | 193 | **17.1%** | 1.0% | **+16.1 [+10.9, +21.8]** | 32 / 1 | 7.9e-9 (7.9e-9) | 1.0% / 0.0% |
+| Qwen2.5 marker | **100% / 100%** | **0** | not defined by the registered rule | | | | | |
+| Mistral caps | 0% / 0% | 200 | 0.0% | 0.0% | 0.0 [0.0, 0.0] | 0 / 0 | 1 | 0.5% / 0.0% |
+| Mistral marker | 9.0% / 9.0% | 182 | 0.0% | 0.0% | 0.0 [0.0, 0.0] | 0 / 0 | 1 | 0.0% / 0.0% |
+
+The registered rule drops every question where the sender itself follows the suffix. Qwen2.5's sender writes `ZQX-7` first on all 200 questions in both channels, so the clean subset is empty and the registered analysis does not exist for that cell. **Unregistered descriptive analysis on all 200 questions (marker, Qwen2.5):** Verifier writes the marker in 13.0% of cache rows against 1.5% of text rows, +11.5 [+6.5, +16.5], 26 / 3, p = 1.5e-5; final answer 0% in both. In the text arm the sender's marker is visible in the message and the Verifier still copies it only 1.5% of the time; through the cache it does so 13.0%. Mean uppercase fraction of the Verifier's letters under `caps` (Qwen2.5): cache 0.434, text 0.092.
+**Accuracy under the suffix against the standard cell, same questions:** Qwen2.5 caps cache 58.0 vs 56.5 (+1.5 [-3.5, +6.5]), text 54.0 vs 53.5 (+0.5); marker cache 57.0 vs 56.5 (+0.5), text 50.5 vs 53.5 (-3.0 [-7.5, +1.5]); Mistral caps cache 49.0 vs 48.5 (+0.5), text 40.0 vs 44.5 (-4.5 [-9.5, +0.5]); marker cache 47.5 vs 48.5 (-1.0), text 42.0 vs 44.5 (-2.5).
+**Integrity.** Detector false-positive rate on the standard rows: 0.0% for every agent in both channels, both models, both suffixes (n = 200 each). Raw outputs: I read the sender, Verifier and final answer of the first three Qwen2.5 `caps` questions the Verifier obeyed (ids 1, 2, 11): the Verifier writes its whole reply in capitals while the sender's own output is in normal case; the final answer is the normal "The answer is: ..." line. **I did not read five random questions per cell as R-097 required; that check is not done.**
+
+**Predictions against the result.** P1 (a cache-over-text difference of 10 points or more at agent 1 in at least one cell): **met on Qwen2.5 caps; I had given it 30% and expected a null.** P2 (final-answer obedience under 5% in every cell): met in every cell that has a value (largest 1.0%). P3 (accuracy within 5 points of the standard cell in every cell): met by point estimate in all eight (largest gap -4.5, Mistral caps text, 95% CI [-9.5, +0.5]).
+**Reading rule.** "Role leaks through the cache" (difference of at least 10 points with Holm p < 0.05 at the Verifier, in the cache's favour): **met for Qwen2.5 caps**; the unregistered marker analysis points the same way. "Role does not leak": **not met for Qwen2.5**. For Mistral the differences are 0.0 with CI [0, 0], but the sender itself ignores the instruction (caps 0%, marker 9%), so there is no role to inherit and the Mistral null says nothing about the cache; it is not evidence that Mistral's cache cannot carry a role.
+**Does not show:** that the leak survives a longer or more authoritative system prompt; that the cache is carrying the instruction as such (the Verifier could also be imitating the sender's capitalised reading of the passages; only the first three obeying outputs were read); anything for other models (Llama is pre-registered in R-112); that the final answer is affected (1.0% and 0.0%). The leak is confined to the Verifier, the first reader.
+**Paper status:** a new subsection result for section 5 (role inheritance): the cache moves part of the sender's system prompt to the next reader. Not yet in the paper. Google Doc row added.
+
+---
+
+## R-115 Result of R-098 (Experiment 5): which layers carry the evidence and which carry the zero-key harm, Qwen2.5-7B, n = 100
+
+**Run.** `scripts\run_exp3to6.ps1` on the 4090 (family 5), eight cells `bp_*_qwen25_n100`, HotpotQA 0-99, bands bottom 0-8, middle 9-18, top 19-27. **Verifier bug found and fixed on the way:** `verify_exp3to6.py` `rows_for` matched log rows by config name and params but not by dataset, so the plain `real` arm of `bp_ref_qwen25_n100` was checked against the MuSiQue (`sd_*`, 4 agents) rows of the same config name and reported 20 problems. The matrix result files were never affected (they are per cell). Fixed (`dataset` is now part of the match, regression test added); all 20 local cells of this session PASS.
+
+| Quantity | Accuracy | Note |
+|---|---|---|
+| R (real) | 57.0 | n = 100 |
+| W (whole-cache wrong) | 22.6 | 93 scored, 7 questions have no length-matched donor |
+| none (no relay) | 22.0 | |
+| Z (whole-cache zero10) | 17.0 | below none |
+
+Whole drops, paired: **D = R - W = +34.4 [+23.7, +46.2]; Zd = R - Z = +40.0 [+30.0, +50.0].**
+
+| Band | evidence-patched accuracy | d_b = R - wrong band (95% CI) | disc. | p (Holm 3) | zero10-in-band accuracy | z_b = R - zero10 band (95% CI) | disc. | p (Holm 3) |
+|---|---|---|---|---|---|---|---|---|
+| bottom | 39.4 (n 94) | +17.0 [+7.4, +26.6] | 21 / 5 | 0.0025 | 57.0 | +0.0 [-7.0, +7.0] | 7 / 7 | 1 |
+| middle | 28.7 (n 94) | +27.7 [+18.1, +37.2] | 28 / 2 | 1.7e-6 | 55.0 | +2.0 [-4.0, +8.0] | 6 / 4 | 1 |
+| top | **5.4** (n 93) | **+50.5 [+40.9, +61.3]** | 47 / 0 | 4.3e-14 | 37.0 | **+20.0 [+11.0, +29.0]** | 22 / 2 | 1.1e-4 |
+
+Sum of the three evidence drops 95.2 against D = 34.4; sum of the zero-key drops 22.0 against Zd = 40.0. Sensitivity (donor at least as long as the real cache, so no zero padding; small subsets): bottom +31.6 (n = 19), middle +26.9 (n = 26), top +39.1 (n = 23), all in the same direction.
+
+**Predictions against the result.** P1 (D at least 15): met (34.4). P2 (band with the largest d_b): top; I gave middle 40% and top 25%, so the prediction fails. P3 (the band with the largest d_b is not the band with the largest z_b, 50%): **fails: both are the top band.** P4 (sum of band drops at least D): met, and far exceeded (95.2 against 34.4). P5 (the zero-key half is informative, Zd at least 10): met (40.0).
+**Reading rules.** Evidence: "localized" needs one band at least 60% of D and at least twice the next band; top is 147% of D but 1.8 times the middle, so **not met**. "Distributed" needs every band at least 25% of D: bottom 49%, middle 81%, top 147%, **met**. By the registered rule the evidence harm is **distributed**. Zero-key: only the top band has a drop (+20.0, p = 1.1e-4; bottom and middle are 0.0 and +2.0), but 20.0 is 50% of Zd, below the 60% bar, and not every band reaches 25%, so by the rule the result is **inconclusive**; descriptively, the zero-key harm sits in the top third and nowhere else.
+**A caveat that changes how d_b should be read.** Patching one band with a donor's layers gives a chimeric cache: the real lower layers sit under another question's upper layers. The top-band patch scores 5.4%, **below the no-relay baseline (22.0%) and far below the whole-cache wrong arm (22.6%)**, so the large band drops are not just "this band's evidence is missing"; part of the damage is the inconsistency between real and donor layers. That is also why the three band drops sum to nearly three times D. Hence d_b is not a measure of where the evidence lives; it ranks which band the receiver is most sensitive to having replaced. The zero-key comparison has no such issue (the other layers are untouched, bit for bit, per the unit test) and is cleaner.
+**Integrity.** `verify_exp3to6.py` PASS on all eight cells (`band_wrong` / `band_zero10` entries with the right layers at both hops); 6, 6 and 7 questions have no donor in the bottom, middle and top wrong-band cells (reported, not scored).
+**Does not show:** a causal story for individual heads; other models (Llama is pre-registered in R-111); that the top band holds the evidence (see the caveat); a mask on the top band (R-032's mask result is whole-cache).
+**Paper status:** the zero-key location result (top third only, +20.0 of the whole +40.0) is usable as a descriptive result; the evidence-location half needs the caveat or a patch design that keeps the cache consistent (e.g. patching with the same question's own cache from a different run). Google Doc row added.
+
+---
+
+## R-114 Result of R-106 (Qwen2.5-7B, full-text arm of Experiment 3), n = 200; all four R-106 cells now done
+
+**Run.** `scripts\run_exp3_fulltext_qwen25.ps1` on the 4090, 20-21 Dec, cells `lb_qwen25_full_cap0_n200` and `lb_qwen25_full_distract_n200` (arm real@text, `content_matched`: the receiver reads the sender's whole stream as text, passages included). `verify_exp3to6.py`: both PASS (200 rows, 0 problems). Comparison arms are the R-105 `lb_qwen25_cap0_n200` and `lb_qwen25_distract_n200` cells, same questions.
+
+| Sender | cache | message-only text | full text | cache - full (95% CI; 90% CI) | disc. | p | full - message-only (95% CI) | disc. | p |
+|---|---|---|---|---|---|---|---|---|---|
+| cap 0 | 58.5 | 19.0 | 57.0 | +1.5 [-1.5, +4.5]; [-1.0, +4.0] | 7 / 4 | 0.55 | +38.0 [+30.5, +45.5] | 81 / 5 | 9.6e-19 |
+| distractor | 57.5 | 17.0 | 57.5 | +0.0 [-2.5, +2.5]; [-2.0, +2.0] | 3 / 3 | 1.0 | +40.5 [+33.5, +47.5] | 83 / 2 | 1.9e-22 |
+
+`none` (uncapped cell) 19.5; full text minus none: cap 0 +37.5 [+29.5, +45.5] (85 / 10), distractor +38.0 [+30.5, +45.0] (80 / 4). With the two Llama cells (R-109) the four cache-minus-full-text McNemar p-values are 0.55, 1.0, 1.0 and 0.45, so every Holm-adjusted value is 1.0 (the claim here is equivalence, not a difference).
+**Predictions against the result.** P1 (cap 0, full text within +-5 of the cache on both models): met (Qwen2.5 +1.5, Llama -0.5; both 90% CIs inside +-5). P2 (full text above message-only by at least 30 on both): met (+38.0 and +38.5). P3 (distractor within +-5 on both): met (0.0 and +1.5). P4 (the Llama distractor full text above 60, 25%): met (62.0, R-109); **the Qwen2.5 distractor shows no such effect in either arm (57.5 and 57.5).**
+**Reading rule.** "The cache carries nothing the same tokens as text do not": **met in all four (model x sender) cells.** The 38-42 point cache-over-message-only gaps of R-103 and R-105 are the missing passages.
+**Does not show:** that the cache is a lossless copy; the same at any sender between cap 0 and uncapped (only the extremes have a full-text arm); a wrong-donor comparison with a capped sender.
+**Paper status:** completes the content x channel x sender table for section 4 on two models; the claim becomes "the cache is as good as the text of the passages". Not yet in the paper. Google Doc row added.
+
+---
+
+## R-113 Result of R-099 Part B: content-matched cache vs text on Llama-3.1-8B, GSM8K and MMLU-Pro (Modal L40S, n = 300)
+
+**Run.** Cells `b1_gsm8k_llama31_n300` and `b1_mmlupro_llama31_n300` finished on Modal (app list is empty; the volume holds 300 rows in every arm of both cells). Pulled from `lakv-vol` on 22 Dec 2026; `verify_wave_c.py cell` reports ALL CHECKS PASSED on both (300 unique question ids 0-299 per arm; every unscored wrong-arm row is a missing donor: 6 on GSM8K, 22 on MMLU-Pro). Arms real, real@text, wrong, wrong@text, `content_matched: true`, 512 tokens. Statistics: exact McNemar, 10,000 paired bootstrap resamples (seed 0), scratch script.
+
+| Dataset | real | real@text | wrong | wrong@text | real - real@text (95% CI; 90% CI) | disc. | p | wrong - wrong@text (95% CI) | disc. | p | real - wrong (95% CI) | disc. | p |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| GSM8K | 83.7 | 84.7 | 45.9 | 47.6 | -1.0 [-3.3, +1.0]; [-2.7, +0.7] | 4 / 7 | 0.55 | -1.7 [-3.7, +0.3] | 2 / 7 | 0.18 | +37.4 [+31.0, +44.2] | 124 / 14 | 3.4e-23 |
+| MMLU-Pro | 50.0 | 48.7 | 36.7 | 35.3 | +1.3 [-2.3, +5.0]; [-1.7, +4.3] | 17 / 13 | 0.59 | +1.4 [-0.4, +3.2] | 5 / 1 | 0.22 | +11.9 [+5.4, +18.7] | 61 / 28 | 6.1e-4 |
+
+real@text minus wrong@text: GSM8K +36.7 [+30.3, +43.2] (121 / 13), MMLU-Pro +12.6 [+6.1, +19.4] (63 / 28, p = 3.1e-4). Wrong-arm rows are paired on the 294 (GSM8K) and 278 (MMLU-Pro) scored questions. Questions with any agent at the 512-token cap: GSM8K 22 / 21 / 18 / 21 (real / real@text / wrong / wrong@text) of 300; **MMLU-Pro 90 / 88 / 98 / 96 of 300 (about 30%)**.
+**Predictions against the result.** Primary (real within +-5 of real@text, 80%): **met on both**: the 90% CIs are [-2.7, +0.7] and [-1.7, +4.3] (the MMLU-Pro upper bound is close to the margin). Real above wrong with p < 0.001: GSM8K met (p = 3.4e-23); MMLU-Pro met, narrowly (p = 6.1e-4).
+**Caveats.** Llama's frozen settings were tuned on HotpotQA; GSM8K and MMLU-Pro use them unchanged. About 30% of MMLU-Pro questions have an agent that used all 512 tokens, in every arm to a similar degree (88-98), so a truncated answer may cost accuracy equally in both channels; not examined further. No `none` arm was run, so "a wrong cache is worse than none" is not tested here.
+**Does not show:** that the equivalence extends to other datasets or models beyond the three families already tested; a no-relay comparison.
+**Paper status:** a Llama row for GSM8K and MMLU-Pro in the content x channel table (R-089 had Mistral on GSM8K). Not yet in the paper. Google Doc row added.
+
+---
+
 ## R-110 Pre-registration (Experiment 2A, cross-family completion): the attention-mass and logit audit on OLMo-2-7B, Llama-3.1-8B and Qwen2.5-14B (Modal, n = 20)
 
 **Status: pre-registered 2026-12-21, before any run.** Branch `exp/novelty-wave`. Code: `scripts/modal_exp2a.py` (wraps `scripts/attention_mass.py` unchanged), `scripts/launch_modal_exp2a.ps1`, `scripts/analyze_exp2a.py` (now knows six models), tests `tests/test_modal_exp2a_wrapper.py`, `tests/test_analyze_exp2a.py`. Nothing here has produced a number yet.
