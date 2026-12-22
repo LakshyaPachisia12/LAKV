@@ -60,8 +60,8 @@ def test_rows_for_finds_the_arm_by_config_and_params(tmp_path):
     folder = tmp_path / "Qwen_abc123"
     folder.mkdir()
     for config, arm, relay in (("A_nopass", "real", "cache"), ("text_agent_nopass", "real", "text")):
-        params = {"arm": arm, "relay": relay, "sender_tokens": 8}
-        other = {"arm": arm, "relay": relay, "sender_tokens": 16}
+        params = {"arm": arm, "relay": relay, "sender_tokens": 8, "dataset": "hotpotqa"}
+        other = {"arm": arm, "relay": relay, "sender_tokens": 16, "dataset": "hotpotqa"}
         with open(folder / f"hotpotqa_{config}_v1_tok448_seed0.jsonl", "w") as f:
             f.write(json.dumps({"qid": 0, "params": params, "tag": "mine"}) + "\n")
             f.write(json.dumps({"qid": 1, "params": other}) + "\n")
@@ -69,6 +69,20 @@ def test_rows_for_finds_the_arm_by_config_and_params(tmp_path):
     text = v.rows_for(cell, "real@text", tmp_path)
     assert [r["qid"] for r in cache] == [0] and [r["qid"] for r in text] == [0]
     assert v.rows_for(cell, "real", tmp_path, qids=[5]) == []
+
+
+def test_rows_for_ignores_other_datasets_with_the_same_config_name(tmp_path):
+    """bp_ref's plain real arm was once checked against MuSiQue rows (4 agents) of the same config name; the dataset is part of the match."""
+    import json
+    cell = {"id": "c", "dataset": "hotpotqa", "layout": "chain", "overrides": {}}
+    folder = tmp_path / "Qwen_abc123"
+    folder.mkdir()
+    for dataset, n_agents in (("hotpotqa", 3), ("musique", 4)):
+        row = {"qid": 0, "agents": [{}] * n_agents, "params": {"arm": "real", "relay": "cache", "dataset": dataset}}
+        with open(folder / f"{dataset}_A_nopass_v1_tok448_seed0.jsonl", "w") as f:
+            f.write(json.dumps(row) + "\n")
+    rows = v.rows_for(cell, "real", tmp_path)
+    assert [len(r["agents"]) for r in rows] == [3]
 
 
 def test_full_text_cell_checks_the_receivers_stream():

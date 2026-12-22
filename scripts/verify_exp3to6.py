@@ -98,7 +98,9 @@ def rows_for(cell: dict, arm: str, log_root: Path, qids=None) -> list:
             "prompt_template": "v2_neutral_c", "max_new_tokens": 448}
     base.update({k: v for k, v in ov.items() if k not in ("max_new_tokens",)})
     config = make_plan(base).config_name
-    wanted = {"arm": arm_name, "relay": relay, **{k: v for k, v in ov.items()}}
+    # dataset is part of the match: the log file name does not carry it for the glob below, and MuSiQue (sd_*) rows of the
+    # same config name would otherwise replace the HotpotQA rows of the same question ids.
+    wanted = {"arm": arm_name, "relay": relay, "dataset": cell["dataset"], **{k: v for k, v in ov.items()}}
     found = {}
     for path in Path(log_root).glob(f"*/*_{config}_*.jsonl"):
         for line in path.read_text(encoding="utf-8").splitlines():
