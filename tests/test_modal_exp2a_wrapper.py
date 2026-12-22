@@ -80,3 +80,15 @@ def test_smoke_gate_passes_good_summaries_and_names_each_problem(tmp_path):
     _write(tmp_path, "qwen25_14b", "zeroed", 2, zeroed_mass=1.5)
     problems = " | ".join(w.check_summaries(str(tmp_path), ["qwen25_14b"], 2))
     assert "no logit distribution" in problems and "outside [0, 1]" in problems
+
+
+def test_zeroed_below_intact_is_allowed_for_qk_norm_models_only(tmp_path):
+    for key in ("olmo2", "llama31"):
+        stem = f"{w.MODELS[key].split('/')[-1]}_hotpotqa_"
+        for cond, mass in (("intact10_logits", 0.12), ("zeroed10", 0.08)):
+            body = dict(n_questions=2, mass_damaged_mean=mass, mass_damaged_per_layer=[mass] * 3)
+            if cond.startswith("intact"):
+                body["frac_below_zero_kept_per_layer"] = [0.3] * 3
+            (tmp_path / f"{stem}{cond}.summary.json").write_text(json.dumps(body), encoding="utf-8")
+    assert w.check_summaries(str(tmp_path), ["olmo2"], 2) == []
+    assert any("below intact" in p for p in w.check_summaries(str(tmp_path), ["llama31"], 2))

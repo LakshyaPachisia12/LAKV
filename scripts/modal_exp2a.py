@@ -44,6 +44,7 @@ CODE_FILES = ("run.py",)
 
 MODELS = {"olmo2": "allenai/OLMo-2-1124-7B-Instruct", "llama31": "meta-llama/Llama-3.1-8B-Instruct",
           "qwen25_14b": "Qwen/Qwen2.5-14B-Instruct"}
+QK_NORM_MODELS = {"olmo2"}   # a QK-normed key has a bounded logit, so a zero key can capture LESS than the real key (R-024: 0.84x)
 GPU_FOR_MODEL = {"olmo2": "L40S", "llama31": "L40S", "qwen25_14b": "A100-80GB"}
 
 image = (
@@ -94,7 +95,7 @@ def build_commands(model_keys: list, smoke: bool) -> list:
 
 def check_summaries(out_dir: str, model_keys: list, n: int) -> list:
     """Mechanical checks on what a run wrote (problems as strings; empty = pass): both summaries exist, n_questions is n, the
-    layer-wise lists have one entry per layer and are finite, the mass is a share (0 to 1) and zeroing does not lower it."""
+    layer-wise lists have one entry per layer and are finite, the mass is a share (0 to 1) and, except for QK-norm models (where lower is the predicted direction), zeroing does not lower it."""
     problems = []
     for key in model_keys:
         loaded = {}
@@ -112,7 +113,8 @@ def check_summaries(out_dir: str, model_keys: list, n: int) -> list:
                 problems.append(f"{key}/{condition}: mass_damaged_per_layer is empty or outside [0, 1]")
         if "intact" in loaded and "frac_below_zero_kept_per_layer" not in loaded["intact"]:
             problems.append(f"{key}/intact: no logit distribution (was --logits passed?)")
-        if len(loaded) == 2 and loaded["zeroed"]["mass_damaged_mean"] < loaded["intact"]["mass_damaged_mean"]:
+        if (key not in QK_NORM_MODELS and len(loaded) == 2
+                and loaded["zeroed"]["mass_damaged_mean"] < loaded["intact"]["mass_damaged_mean"]):
             problems.append(f"{key}: zeroed mass {loaded['zeroed']['mass_damaged_mean']:.4f} is below intact "
                             f"{loaded['intact']['mass_damaged_mean']:.4f}")
     return problems
