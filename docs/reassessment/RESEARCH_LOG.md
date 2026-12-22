@@ -7,6 +7,15 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-22 (midday): raw read for R-116, four paper figures, manuscript integration to R-117
+
+- Modal R-110, R-111, R-112 launched by the user; nothing on Modal touched from here.
+- R-116 raw read done (five random questions per suffix, plus echo counts). Finding that changes the reading: through the cache the Verifier tends to carry on in the sender's voice (first 60 characters equal the sender's on 11.0% of standard questions via cache against 2.0% via text; 26.5% under caps, 7.0% under marker, and 14 of 26 obeying marker Verifiers are echoes). The caps result is mostly not an echo (6 of 38). The paper says "rides on a copying tendency", not "obeys the system prompt".
+- Figures: `docs/latex/v2/figures/make_figures.py` writes four vector PDFs from the logs (Fig 1 latent bandwidth, Fig 2 zero-key, Fig 3 fan-in decomposition, Fig 4 layer bands and role bleed-through). It asserts the key values against RESULTS_LOG and stops on a mismatch. Fig 2 and Fig 4 draw dashed placeholders for R-110/R-111/R-112 and fill in on the next run once the files are in `results/attention_mass` and `logs/run_condition`/`results/matrix` of the data root (pull from `lakv-vol`, `exp2a_out` for the attention summaries; `--attn_dir`).
+- Paper (`docs/latex/v2`): section 4 gets Llama GSM8K and MMLU-Pro in the content x channel table (eleven settings), a latent-bandwidth paragraph with Fig 1 framed as "cache equals the text of the passages, beats message-only text", and the role paragraph; section 5 gets OLMo-2 accuracy, the 10% logit audit, the layer-band paragraph (with the inconsistent-cache caveat) and Figs 2 and 4; section 6 gets the exploratory K >= 3 decomposition with the failed gate and the fp32 check, and Fig 3; limitations and an appendix section for MuSiQue depth.
+- Verification of section 5 against the logs: all 15 attention-table rows match the saved summaries; rho 0.99 (all) and 0.93 (unseen), 6.5e-4 layer-0 gap, Mann-Whitney p = 3e-4, 0.05-10.3x and 1.43-10.3x ranges reproduce. Corrected in the text: "6e-4" to 6.5e-4; Qwen3-8B zero-vs-mask "at most one discordant" to two (cells 20% and 40% are 1/1); "63 vs 63" to 63 vs 61 (R-007); "p < 2e-6" to <= 2e-6; the three `\pending` numbers filled from the logs. The R-102 values at 10% were not in the paper and are now.
+- Not done and said so: the paper was not compiled (no LaTeX here), so figure layout is untested; `fig:overview` and `fig:pareto` were already undefined and still are.
+
 ## 2026-12-22 (morning): local 4090 family and Modal Llama GSM8K/MMLU-Pro read and logged (R-113 to R-117)
 
 - Modal app list was empty. Both Llama cells (`b1_gsm8k_llama31_n300`, `b1_mmlupro_llama31_n300`) are complete (300 rows per arm), `verify_wave_c.py` passes: real equals real@text within +-5 on both (R-113). Nothing to resume.

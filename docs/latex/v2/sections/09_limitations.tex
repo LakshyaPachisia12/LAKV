@@ -4,12 +4,15 @@
 \textbf{Scale and models.} All three topologies run on three 7--8B models; the content-matched chain and the fan-in
 merge also run on Llama-3.1-8B and Qwen2.5-14B, but untuned, and nothing larger than 14B is tested. The mechanism study
 goes down to 1.2B. All agents in a pipeline share weights; relay between different fine-tunes or families is not studied.
-\textbf{Tasks.} Multi-hop QA (HotpotQA, 2WikiMultihopQA, MuSiQue) with short answers, plus one GSM8K cell on one model with no no-cache arm; exact match penalises correct but
+\textbf{Tasks.} Multi-hop QA (HotpotQA, 2WikiMultihopQA, MuSiQue) with short answers, plus GSM8K (Mistral-7B, Llama-3.1-8B) and MMLU-Pro (Llama-3.1-8B), none with a no-cache arm, and a MuSiQue depth sweep on one model (Appendix~\ref{app:depth}); exact match penalises correct but
 reformatted answers, so we report F1 alongside it. \textbf{Causality of QK-norm.} The architecture split is predicted and
 explained by Eq.~\ref{eq:damping}, but we cannot remove QK-norm from a trained model, so we claim association plus
 mechanism, not that QK-norm alone causes robustness. \textbf{Statistics.} One greedy decode per question; the
-equivalence margin was fixed after four of the content-matched cells had run, and the four run later serve as the
-confirmatory test. \textbf{Donors.} The wrong arm leaves unscored the 3--16 of 300 questions per cell with no donor within
+equivalence margin was fixed after four of the content-matched cells had run, and the seven run later serve as the
+confirmatory test. \textbf{Mechanism probes.} The layer-band and role-inheritance results are on one model each (Qwen2.5-7B;
+the role probe also on Mistral-7B, whose sender ignores the instruction), the layer-band evidence swap builds an inconsistent
+cache, and the Llama replications are not yet run. The fan-in decomposition failed its pre-registered agreement gate in bf16
+and is exploratory. On MMLU-Pro about 30\% of questions reach the 512-token limit in every arm. \textbf{Donors.} The wrong arm leaves unscored the 3--16 of 300 questions per cell with no donor within
 5\% of the real length; real-arm accuracy on those questions differs from the rest, so the wrong arm's absolute level
 is for a slightly selected subset, while every comparison with it is paired on that subset. \textbf{Token budgets.} At the frozen 128-token budget, Mistral's and Qwen3-8B's first two agents reach
 the limit on 41--46\% of questions; a 512-token control leaves the comparisons unchanged, and we report both views.

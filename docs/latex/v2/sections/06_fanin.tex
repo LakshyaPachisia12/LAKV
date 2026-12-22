@@ -83,6 +83,21 @@ at $K=3$ or 4. Re-encoding reads the same fresh tokens as text relay, so it is a
 \textbf{Rule:} right-align the children's caches for up to two children; beyond that, re-encode the conclusions or
 relay text.
 
+\paragraph{Where the $K\ge3$ loss comes from (exploratory).} To see whether the loss is the shared first tokens (sinks), the
+missing cross-child attention, or the positions, we replayed saved children on Qwen2.5-7B and Qwen3-8B with arms that move one factor
+at a time ($n=200$ per cell, $K=2,3,4$; Figure~\ref{fig:decomp}). Our pre-registered agreement gate (at least 97\% identical
+aggregator tokens between a joint pass and the rebuilt cache) \emph{failed} on every cell, at 92.0--98.5\%, so the decomposition
+is exploratory. A follow-up in fp32 on only the 76 questions where the two disagreed in bf16 (49 Qwen2.5, 27 Qwen3-8B, $K=4$)
+found all 76 agree, so we read the failed gate as bf16 near-ties; this does not cover $K=2$, other models, or the questions that
+agreed in bf16. At $K=4$ the same tokens read jointly beat the right-aligned merge by $+8.0$ [$+1.0$, $+15.0$] (33/17,
+$p=0.033$) on Qwen2.5 and $+12.0$ [$+6.0$, $+18.0$] (32/8, $p=2\times10^{-4}$) on Qwen3-8B, and at $K=2$ there is no gap
+($+0.0$, $+0.5$). Hiding the first four slots of children 2..$K$ recovers $+2.0$ points on both models (about a quarter and a
+sixth of the gap; intervals include 0), so the gap is not mostly a sink effect. Cross-child attention helps only when the positions
+are contiguous: full attention over the right-aligned children (29.0 and 45.5) is no better than the merge (32.0 and 47.0),
+while full attention over contiguous positions reproduces text (40.0 and 58.5). The pieces do not add: stepping from the merge to
+text through context first or positions first gives a different size for each factor (Figure~\ref{fig:decomp}c), so we classify
+the loss as mixed, a coupling of context and positions, not a single cause.
+
 \paragraph{Compressing the merged caches.} Right-aligned fan-in survives quantization of the relayed caches ($K=2$,
 $n=300$, pre-registered). KIVI's 4-bit scheme (keys per channel, values per head; 3.9$\times$) is free on Qwen2.5
 (49.7\% vs 48.7\%) but costs 5 points on Qwen3-8B (53.0\% vs 58.0\%, Holm $p=0.047$), where int8 is free (58.3\%). An ablation places the whole cost in the values: keys-only 4-bit
@@ -96,3 +111,15 @@ contribution here is the diagnosis in agent fan-in with generated reasoning (whi
 abstention, and that relative recency rather than distance drives it), and that aligning the children's \emph{ends}
 suffices without training, while aligning their starts leaves a loss proportional to their length difference. That may
 explain why shared-start alignment alone was insufficient for Parallel-Synthesis, though their setting differs.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig3_fanin.pdf}
+\caption{Fan-in with 2--4 children (HotpotQA questions 0--199, replayed saved children; 95\% Wilson intervals). (a, b) The
+same tokens read as text, the right-aligned merge, and the merge with the first four slots of children 2..$K$ hidden. At
+$K=2$ (shaded) the merge equals text; the gap opens at $K=3$ and $4$. (c) The $K=4$ gap between text and the right-aligned
+merge, split two ways: changing context first (path X) or positions first (path Y). Each factor has a different size on the
+two paths, so the pieces are not additive. The agreement gate for this decomposition failed in bf16 and passed after the fp32
+check on the disagreeing questions (text).}
+\label{fig:decomp}
+\end{figure*}

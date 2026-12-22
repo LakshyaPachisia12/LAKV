@@ -2,7 +2,7 @@
 
 <!-- Draft 19 Dec 2026. Every number below is in RESULTS_LOG (R-009, R-010, R-015, R-033, R-034, R-036, R-041, R-082,
      R-083, R-087, R-090, R-091, R-092, R-093) and in the paper. -->
-<!-- R-089 (Mistral-7B GSM8K content-matched chain) finished 19 Dec and is logged as R-101; it is the ninth row of the content x channel table (no none arm, so it is not in the wrong-vs-none counts). -->
+<!-- 22 Dec: R-100 to R-117 added in the last section. R-089 (Mistral-7B GSM8K content-matched chain) finished 19 Dec and is logged as R-101; it is the ninth row of the content x channel table (no none arm, so it is not in the wrong-vs-none counts). -->
 
 
 We thank the area chair and the reviewers. The meta-review asked for two revisions and noted that, at rebuttal time, the
@@ -55,18 +55,19 @@ We also checked the logs of every substitution. Each donor is between 0.950 and 
 **What we did.**
 - We added a content-matched text arm: the receiver re-reads, as ordinary input, exactly the token stream the cache holds.
 - We crossed it with real and wrong content. Both wrong arms use the same donor.
-- This now runs on nine settings: three tuned models on two datasets, plus Llama-3.1-8B and Qwen2.5-14B on HotpotQA, plus Mistral-7B on GSM8K (cache 56.3, text 56.0, 90% CI [0.0, +1.0]; wrong 8.5 on both channels, 0 disagreeing questions; no none arm).
+- This now runs on eleven settings: three tuned models on two datasets, plus Llama-3.1-8B and Qwen2.5-14B on HotpotQA, plus Mistral-7B on GSM8K (cache 56.3, text 56.0, 90% CI [0.0, +1.0]; wrong 8.5 on both channels, 0 disagreeing questions; no none arm), plus Llama-3.1-8B on GSM8K (cache 83.7, text 84.7, 90% CI [−2.7, +0.7]; wrong 45.9 vs 47.6) and on MMLU-Pro (cache 50.0, text 48.7, 90% CI [−1.7, +4.3]; wrong 36.7 vs 35.3), both registered before the run and with no none arm (RESULTS_LOG R-113).
 - A new table in §4 shows the full 2 × 2 for each setting.
 
 **Result.**
 - **Real content:**
-  - Cache and text are equivalent on all nine settings (two one-sided tests, ±5-point margin).
-  - Every 90% interval lies within ±2 points on the six tuned settings and on Mistral-7B GSM8K, and within [−1.3, +4.0] on the two new models.
+  - Cache and text are equivalent on all eleven settings (two one-sided tests, ±5-point margin).
+  - Every 90% interval lies within ±2 points on the six tuned settings and on Mistral-7B GSM8K, and within [−2.7, +4.3] on the four untuned settings.
 - **Wrong content:**
-  - The cache and text arms disagree on at most 2 of 285-297 questions in any setting.
-  - Real beats wrong by 20-46 points, by nearly the same amount through either channel. The two channels' gaps differ by at most 2.7 points.
+  - The cache and text arms disagree on at most 2 of 285-297 questions in nine settings; on Llama-3.1-8B GSM8K and MMLU-Pro they disagree on 9 of 294 and 6 of 278 (2/7 and 5/1).
+  - Real beats wrong by 12-47 points (12 on MMLU-Pro), by nearly the same amount through either channel. The two channels' gaps differ by at most 2.7 points.
 - **Reading:** whatever the receiver gets from a relayed cache, right or wrong, it gets the same from the same tokens as text. Relaying a cache instead of text changes the cost: the receiver re-reads 13-22 times fewer tokens. It does not change what is communicated.
-- The margin was fixed after four cells had run. The four cells run after that are the confirmatory test, and all four pass.
+- The margin was fixed after four cells had run. The seven cells run after that are the confirmatory test, and all seven pass.
+- On Llama-3.1-8B MMLU-Pro about 30% of questions have an agent that used all 512 tokens, in every arm alike (88-98 of 300); the paper's table says so.
 
 ## Other changes in this version
 
@@ -90,3 +91,34 @@ We also checked the logs of every substitution. Each donor is between 0.950 and 
 - **Statistics:**
   - All comparisons are paired (exact McNemar, bootstrap intervals), with Holm correction within pre-declared families.
   - The paper no longer claims that every timeout-rate pair is significant. The reviewers correctly pointed out that zeroed vs random gives p = 0.50.
+
+## Results added on 22 December (RESULTS_LOG R-100 to R-117)
+
+All of these are in the paper source; the numbers are from the logs named in brackets. None of them changes a claim in Revisions 1 or 2.
+
+- **What the cache carries (§4, Figure 1; R-103, R-105, R-109, R-114).**
+  - We restricted what the sender may write (nothing, 8 to 64 tokens, uncapped, or a distractor sender) and gave the receiver the cache, the sender's message as text, or the sender's whole token stream as text.
+  - The cache is flat at 56.5-58.5 (Qwen2.5-7B) and 56.5-58.0 (Llama-3.1-8B). The message-only text rises from 19.0 and 20.0 at cap 0 to 53.5 and 49.5 uncapped.
+  - The full-text arm matches the cache within ±5 points in every cell where it was run (cap 0, distractor, uncapped; both models; every 90% interval inside ±5), and beats message-only text by 38-42 points at cap 0 and with the distractor sender.
+  - Reading: the cache holds the sender's reading, and text that carries the same reading matches it. We do not claim the cache stores the passages verbatim, and we did not run full text at the caps between 0 and uncapped.
+  - This reverses the first reading in R-103/R-105 ("the cache carries something text does not"), which was drawn against the wrong comparison.
+  - The Llama distractor cache (63.5 against 57.0-58.0) has no Qwen2.5 counterpart and no mechanism; the paper reports it without a claim.
+- **Fan-in with more children (§6, Figure 3; R-104, R-108).**
+  - A decomposition at K = 2, 3, 4 (n = 200) on Qwen2.5-7B and Qwen3-8B. The same tokens read jointly beat the right-aligned merge by +8.0 and +12.0 at K = 4 and by nothing at K = 2.
+  - The pre-registered agreement gate failed in bf16 (92.0-98.5% identical aggregator tokens against the 97% bar). The decomposition is therefore labelled exploratory.
+  - An fp32 rerun of the 76 questions where the joint pass and the rebuilt cache disagreed found all 76 agree, so we read the gate failure as bf16 near-ties. This covers K = 4 on two models only, and the questions that agreed in bf16 were assumed to agree in fp32.
+  - Hiding the first four slots recovers +2.0 points (intervals include 0). The factors are not additive: context and positions each have a different size depending on the order of the steps.
+- **Zero-fill, mechanism (§5, Figure 2; R-100, R-102).**
+  - OLMo-2-7B (QK-norm, untuned): intact 57, masked 54, zero-filled 56, no relay 19. Masked minus zero-filled is -2.0 [-9, +5]; equivalence at ±5 is not shown (90% CI [-8, +4]), a masking benefit of 10 points or more is excluded.
+  - The 10% logit audit on three models orders where 0 falls among the real logits (99.4%, 74.3% and 57.7% of real keys below 0) in the same order as the damage. The attention panel for Llama-3.1-8B, Qwen2.5-14B and OLMo-2-7B is waiting for a Modal run (R-110).
+  - We re-checked section 5 against the logs: all 15 rows of the attention table match the saved summaries, and the 0.99 / 0.93 correlations, the 6.5e-4 layer-0 gap and the Mann-Whitney p of 0.0003 reproduce. Two statements were corrected: Qwen3-8B's masked-versus-zeroed cells differ on up to two questions (not one), and Qwen3-8B's layer-dropping accuracy with masking is 61 against 63 with zeros (the draft said 63 against 63).
+- **Which layers (§5, Figure 4a; R-115).**
+  - Qwen2.5-7B, zero-filling 10% in one third of the layers: bottom 0.0, middle +2.0, top +20.0 points lost, against 40.0 for the whole cache. Half of the harm sits in the top third.
+  - Swapping one third of the layers for a donor's gives drops of 17.0, 27.7 and 50.5, which sum to nearly three times the whole-cache drop (34.4) and put the top-third swap (5.4%) below no relay. That swap builds an inconsistent cache, so we do not read it as the location of the evidence, and the paper says so.
+  - The Llama replication (R-111) is pre-registered and has not run.
+- **Role inheritance (§4, Figure 4b; R-116).**
+  - Only the sender received a system-prompt suffix (write in capitals / begin with a marker). On Qwen2.5-7B the Verifier follows the capitals instruction on 17.1% of questions through the cache and 1.0% through text (+16.1, p = 8e-9), and the marker on 13.0% against 1.5% (not pre-registered, because the sender itself always obeys the marker).
+  - The final answer follows on at most 1%, and accuracy stays within 5 points. Reading the outputs, the cache's Verifier carries on in the sender's voice (it opens like the sender on 11.0% of standard questions through the cache against 2.0% through text), so we do not claim obedience to a system prompt as such.
+  - Mistral-7B shows nothing, but its sender ignores the instruction. The Llama replication (R-112) has not run.
+- **Depth and compounding quantization (Appendix; R-117).** On MuSiQue, accuracy is flat from 2 to 4 hops and the 4-bit cost is 4.0-6.5 points at every depth (+5.0, +6.5, +4.0). It does not grow with depth, but the pre-registered rule gives "inconclusive". Accuracy is near the floor (17-24%) and no no-cache arm was run.
+- **Not yet in the paper:** the Llama-3.1-8B results of R-110, R-111 and R-112 (Modal, launched 22 December); two cross-references in the draft (`fig:overview`, `fig:pareto`) point at figures that do not exist yet; the paper has not been compiled on this machine (no LaTeX), so layout of the four new figures is untested.

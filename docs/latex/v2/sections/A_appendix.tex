@@ -52,6 +52,19 @@ uncompressed. Text: the same content as UTF-8.}
 \label{tab:payload}
 \end{table}
 
+\section{Serial depth and compounding quantization}
+\label{app:depth}
+% Source: RESULTS_LOG R-117 (22 Dec 2026), pre-registration R-099 part A. MuSiQue questions 0--199, Qwen2.5-7B.
+We lengthened the chain to $H=2,3,4$ relay hops (MuSiQue, $n=200$, Qwen2.5-7B, receivers never see the passages) and, in a
+second set of cells, re-quantized the cache to 4 bits (KIVI) on every hop. Accuracy of the cache is flat in depth (23.5, 24.0,
+23.5), the same tokens as text sit 4.0--6.5 points lower at every depth (19.5, 18.5, 17.0), and the 4-bit cost is 5.0, 6.5 and
+4.0 points at $H=2,3,4$ (Holm $p=0.083$, $0.013$, $0.115$). The cost does not grow with depth: the difference between the cost
+at $H=4$ and at $H=2$ is $-1.0$ [$-5.0$, $+3.0$], so we see no compounding. By our pre-registered rule the outcome is
+\emph{inconclusive}, not ``no compounding'', because the interval touches $-5$ and the $H=3$ cost is significant after
+correction. Two cautions: accuracy on MuSiQue is 17--24\%, close to the floor, and no no-cache arm was run; and the 4-bit
+runs hit the token limit on 13--15 of 200 questions against 3 for the full-precision cache, so part of their cost may be longer
+generations rather than lost information.
+
 \section{Full tables and prompts}
 \todo{Per-cell tables with Holm-adjusted p-values (make\_tables.py); every agent prompt (export\_prompts.py) and the
 prompt-truth check; per-layer attention plots; MuSiQue, GSM8K, template robustness.}

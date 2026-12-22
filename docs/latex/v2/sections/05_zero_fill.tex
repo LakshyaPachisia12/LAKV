@@ -40,11 +40,11 @@ closed-form zero-slot prediction (KV eviction, padding) before submission.}
 
 \paragraph{The prediction holds exactly where it should.} At the first layer the receiver's query does not depend on
 the cache, so Eq.~\ref{eq:damping} computed from the \emph{intact} run's logits must equal the attention measured in the
-\emph{zeroed} run. It does, to within $6\times10^{-4}$ on every head of every model
+\emph{zeroed} run. It does, to within $6.5\times10^{-4}$ on every head of every model
 (Table~\ref{tab:zero}; bf16 arithmetic). At deeper layers, damping in earlier layers changes the query, and the
-intact-based prediction becomes an approximation: it still tracks the measured value across layers (Spearman
-$\rho=0.99$ on \pending{6 of 7} models; $0.50$ on Mistral, where damage is largest) and overestimates the mean
-by at most \pending{0.06}.
+intact-based prediction becomes an approximation: it still tracks the measured value across layers (per-layer
+Spearman $\rho=0.98$--$0.99$ on six of the seven original models; $0.50$ on Mistral, where damage is largest) and
+overestimates the mean by at most 0.06.
 
 \paragraph{Where 0 sits depends on the architecture.} Damaging the last 20\% of the sender's cache, the same slots
 receive 0.13--0.14 of the receiver's attention with their real content on every model. Zeroed, they receive 3.6$\times$
@@ -78,21 +78,42 @@ the receiver and produces scores below no cache. On QK-norm models it approximat
 al.'s collapse of Mistral-Nemo and phi-4 (no QK-norm) with Qwen3's resilience~\citep{latentcommpay2026}, and Bannihatti
 Kumar et al.'s finding that zeroing hurts more than neutral filler~\citep{probingpromptkv2026}. \todo{verify Cheng et al.
 Table 1 rows against the PDF before citing numbers.} (2) Masking is the correct way to represent absent slots, and the
-correct null in an audit. Replacing zero-fill with masking for dropped layers recovers \pending{+19 (Qwen2.5) and +27
-(Mistral) points} and leaves Qwen3 unchanged (\pending{63 vs 63}), as Eq.~\ref{eq:damping} predicts. (3) The penalty
+correct null in an audit. Replacing zero-fill with masking for dropped layers recovers +19 (Qwen2.5) and +27
+(Mistral) points ($n=100$; Holm $p=0.005$ and $6\times10^{-5}$) and leaves Qwen3 unchanged (63 with zeros, 61 with masking, not
+significant), as Eq.~\ref{eq:damping} predicts. (3) The penalty
 is not proportional to what is removed. Damaging the last 5, 10, 20 and 40\% of every relayed cache on Qwen2.5 ($n=100$)
 costs nothing when the slots are masked (62, 55, 50 vs 57 intact; ns up to 20\%, $-21$ at 40\%), but zero-filling the
 same slots gives 34, 17, 11 and 5: 23 points lost at 5\%, and the no-cache level (18) at 10\%. Masking beats zeroing by
-28--39 points at every dose (all $p<2\times10^{-6}$). The zeros themselves, not the missing content, do the damage.
+28--39 points at every dose (all $p\le2\times10^{-6}$). The zeros themselves, not the missing content, do the damage.
 Mistral, where zeros win more heads (73\% vs 53\%), falls faster: 37, 5, 0 and 0 zeroed against 50, 49, 38 and 36
 masked. On Qwen3-8B, where zeros win no heads, zeroing and masking are indistinguishable at every dose (61/61, 58/57,
-53/53, 43/43; at most one discordant question, $p=1$; 88--96 of 100 answers identical). The three models order exactly
+53/53, 43/43; at most two discordant questions, $p=1$; 88--96 of 100 answers identical). The three models order exactly
 as the intact-run prediction says, which turns Eq.~\ref{eq:damping} from an attention measurement into an accuracy
 prediction. The pattern holds on the two untuned models, neither of which uses QK-norm (pre-registered; last 10\% of
 every relayed cache, $n=100$). Intact, masked, zeroed and no cache score 54, 53, 1 and 18 on Llama-3.1-8B, and 66, 65, 7
 and 25 on Qwen2.5-14B. Masking beats zero-filling by 52 and 58 points (Holm $p<10^{-15}$) and stays within one point of
 the intact cache, while zero-filling a tenth of the cache scores 17--18 points below no cache at all. On Llama the zeroed
-receiver runs to the token limit on 37 of 100 questions.
+receiver runs to the token limit on 37 of 100 questions. OLMo-2-7B, which has QK-norm and was also untuned, behaves like
+Qwen3-8B: intact 57, masked 54, zero-filled 56 and no relay 19 ($n=100$). Masked minus zero-filled is $-2.0$ [$-9$, $+5$]
+($p=0.77$), so a masking benefit of 10 points or more is excluded, but equivalence at $\pm5$ is not shown (90\% CI
+$[-8, +4]$). At the 10\% fraction used here (HotpotQA, $n=20$), where 0 sits among the real logits orders the three tuned
+models the same way: the share of real keys whose logit is below 0 is 99.4\% (Mistral), 74.3\% (Qwen2.5-7B) and 57.7\%
+(Qwen3-8B), with median logits $-7.7$, $-4.3$ and $-0.85$; the zeroed tail takes 0.483, 0.446 and 0.009 of the receiver's
+attention against 0.12--0.13 with real content, and Eq.~\ref{eq:damping} predicts 0.533, 0.470 and 0.008 (within 0.05 on
+all three; Mistral is at the limit). Figure~\ref{fig:zero} sets accuracy beside the captured attention; the attention
+panel for Llama-3.1-8B, Qwen2.5-14B and OLMo-2-7B is \pending{R-110, not yet run}.
+
+\paragraph{Which layers carry the harm.} On Qwen2.5-7B (28 layers split into thirds, 0--8, 9--18 and 19--27; $n=100$) we
+zero-filled the last 10\% in one third only, leaving the other two thirds real. Doing it to the whole cache loses 40.0 points
+(57.0 to 17.0). The bottom third loses $0.0$ [$-7.0$, $+7.0$], the middle third $+2.0$ [$-4.0$, $+8.0$] and the top third
+$+20.0$ [$+11.0$, $+29.0$] (22 vs 2 questions, Holm $p=10^{-4}$): half of the harm sits in the top third and none in the
+other two. Our pre-registered 60\% bar for ``localised'' is not met (20.0 of 40.0), so this is a description, not a rule
+result. The same split applied to \emph{evidence}, swapping one third of the layers for a length-matched donor's, cannot be
+read as a location: the bottom, middle and top swaps lose 17.0, 27.7 and 50.5 points against 34.4 for swapping the whole
+cache, and the top-third swap scores 5.4\%, below no relay (22.0\%). The receiver then sees real lower layers beneath another
+question's upper layers, an inconsistent cache, so those drops measure how much the receiver depends on the layers agreeing,
+not where the evidence lives. (By the pre-registered rule the evidence harm is ``distributed''; we do not lean on it.) The
+Llama-3.1-8B replication is \pending{R-111, not yet run}.
 
 \begin{table}[t]
 \centering\small
@@ -126,3 +147,26 @@ on the zero slots ($\log Z_{\text{kept}} < \log m$). L0 err: largest gap between
 the pre-registered threshold ($>$1.5$\times$ without QK-norm, $<$1$\times$ with it).}
 \label{tab:zero}
 \end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig2_zero_key.pdf}
+\caption{Zero-fill versus mask on six models (last 10\% of every relayed cache, HotpotQA questions 0--99). (a) Exact match:
+intact, masked, zero-filled, and no relay; bars are 95\% Wilson intervals. Models without QK-norm lose most of their
+accuracy to the zeros (to below no relay on four), the two with QK-norm do not. Qwen2.5-7B, Mistral-7B and Qwen3-8B come from
+the dose-curve cells (Qwen3-8B with thinking off); the other three from the pre-registered Llama, Qwen2.5-14B and OLMo-2 cells,
+so protocols differ across the two groups. (b) Receiver attention on those slots, real versus zero-filled (ratio printed);
+dashed boxes are models whose attention-mass run has not finished.}
+\label{fig:zero}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig4_mechanism.pdf}
+\caption{Two mechanism measurements (95\% intervals). (a) Accuracy lost when 10\% of every relayed cache is zero-filled in
+one third of the layers only, against the whole cache (Qwen2.5-7B, HotpotQA, $n=100$, paired bootstrap). (b) The
+Verifier follows a system-prompt suffix that only the sender received (\emph{caps}: answer in capitals; \emph{marker}: begin with
+\texttt{ZQX-7}), through the cache versus through text ($n=200$; hatched: all 200 questions, because the sender also obeys
+the marker on every question). Dashed boxes: the Llama-3.1-8B runs, not yet finished.}
+\label{fig:mechanism}
+\end{figure*}
