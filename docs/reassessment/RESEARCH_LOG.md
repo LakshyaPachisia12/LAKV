@@ -7,6 +7,11 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-22 (evening): R-110 finished and analysed (R-121); Fig 2 complete
+
+- OLMo-2 and Llama Exp 2A finished on Modal after the gate fix; pulled read-only with Qwen2.5-14B. Six-model table: P1, P2 and P3 met, **P4 not met** (the damping formula overestimates Llama by 0.079; it was 0.050 on Mistral), and the within-OLMo-2 layer correlation is negative (-0.39) although the pooled six-model value is +0.89. Both are stated in the paper instead of the pooled number alone.
+- `make_figures.py` rerun: Fig 2 has no pending panel. §5 slot filled, REVISION_NOTE updated. R-111 and R-112 still running on Modal; their slots stay.
+
 ## 2026-12-22 (afternoon): local 4090 queue for three Experiment 4/5 follow-ups designed, tested and pre-registered (R-118, R-119, R-120)
 
 - Modal R-110 smoke stopped on my own gate (zeroed < intact on OLMo-2, which is the predicted direction for a QK-norm model); gate fixed for OLMo-2 only, test added, rerun launched by the user; Qwen2.5-14B Exp 2A finished (0.1437 -> 0.3844). Logged under R-110.

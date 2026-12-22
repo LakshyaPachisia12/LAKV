@@ -100,8 +100,17 @@ $[-8, +4]$). At the 10\% fraction used here (HotpotQA, $n=20$), where 0 sits amo
 models the same way: the share of real keys whose logit is below 0 is 99.4\% (Mistral), 74.3\% (Qwen2.5-7B) and 57.7\%
 (Qwen3-8B), with median logits $-7.7$, $-4.3$ and $-0.85$; the zeroed tail takes 0.483, 0.446 and 0.009 of the receiver's
 attention against 0.12--0.13 with real content, and Eq.~\ref{eq:damping} predicts 0.533, 0.470 and 0.008 (within 0.05 on
-all three; Mistral is at the limit). Figure~\ref{fig:zero} sets accuracy beside the captured attention; the attention
-panel for Llama-3.1-8B, Qwen2.5-14B and OLMo-2-7B is \pending{R-110, not yet run}.
+all three; Mistral is at the limit). The same audit on the three untuned models ($n=20$) gives the same split. The zeroed tail
+takes 0.602 (Llama-3.1-8B) and 0.384 (Qwen2.5-14B) of the receiver's attention against 0.092 and 0.144 with real content
+(6.5 and 2.7 times), and the real keys of these two models lie mostly below 0 (98.4\% and 76.8\%). On OLMo-2-7B, which has
+QK-norm, the zeroed tail takes \emph{less} than the real content (0.087 against 0.145, 0.60 times), the direction that bounded
+keys predict, and zero-filling costs it nothing. Over the 208 (model, layer) points of all six models, the share of real
+logits below 0 and the captured mass correlate at Spearman $+0.89$ (the registered value on the first three models is $+0.86$).
+This is a pooled correlation over layers, not independent samples: within models it is $+0.94$ (Qwen2.5-14B) and
+$+0.56$ (Llama) but $-0.39$ on OLMo-2. Eq.~\ref{eq:damping} is within 0.05 of the measured mass on Qwen2.5-14B (0.383 against
+0.384) and OLMo-2 (0.086 against 0.087) but not on Llama-3.1-8B, where it predicts 0.681 and the measurement is 0.602. No OLMo-2 question
+approaches that model's 4{,}096-token limit (longest sender cache 3{,}089 tokens).
+Figure~\ref{fig:zero} sets accuracy beside the captured attention for all six models.
 
 \paragraph{Which layers carry the harm.} On Qwen2.5-7B (28 layers split into thirds, 0--8, 9--18 and 19--27; $n=100$) we
 zero-filled the last 10\% in one third only, leaving the other two thirds real. Doing it to the whole cache loses 40.0 points

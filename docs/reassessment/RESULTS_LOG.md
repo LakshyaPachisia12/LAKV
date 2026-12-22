@@ -21,6 +21,34 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-121 Result of R-110 (Experiment 2A, cross-family completion): the attention-mass and logit audit on OLMo-2-7B, Llama-3.1-8B and Qwen2.5-14B (Modal, n = 20), and the six-model table
+
+**Run.** `scripts\launch_modal_exp2a.ps1 -Models olmo2,llama31` (L40S; app `ap-4BDVZrNycBr8x5AjwgS0Ax`, after the smoke-gate amendment in R-110) and `-Models qwen25_14b` (A100-80GB), `attention_mass.py` unchanged, HotpotQA questions 0-19, last 10% of the sender cache, eager attention, receiver's last prompt token, mean over questions, layers and heads. Summaries pulled read-only from `lakv-vol:/exp2a_out` into `results/attention_mass`; analysis `scripts\analyze_exp2a.py` (six models), saved to `results/exp2a_summary_6models.json` in the worktree. `n_questions` = 20 in all twelve summaries.
+
+| Model | QK-norm | intact | zeroed | ratio | formula | zeros win (heads) | real logits < 0 | median real logit |
+|---|---|---|---|---|---|---|---|---|
+| Qwen2.5-7B | no | 0.122 | 0.446 | 3.66 | 0.470 | 56% | 74.3% | -4.31 |
+| Mistral-7B | no | 0.124 | 0.483 | 3.88 | 0.533 | 88% | 99.4% | -7.71 |
+| Qwen3-8B | yes | 0.131 | 0.009 | 0.07 | 0.008 | 5% | 57.7% | -0.85 |
+| **Llama-3.1-8B** | no | 0.092 | **0.602** | **6.52** | 0.681 | 94% | 98.4% | -8.83 |
+| **Qwen2.5-14B** | no | 0.144 | **0.384** | **2.68** | 0.383 | 48% | 76.8% | -5.25 |
+| **OLMo-2-7B** | yes | 0.145 | **0.087** | **0.60** | 0.086 | 18% | 90.5% | -2.11 |
+
+(The first three rows are R-102; bold rows are new.) Layer 0 gap and per-layer curves: layers with the most zero capture are Llama 2, 1, 31 (0.93, 0.89, 0.77), Qwen2.5-14B 5, 10, 9 (0.98, 0.96, 0.94), OLMo-2 5, 2, 4 (0.17, 0.15, 0.14).
+**Correlation (share of real logits below 0 against zeroed mass, over (model, layer) points, 208 points).** Registered three models: +0.86 (R-102, unchanged). All six models (exploratory): **+0.89**. Per model: Qwen2.5-7B +0.91, Mistral +0.58, Qwen3-8B +0.57, Llama +0.56, Qwen2.5-14B +0.94, **OLMo-2 -0.39**.
+
+**Predictions against the result.**
+- P1 (OLMo-2 has the smallest ratio of the three new models and a ratio under 1.5): **met** (0.60; Llama 6.52, Qwen2.5-14B 2.68).
+- P2 (Llama and Qwen2.5-14B each have a ratio of at least 2.5): **met**, Qwen2.5-14B narrowly (2.68).
+- P3 (pooled six-model Spearman above 0.5, exploratory): **met** (+0.89), with the caveat that the pooled value is carried by the difference between models; within OLMo-2 the layer-wise correlation is negative.
+- P4 (formula m/(m+Z_kept) within 0.05 of the measured zeroed mass on all three new models, 50%): **not met.** Qwen2.5-14B 0.383 against 0.384 and OLMo-2 0.086 against 0.087 are within 0.001; **Llama is 0.079 over** (0.681 predicted, 0.602 measured). With Mistral's 0.050 in R-102, the formula overestimates the mass on the two models where zero capture is largest.
+**Integrity.** All twelve summaries have `n_questions` = 20. OLMo-2's context limit is 4,096 tokens: the longest sender cache among the 20 questions is 3,089 tokens (receiver prompt about 70 tokens more), so no question is over the limit and no second set of numbers is needed. The OLMo-2 smoke failure on 22 Dec was my own gate (R-110 amendment), not a pipeline fault; the intact/zeroed ratio at n = 2 (0.66) and at n = 20 (0.60) agree.
+**Interpretation.** The six-model table splits as the mechanism predicts. The four models without QK-norm lose accuracy to zero-fill and the zeroed tail takes 2.7 to 6.5 times the attention of the real content; the two QK-normed models take 0.07 and 0.60 times and lose nothing (R-032, R-100). Llama has the largest ratio of the six and the most negative median real logit, and the largest accuracy loss to zero-fill among the non-QK-norm models in R-088 (54 to 1). OLMo-2 is the clean independent QK-norm family: its ratio is under 1 (0.60) though larger than Qwen3's (0.07), consistent with R-024's 0.84x at 20%; QK-norm bounds the zero key's advantage without removing it, and the accuracy result (zero-fill costs nothing) holds anyway. The negative within-OLMo-2 layer correlation means the logit share is not a layer-level explanation for that model; it explains the between-model order.
+**Does not show:** that the captured attention causes the accuracy loss (R-032, R-088, R-092 and R-100 do, by masking); other fractions; anything beyond the receiver's last prompt token; a p-value (descriptive at n = 20).
+**Paper status:** in §5 (`05_zero_fill.tex`, the \pending slot replaced) and Fig. 2b now has six models (`make_figures.py` rerun, no pending panel left in Fig. 2). Google Doc row added.
+
+---
+
 ## R-118 Pre-registration (Experiment 4 follow-up, 22 Dec): is the Qwen2.5 role leak the sender's suffix tokens, or something downstream of them? Hiding the suffix from attention (Qwen2.5-7B, n = 200)
 
 **Status: pre-registered 2026-12-22, before any run.** Branch `exp/novelty-wave`. Code: `lakv/regions.py` (`sender_suffix_span`), `PipelineConfig.mask_region = "sender_suffix"`, plan key `mask_sender_sys`, cells `rc_qwen25_{caps,marker}_masksys_n200`, analysis `scripts/analyze_exp4.py` (`analyse_masked`), queue `scripts/run_exp4_5_followup.ps1` (step M). CPU tests: `tests/test_followup_exp4_5.py` (28 tests, including the whole pipeline on CPU with the real Qwen2.5 and Qwen3 tokenizers and chat templates).
@@ -207,7 +235,7 @@ real@text minus wrong@text: GSM8K +36.7 [+30.3, +43.2] (121 / 13), MMLU-Pro +12.
 **Reading rules.** Descriptive, n = 20 questions per model, no p-values. P1 and P2 are read per model from the ratio; a model with fewer than 20 scored questions is reported as such. The pooled correlation across layers is not a sample of independent points. R-102's P1 (order Mistral > Qwen2.5-7B > Qwen3-8B) is not re-tested.
 **Integrity checks.** The smoke gate (`check_summaries`) requires both summaries, `n_questions` = 2, finite per-layer mass in [0, 1], the logit distribution present, and zeroed mass not below intact mass. For the full run I will read `n_questions` = 20 and, for OLMo-2 (context limit 4,096 tokens), count questions whose sender cache plus receiver prompt exceed it; any such question is reported and the model's numbers are also given without it.
 
-**Amendment, 22 Dec 09:39 (smoke gate, before any result).** The OLMo-2/Llama smoke stopped on my own gate: OLMo-2 zeroed mass 0.0808 against intact 0.1223 (0.66x, n = 2). The rule "zeroed not below intact" was a wrong assumption for a QK-norm model: R-024 measured 0.84x for OLMo-2 and the mechanism predicts a bounded zero-key logit there, so lower is the predicted direction, not a fault. The gate now skips that one comparison for OLMo-2 only (`QK_NORM_MODELS`) and still applies it to Llama and Qwen2.5-14B; test added (6/6 pass). The smoke itself was valid for Llama (zeroed mass 0.588, damaged share 0.093) and the full run for OLMo-2/Llama did not start, so no result was lost. Qwen2.5-14B ran in full (n = 20): intact 0.1437, zeroed 0.3844 (2.7x), as predicted for a model without QK-norm. Not yet analysed against the predictions above.
+**Amendment, 22 Dec 09:39 (smoke gate, before any result).** The OLMo-2/Llama smoke stopped on my own gate: OLMo-2 zeroed mass 0.0808 against intact 0.1223 (0.66x, n = 2). The rule "zeroed not below intact" was a wrong assumption for a QK-norm model: R-024 measured 0.84x for OLMo-2 and the mechanism predicts a bounded zero-key logit there, so lower is the predicted direction, not a fault. The gate now skips that one comparison for OLMo-2 only (`QK_NORM_MODELS`) and still applies it to Llama and Qwen2.5-14B; test added (6/6 pass). The smoke itself was valid for Llama (zeroed mass 0.588, damaged share 0.093) and the full run for OLMo-2/Llama did not start, so no result was lost. Qwen2.5-14B ran in full (n = 20): intact 0.1437, zeroed 0.3844 (2.7x), as predicted for a model without QK-norm. Analysed against the predictions above in R-121.
 **Cost.** About 0.5 to 1 GPU hour per GPU type including model loading (models are probably cached on the volume already; if not, the first download adds some minutes). At about $1.95 an hour (L40S) and $2.50 an hour (A100-80GB), which are rates I am quoting from memory and have not checked on the dashboard today, that is roughly $1 to $2 for the L40S call and $1.5 to $2.5 for the A100 call, smoke included.
 **Does not show:** that the captured attention causes accuracy loss (masking experiments do that); other fractions; effects beyond the receiver's last prompt token; anything about models outside these six.
 **Paper use:** completes the mechanism table of section 5 to six models.
