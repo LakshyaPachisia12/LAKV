@@ -35,7 +35,11 @@ def read_rows(folder: Path, dataset: str = "hotpotqa") -> list:
     for path in sorted(Path(folder).glob(f"{dataset}_*nopass*.jsonl")):
         for line in path.read_text(encoding="utf-8").splitlines():
             if line.strip():
-                rows.append(json.loads(line))
+                try:
+                    rows.append(json.loads(line))
+                except json.JSONDecodeError:
+                    # a half-written line (a log still being appended to); the questions it held are simply absent
+                    print(f"skipping an unreadable line in {path.name} ({len(line)} chars)", file=sys.stderr)
     return rows
 
 

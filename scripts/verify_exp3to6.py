@@ -23,6 +23,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 TAIL_SLACK = 3   # tokens the D3 stop tail may add to a relayed cache
+MODEL_NAMES = {"qwen25": "Qwen/Qwen2.5-7B-Instruct", "mistral": "mistralai/Mistral-7B-Instruct-v0.3",
+               "qwen3_8b": "Qwen/Qwen3-8B", "llama31": "meta-llama/Llama-3.1-8B-Instruct",
+               "qwen25_14b": "Qwen/Qwen2.5-14B-Instruct", "olmo2": "allenai/OLMo-2-1124-7B-Instruct"}
 LAYER_COUNTS = {"qwen25": 28, "mistral": 32, "qwen3_8b": 36, "llama31": 32, "qwen25_14b": 48, "olmo2": 32}
 SUFFIX_TOKENS = (15, 80)   # the two sender suffixes are about 30 and 45 tokens long
 
@@ -129,7 +132,12 @@ def rows_for(cell: dict, arm: str, log_root: Path, qids=None) -> list:
     config = make_plan(base).config_name
     # dataset is part of the match: the log file name does not carry it for the glob below, and MuSiQue (sd_*) rows of the
     # same config name would otherwise replace the HotpotQA rows of the same question ids.
+    # the model is part of the match: rows of the same config name from another model's log folder (a Qwen2.5 band cell
+    # next to a Mistral one) must not replace this model's rows of the same question id
     wanted = {"arm": arm_name, "relay": relay, "dataset": cell["dataset"], **{k: v for k, v in ov.items()}}
+    hf_name = MODEL_NAMES.get(cell.get("model"))
+    if hf_name:
+        wanted["model"] = hf_name
     found = {}
     for path in Path(log_root).glob(f"*/*_{config}_*.jsonl"):
         for line in path.read_text(encoding="utf-8").splitlines():

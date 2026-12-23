@@ -406,3 +406,18 @@ def test_whole_pipeline_with_the_real_tokenizer_and_a_tiny_model_hides_the_suffi
     sender_ids = pipe._run_trace[0]["prompt_ids"]
     assert tok.decode(sender_ids[start:end]) in SUFFIX
     assert logs[0]["cache_len"] > end and logs[1]["cache_len"] > logs[0]["cache_len"]       # the receivers' caches extend past the suffix
+
+
+def test_rows_for_does_not_mix_models_that_share_a_config_name(tmp_path):
+    """23 Dec: a Qwen2.5 band cell's rows (28 layers) replaced the Mistral and Llama rows of the same question ids
+    because the glob spans every model's folder; the model is part of the match now."""
+    for folder, model, layers in (("Mistral_a", "mistralai/Mistral-7B-Instruct-v0.3", [21, 22]),
+                                  ("Qwen_b", "Qwen/Qwen2.5-7B-Instruct", [19, 20])):
+        (tmp_path / folder).mkdir()
+        params = {"arm": "real", "relay": "cache", "dataset": "hotpotqa", "model": model, "band": "top", "band_op": "zero10"}
+        with open(tmp_path / folder / "hotpotqa_A_nopass_v1_tok128_seed0.jsonl", "w") as f:
+            f.write(json.dumps({"qid": 0, "params": params, "layers": layers}) + "\n")
+    cell = {"id": "c", "dataset": "hotpotqa", "layout": "chain", "model": "mistral",
+            "overrides": {"band": "top", "band_op": "zero10"}}
+    assert [r["layers"] for r in v.rows_for(cell, "real", tmp_path)] == [[21, 22]]
+    assert [r["layers"] for r in v.rows_for(dict(cell, model="qwen25"), "real", tmp_path)] == [[19, 20]]
