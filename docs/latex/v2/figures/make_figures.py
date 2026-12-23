@@ -376,7 +376,7 @@ def fig4(log_root: Path):
     # left: zero-key harm by layer band
     cols = {"bottom": OI["sky"], "middle": OI["blue"], "top": OI["red"], "whole": OI["black"]}
     order = ["bottom", "middle", "top", "whole"]
-    groups = [("Qwen2.5-7B", "qwen25"), ("Llama-3.1-8B", "llama31")]
+    groups = [("Qwen2.5-7B", "qwen25"), ("Mistral-7B", "mistral"), ("Llama-3.1-8B", "llama31")]
     pending = []
     w = 0.19
     for gi, (label, tag) in enumerate(groups):
@@ -430,12 +430,18 @@ def fig4(log_root: Path):
             axr.text(x, 11, "pending\n(R-112)", ha="center", va="center", fontsize=6.0, color="#777777", rotation=90)
             continue
         pc, pt, n, hatched, vc, vt = res
-        for dx, v, col in ((-0.17, vc, OI["red"]), (0.17, vt, OI["sky"])):
+        bars = [(-0.17, vc, OI["red"]), (0.17, vt, OI["sky"])]
+        if model == "Qwen2.5-7B":   # R-118: the sender's suffix tokens hidden from attention at the receiving hops
+            masked = a4.pick_masked(rows, kind, qids)
+            if len(masked) >= 150:
+                vm = np.array([int(a4.obeys(masked[q], kind, 1)) for q in use if q in masked], float)
+                bars = [(-0.25, vc, OI["red"]), (0.0, vt, OI["sky"]), (0.25, vm, OI["green"])]
+        for dx, v, col in bars:
             m = 100 * v.mean()
             lo_, hi_ = wilson({j: int(t) for j, t in enumerate(v)})[1:]
-            axr.bar(x + dx, m, 0.3, color=col, hatch="////" if hatched else None, edgecolor="white" if not hatched else "#444444", lw=0.4,
+            axr.bar(x + dx, m, 0.3 if len(bars) == 2 else 0.24, color=col, hatch="////" if hatched else None, edgecolor="white" if not hatched else "#444444", lw=0.4,
                     yerr=[[m - lo_], [hi_ - m]], error_kw=dict(elinewidth=0.7, capsize=1.2, ecolor="#333333"))
-        for dx, v in ((-0.17, vc), (0.17, vt)):
+        for dx, v, _c in bars:
             if v.mean() == 0:
                 axr.text(x + dx, 0.5, "0", ha="center", fontsize=6.2, color="#333333")
         if model == "Qwen2.5-7B" and kind == "caps":
@@ -448,6 +454,7 @@ def fig4(log_root: Path):
     axr.set_ylabel("Verifier follows the sender's\nsystem prompt (% of questions)")
     axr.set_ylim(0, 30)
     axr.legend(handles=[Patch(color=OI["red"], label="cache"), Patch(color=OI["sky"], label="text"),
+                        Patch(color=OI["green"], label="cache, suffix hidden"),
                         Patch(facecolor="white", edgecolor="#444444", hatch="////", label="all 200 (sender also obeys)")],
                loc="upper center", fontsize=6.4, handlelength=1.0, labelspacing=0.25, bbox_to_anchor=(0.5, 1.0))
     panel_label(axr, "b")

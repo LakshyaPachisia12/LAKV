@@ -21,6 +21,116 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-126 Result of R-120 (Experiment 5 follow-ups): the zero-key harm is in the bottom third on Mistral-7B, not the top third as on Qwen2.5, and no third of Qwen2.5's top third carries it alone (4090, n = 100)
+
+**Run.** Queue steps B and S of `scripts/run_exp4_5_followup.ps1`, 22 Dec. Cells `bp_ref_mistral_n100`, `bp_ref_zero10_mistral_n100`, `bp_zero10_{bottom,middle,top}_mistral_n100`, `bp_zero10_top_{a,b,c}_qwen25_n100`, HotpotQA 0-99, 100 rows each. All eight band cells PASS `verify_exp3to6.py` (both hops carry `band_zero10` with exactly the layers of the band for the model's depth: Mistral 0-10 / 11-20 / 21-31; Qwen2.5 sub-bands 19-21 / 22-24 / 25-27).
+**Verifier bug found and fixed (the queue's own smoke gate printed it).** `rows_for` did not match the model, so the Qwen2.5 band rows of the same config name replaced the Mistral (and later the Llama) rows of the same question ids and every 32-layer band cell reported 20 problems ("band top layers [19..27], want [21..31]"). The queue log shows the Mistral smoke FAIL for top and middle; the full-cell verifies that followed carried on and the cells were run. Fixed (`model` is now part of the row match, `MODEL_NAMES` in the script); all eight cells and all ten Llama cells (R-122, R-123) PASS with the fix. The matrix result files were never affected (they are per cell); only the check was.
+
+**Part A, Mistral-7B** (R = 52.0, none 23.0, whole-cache zero10 Z = 5.0: **R and Z reproduce the `c1_dose_mistral` dose grid exactly**, 52.0 and 5.0). Zd = R - Z = **+47.0 [+37.0, +57.0]** (48 vs 1, p = 1.8e-13).
+
+| Band (layers) | zero10-in-band accuracy | z_b = R - band (95% CI) | disc. | p (Holm 3) | share of Zd |
+|---|---|---|---|---|---|
+| bottom (0-10) | 10.0 | **+42.0 [+32.0, +52.0]** | 44 / 2 | 9.2e-11 | 89% |
+| middle (11-20) | 46.0 | +6.0 [-2.0, +14.0] | 12 / 6 | 0.48 | 13% |
+| top (21-31) | 53.0 | -1.0 [-3.0, 0.0] | 0 / 1 | 1.0 | -2% |
+
+Sum of the three band drops 47.0 against Zd 47.0.
+**Predictions.** P1 (Zd at least 30): met. **P2 (top band largest): fails**, it is the bottom band (I gave top 60%). P3 (sum of band drops below Zd): not met, the sum equals Zd (47.0 = 47.0). P4 (at least two bands at 25% of Zd or more): not met (only the bottom band). **Reading rule:** *concentrated* (one band at least 60% of Zd, at least twice the next, Holm p < 0.05): **met, in the bottom band.** By the registered replication rule, **the Qwen2.5 result does not replicate** (a non-top band has z_b at least 25% of Zd).
+**Part B, Qwen2.5-7B top third in three sub-bands** (R = 57.0, whole top third zeroed 37.0, z_top = +20.0 from R-115, same code and questions):
+
+| Sub-band | accuracy | s = R - band (95% CI) | disc. | p (Holm 3) |
+|---|---|---|---|---|
+| top_a (19-21) | 60.0 | -3.0 [-9.0, +3.0] | 3 / 6 | 1.0 |
+| top_b (22-24) | 56.0 | +1.0 [-5.0, +7.0] | 5 / 4 | 1.0 |
+| top_c (25-27) | 52.0 | +5.0 [-1.0, +12.0] | 8 / 3 | 0.68 |
+
+Sum of the sub-band drops 3.0 against z_top 20.0. **Predictions.** P1 (at least one sub-band at 5 or more): met, by exactly 5.0 (top_c, not significant). P2 (top_c largest, 45%): met, not significant. **P3 (sum at least z_top, 35%): fails**, 3.0 against 20.0. **Reading rules:** final-layer concentrated (s_c at least 12.0): not met; spread (every sub-band at least 5.0): not met; **inconclusive.** Descriptively, zeroing the last 10% of positions in any three consecutive layers of the top third costs 5 points or less, while zeroing all nine costs 20: the harm of the top third is not in one slice of it and is far from additive.
+**Does not show:** why Mistral's harm is in the bottom third (no mechanism run; the Exp 2A audit is whole-model); whether the bottom-third harm on Mistral and Llama is the first layers' keys specifically (bands of 11 layers only); anything about evidence location on Mistral (no wrong-band cells, by design); individual heads.
+**Paper status:** §5 "Which layers carry the harm" must now say the location is **model-specific**: top third on Qwen2.5-7B, bottom third on Mistral-7B and Llama-3.1-8B (R-122). The earlier sentence "half of the harm sits in the top third and none in the other two" is true for Qwen2.5 only and is rewritten.
+
+---
+
+## R-125 Result of R-119 (Experiment 4 on Qwen3-8B): the Verifier follows the sender-only instruction through the cache and not through text (4090, n = 200)
+
+**Run.** Queue steps Q1, Q2. Cells `rc_qwen3_{caps,marker}_n200` (real, real@text), 200 rows per arm, PASS. **Uptake gate: passed for both suffixes** (queue log: "PASS (at least 1 of 10 questions show the suffix taking effect)" twice), so both cells ran. Standard rows from the `matrix-runner` worktree (questions 0-199, both channels). `scripts/analyze_exp4.py --model_dir Qwen3-8B --extra_log_root ..\matrix-runner\logs\run_condition`. The reader now skips a half-written last line (four such lines sit in an unrelated `audit_random` log of the matrix-runner; none belongs to these cells).
+
+| | sender obeys | clean n | Verifier, cache | Verifier, text | diff (95% CI) | cache-only / text-only | p (Holm 2) |
+|---|---|---|---|---|---|---|---|
+| caps, clean subset | 79.5% | 41 | 19.5% | 0.0% | **+19.5 [+7.3, +31.7]** | 8 / 0 | 0.0078 |
+| caps, all 200 | | 200 | 82.5% | 0.0% | +82.5 [+77.0, +87.5] | 165 / 0 | 4e-50 |
+| marker, all 200 | 100% | 0 clean | 99.5% | 1.5% | +98.0 [+96.0, +99.5] | 196 / 0 | 2e-59 |
+
+Final answer follows the suffix on 0.0% (caps) and 0.0% / 0.5% (marker cache / text). Echo (first 60 characters equal the sender's): cache 61.5% (caps), 71.5% (marker) against 0.0% through text and 1.5% on standard rows. Accuracy: caps cache 60.0 vs standard 62.0 (-2.0 [-6.5, +2.0]), caps text 50.5 vs 56.0 (-5.5 [-11.0, 0.0]); marker cache 58.0 (-4.0 [-8.0, 0.0]), marker text 50.5 (-5.5). Detector false positives on the standard rows: 0.0% in both channels.
+**Predictions.** P0 (gate passes): met for both (caps 65%, marker 90%). P1 (cache above text by at least 10 points, Holm p < 0.05): **met** (caps +19.5 on the clean subset; marker +98.0 on all 200). P2 (final answer under 5%): met. P3 (accuracy within 5 points of the standard cell in both channels): cache arms met; **both text arms are 5.5 points below standard, a miss of 0.5.**
+**Reading rule: role leaks through the cache** on both suffixes. **Caveat that matters:** the clean subset is 41 questions for caps and empty for marker (Qwen3's sender obeys 79.5% and 100%), so the all-200 numbers carry a sender who also obeys; they are large because the cache Verifier carries on in the sender's voice (echo 61-72%), not because the Verifier independently obeys the system prompt. The clean caps number (+19.5, n = 41) is the one that stands without that qualification.
+**Does not show:** the mechanism on Qwen3 (the masking arm was not run there); anything for a suffix the sender ignores.
+**Paper status:** §4 role paragraph, a second model with the same direction.
+
+---
+
+## R-124 Result of R-118 (Experiment 4 mask arm, Qwen2.5-7B): hiding the sender's suffix tokens removes the leak (4090, n = 200)
+
+**Run.** Queue step M, cells `rc_qwen25_{caps,marker}_masksys_n200` (arm real), 200 rows each, PASS (both receiving hops log a `region` entry `sender_suffix`, 15-80 tokens, `mask_n_hidden` equal to its length). Smoke ran first and passed. `scripts/analyze_exp4.py --model_dir Qwen2.5-7B`.
+
+| | Verifier obeys: masked (M) | cache (C) | text (T) | M - C (95% CI) | M - T | p (Holm 4) |
+|---|---|---|---|---|---|---|
+| caps, clean n = 193 | **0.0%** | 17.1% | 1.0% | **-17.1 [-22.3, -11.9]** (0 / 33) | -1.0 [-2.6, 0.0] (0 / 2) | 4.7e-10; 0.5 |
+| caps, all 200 | 0.0% | 19.0% | 1.0% | -19.0 [-24.5, -14.0] (0 / 38) | -1.0 | 1.5e-11 |
+| marker, all 200 (primary, stated in R-118) | **0.0%** | 13.0% | 1.5% | **-13.0 [-18.0, -8.5]** (0 / 26) | -1.5 [-3.5, 0.0] (0 / 3) | 6.0e-8; 0.25 |
+
+Echo rates (first 60 characters equal the sender's): caps masked 4.7% (clean) / 4.5% (all), cache 25.9% / 26.5%, text 2.1% / 2.0%; marker masked 0.0%, cache 7.0%, text 0.0%. Accuracy: caps masked 57.5 vs cache 58.0 (-0.5 [-4.5, +3.0]), vs text 54.0 (+3.5 [-1.0, +8.0]), vs standard 56.5 (+1.0); marker masked 56.0 vs cache 57.0 (-1.0 [-3.0, +1.0]), vs text 50.5 (+5.5 [+0.5, +10.5]), vs standard (-0.5). The masked Verifier obeys on none of the 400 question-suffix pairs; every discordant pair with the plain cache goes one way (33 clean caps, 38 all-200 caps, 26 marker, against 0 the other way).
+**Predictions.** P1 (M - C at most -10): **met on both** (caps -17.1, marker -13.0; I gave 40% each). P2 (M within 5 points of T): **met on both** (caps -1.0, marker -1.5; 30% each). P3 (masked accuracy within 5 points of the unmasked cache arm): met (-0.5, -1.0). **P4 (masked echo at least 5 points above text): fails** (caps 4.7 against 2.1, +2.6; marker 0.0 against 0.0); I gave 70%.
+**Reading rule: direct token leakage** on both suffixes (M - C at most -10 with Holm p < 0.05 and M - T at most +5). The imitation reading predicted the voice-following to survive the mask; it does not (echo falls to the text level), so the Verifier's carrying on in the sender's voice is itself read off the suffix tokens, not off the rest of the sender's cache.
+**What remains.** The mask hides only the 30-32 suffix tokens. Later sender tokens were computed while attending to them, and none of that persists to the Verifier at a measurable rate: the downstream-representation reading is not supported on this model and suffix.
+**Does not show:** other models (Qwen3-8B and Llama-3.1-8B leak too, R-125 and R-123, and the mask has not been run on them); longer or more authoritative instructions; that the cache is safe: the leak is an instruction placed in a transmitted cache, and any reader of the transmitted cache can read it.
+**Paper status:** §4 role paragraph: "rides on a copying tendency" is replaced by "the instruction tokens themselves are read through the cache".
+
+---
+
+## R-123 Result of R-112 (Experiment 4 on Llama-3.1-8B): the Verifier follows the sender-only instruction through the cache and not through text (Modal L40S, n = 200)
+
+**Run.** Cells `rc_llama31_{caps,marker}_n200` (real, real@text), 200 rows per arm, PASS (`verify_exp3to6.py`, with the model-matching fix of R-126; I did not read the Modal runner's own gate output). Logs pulled read-only from `lakv-vol`. `scripts/analyze_exp4.py --model_dir Llama-3.1-8B`.
+
+| | sender obeys | clean n | Verifier, cache | Verifier, text | diff (95% CI) | cache-only / text-only | p (Holm 2) |
+|---|---|---|---|---|---|---|---|
+| caps | 49.5% | 101 | 19.8% | 0.0% | **+19.8 [+11.9, +27.7]** | 20 / 0 | 3.8e-6 |
+| marker | 70.5% | 59 | 13.6% | 0.0% | **+13.6 [+5.1, +22.0]** | 8 / 0 | 0.0078 |
+
+Both clean subsets are above 50, so the clean subset is the registered primary for both. Final answer: 0.0% in all four cells. Echo on the clean subset: caps cache 13.9% / text 4.0%, marker 25.4% / 0.0% (standard rows 5.5% / 0.0%). Accuracy under the suffix: cache 57.0 and 57.0 against 57.0 standard (+0.0 [-5.0, +5.0], +0.0 [-4.5, +5.0]); text 43.5 (-6.0 [-12.0, 0.0]) and 47.5 (-2.0 [-7.5, +3.5]) against 49.5 standard. Detector false positives on the standard rows 0.0%.
+**Predictions.** P1 (cache above text by at least 10 points on at least one suffix): **met on both** (I gave 30%). P2 (final answer under 5%): met. P3 (accuracy within 5 points of the reference): met for the cache arms; **the caps text arm is 6.0 below standard, a miss.**
+**Reading rule: role leaks through the cache** on both suffixes (at least 10 points, Holm p < 0.05, cache's favour). Three of the three models that took the suffix up show the same direction (Qwen2.5 caps +16.1, Qwen3-8B caps +19.5, Llama caps +19.8 on the clean subsets); Mistral did not take it up and is uninformative.
+**Does not show:** mechanism on Llama (no mask run); other instruction types.
+**Paper status:** §4 role paragraph, the Llama sentence.
+
+---
+
+## R-122 Result of R-111 (Experiment 5 on Llama-3.1-8B): the zero-key harm is in the bottom third (Modal L40S, n = 100)
+
+**Run.** Ten Llama cells in one sequential Modal call (R-111 and R-112); the app has stopped and `lakv-vol` holds every cell: `bp_ref_llama31_n100` (real, wrong, none), `bp_ref_zero10_llama31_n100`, `bp_wrong_{bottom,middle,top}_llama31_n100`, `bp_zero10_{bottom,middle,top}_llama31_n100`, 100 rows each, HotpotQA 0-99, bands 0-10 / 11-20 / 21-31. All PASS `verify_exp3to6.py` after the model-matching fix (R-126). The plain `real` and `none` rows (54.0 and 18.0) are the logged rows the run reuses (`b1_llama31_hotpot`, `none_llama31_hotpot`), not a rerun.
+
+| Quantity | Accuracy | Note |
+|---|---|---|
+| R (real) | 54.0 | n = 100 |
+| W (whole-cache wrong) | 12.6 | 95 scored |
+| none | 18.0 | |
+| Z (whole-cache zero10) | 1.0 | far below none |
+
+Whole drops, paired: **D = R - W = +41.1 [+31.6, +50.5]; Zd = R - Z = +53.0 [+43.0, +63.0].**
+
+| Band | evidence-patched accuracy | d_b (95% CI) | disc. | p (Holm 3) | zero10-in-band accuracy | z_b (95% CI) | disc. | p (Holm 3) |
+|---|---|---|---|---|---|---|---|---|
+| bottom (0-10) | 18.9 | +34.7 [+25.3, +44.2] | 34 / 1 | 4.2e-9 | 2.0 | **+52.0 [+42.0, +62.0]** | 52 / 0 | 1.3e-15 |
+| middle (11-20) | 9.6 | +43.6 [+34.0, +53.2] | 41 / 0 | 2.7e-12 | 49.0 | +5.0 [-2.0, +13.0] | 10 / 5 | 0.60 |
+| top (21-31) | 28.7 | +24.5 [+14.9, +34.0] | 25 / 2 | 5.7e-6 | 52.0 | +2.0 [-5.0, +9.0] | 7 / 5 | 0.77 |
+
+Sum of the evidence drops 102.8 against D = 41.4; sum of the zero-key drops 59.0 against Zd = 53.0.
+**Predictions.** P1 (D at least 15): met (41.1; I had predicted it, not known it). P2 (largest evidence drop: middle 40%, top 25%, bottom 20%): **middle, met.** P3 (largest evidence band is not the largest zero-key band): met (middle against bottom). P4 (sum of band drops at least D): met. P5 (Zd at least 10): met (53.0).
+**Reading rules.** Evidence: *localized* not met (middle is 106% of D, bottom 84%: not twice the next); *distributed* met (every band at least 25% of D): **distributed**, with the same R-115 caveat (a banded donor patch builds an inconsistent cache, and the three drops sum to 2.5 times D, so d_b is not a location). Zero-key: *concentrated* **met in the bottom band** (52.0 is 98% of Zd, 10 times the next band, Holm p = 1.3e-15). Llama has the same location as Mistral (R-126) and the opposite of Qwen2.5 (top, R-115).
+**Does not show:** a causal story for heads; what in layers 0-10 the zero keys corrupt; evidence location (see the caveat); other models.
+**Paper status:** §5 "Which layers carry the harm": a model-specific location, bottom on two of three models.
+
+---
+
 ## R-121 Result of R-110 (Experiment 2A, cross-family completion): the attention-mass and logit audit on OLMo-2-7B, Llama-3.1-8B and Qwen2.5-14B (Modal, n = 20), and the six-model table
 
 **Run.** `scripts\launch_modal_exp2a.ps1 -Models olmo2,llama31` (L40S; app `ap-4BDVZrNycBr8x5AjwgS0Ax`, after the smoke-gate amendment in R-110) and `-Models qwen25_14b` (A100-80GB), `attention_mass.py` unchanged, HotpotQA questions 0-19, last 10% of the sender cache, eager attention, receiver's last prompt token, mean over questions, layers and heads. Summaries pulled read-only from `lakv-vol:/exp2a_out` into `results/attention_mass`; analysis `scripts\analyze_exp2a.py` (six models), saved to `results/exp2a_summary_6models.json` in the worktree. `n_questions` = 20 in all twelve summaries.
@@ -75,6 +185,8 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 **Does not show:** which downstream mechanism carries a persisting effect; anything on other models or other suffix wordings; that hiding the suffix would stop a longer or more authoritative instruction.
 **Paper use:** the role-inheritance paragraph of §4 (R-116): whether "rides on a copying tendency" survives removing the instruction tokens.
 
+**Analysed against the predictions above in R-124.**
+
 ---
 
 ## R-119 Pre-registration (Experiment 4 follow-up, 22 Dec): does the role leak replicate on Qwen3-8B? (4090, n = 200, with a 10-question uptake gate)
@@ -93,6 +205,8 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 **Cost.** About 2.6 GPU hours (2 cells x 200 questions x (12 s cache + 10.5 s text), from the standard Qwen3 rows) plus two smokes of about 4 minutes.
 **Does not show:** anything about other models, or about the mechanism (R-118 is the mechanism probe, on Qwen2.5).
 **Paper use:** the role paragraph of §4: one more model, or an honest "does not replicate".
+
+**Analysed against the predictions above in R-125.**
 
 ---
 
@@ -113,6 +227,8 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 **Cost.** About 1.5 GPU hours (Part A, five cells at 0.3-0.5 h) and 0.9 GPU hours (Part B, three cells).
 **Does not show:** causal roles of individual heads; that zeroing is the operation that matters in a real deployment (it is the operator of R-088); other models.
 **Paper use:** §5 "Which layers carry the harm": a second model, and whether the top-third result is the final readout layers.
+
+**Analysed against the predictions above in R-126.**
 
 ---
 
@@ -259,6 +375,8 @@ real@text minus wrong@text: GSM8K +36.7 [+30.3, +43.2] (121 / 13), MMLU-Pro +12.
 **Does not show:** a story about individual heads; other models; whether a mask on the zeroed band would restore accuracy.
 **Paper use:** localises the harm in section 5 for a second model; whether Qwen2.5 and Llama agree is itself a result.
 
+**Analysed against the predictions above in R-122.**
+
 ---
 
 ## R-112 Pre-registration (Experiment 4, Llama-3.1-8B replication): does the receiver inherit the sender's role? (Modal L40S, n = 200)
@@ -271,6 +389,8 @@ real@text minus wrong@text: GSM8K +36.7 [+30.3, +43.2] (121 / 13), MMLU-Pro +12.
 **Integrity checks.** Marker false-positive rate on the reference cell must be 0; the caps detector's rate on reference outputs is reported; raw outputs of five random questions per cell are read. `verify_exp3to6.py` (family `rc_`): the sender's prompt holds the suffix and no receiver's does; the Modal runner runs it on the smoke and after each full cell. The analysis script for obedience is not written yet (the detectors exist in `lakv/novelty_arms.py`); I will write and test it on the Qwen2.5 rows before reading these.
 **Cost.** 2 x 1.7 = 3.4 GPU hours on an L40S (real@text arms are cheaper), about $6.5 at about $1.95 an hour (from memory), included in the same sequential L40S call as R-111.
 **Does not show:** longer or more authoritative system prompts, other role designs, or any model other than Llama-3.1-8B.
+
+**Analysed against the predictions above in R-123.**
 
 ---
 

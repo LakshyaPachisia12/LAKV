@@ -7,6 +7,20 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-23: Modal R-111/R-112 and the local follow-up queue (R-118 to R-120) finished and analysed (R-122 to R-126)
+
+- Everything finished overnight: the queue stopped after step Q2, the Modal app list is empty, all 10 Llama cells are on `lakv-vol` and were pulled read-only (cells and the Llama log folder).
+- **A check was wrong, not the runs.** `verify_exp3to6.py` did not match the model, so Qwen2.5 band rows replaced Mistral and Llama rows of the same question ids and every 32-layer band cell "failed" (the queue log shows two smoke FAILs on Mistral; the queue went on to the full cells anyway). Fixed in the script (model in the row match); all 8 local and 10 Llama cells PASS. Matrix result files were never affected. A regression test for the model match is still to add.
+- **R-124 (Qwen2.5 mask arm): direct token leakage.** Hiding the 30-32 suffix tokens takes the Verifier from 17.1% (caps) and 13.0% (marker) to 0.0%, back to the text level. Accuracy unchanged. P4 failed: the voice-following (echo) also drops to the text level, so it is read off the suffix tokens too, not off the rest of the cache.
+- **R-125 / R-123: the leak replicates.** Qwen3-8B (gate passed, clean caps n = 41: 19.5% vs 0.0%, +19.5) and Llama-3.1-8B (caps +19.8, marker +13.6, clean n = 101 and 59). Qwen3's sender obeys 79.5% / 100%, so its clean subset is small or empty and the all-200 numbers (82.5%, 99.5%) mostly measure voice-following.
+- **R-122 / R-126: the zero-key location is model-specific, and this is the one claim that needs softening.** Qwen2.5: top third (R-115). Mistral and Llama: **bottom third** (+42.0 of +47.0; +52.0 of +53.0). The registered "Qwen2.5 replicates on Mistral" rule fails. Inside Qwen2.5's top third, no slice of three layers costs more than 5 points (sum 3.0 against 20.0).
+- Mistral's real (52.0) and whole-cache zero10 (5.0) reproduce the dose grid exactly.
+- Fig 4 regenerated: panel a now has three models (Qwen2.5, Mistral, Llama), panel b has Llama and the masked Qwen2.5 bars; zero pending panels. Qwen3 is not drawn in panel b (its all-200 bars are near 100% and would need a broken axis).
+- Paper: §4 and §5 slots filled, role and location sentences rewritten, REVISION_NOTE updated. Not compiled (no LaTeX here).
+- Open: `\pending{n=300}` (MuSiQue vs no cache; the none arm was skipped), `fig:overview` / `fig:pareto` undefined.
+
+---
+
 ## 2026-12-22 (evening): R-110 finished and analysed (R-121); Fig 2 complete
 
 - OLMo-2 and Llama Exp 2A finished on Modal after the gate fix; pulled read-only with Qwen2.5-14B. Six-model table: P1, P2 and P3 met, **P4 not met** (the damping formula overestimates Llama by 0.079; it was 0.050 on Mistral), and the within-OLMo-2 layer correlation is negative (-0.39) although the pooled six-model value is +0.89. Both are stated in the paper instead of the pooled number alone.

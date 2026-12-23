@@ -77,10 +77,23 @@ channels, so the pre-registered subset is empty; on all 200 the Verifier writes 
 1.5\% through text ($+11.5$ [$+6.5$, $+16.5$], 26 vs 3; not pre-registered). The final answer follows the suffix on at most
 1\% of questions and accuracy stays within 5 points of the standard cell in all eight cells, so the effect stays in the
 first reader. Reading raw outputs, the cache's Verifier tends to carry on in the sender's voice: its first 60 characters equal
-the sender's on 11.0\% of questions without any suffix through the cache against 2.0\% through text (26.5\% under caps),
-so the suffix rides on a copying tendency of the cache channel; we do not claim the receiver obeys the system prompt as such.
-On Mistral-7B nothing is followed (its sender follows caps 0\% and the marker 9\% of the time), which says nothing about
-its cache. The Llama-3.1-8B replication (registered, same design) is \pending{R-112, not yet run}.
+the sender's on 11.0\% of questions without any suffix through the cache against 2.0\% through text (26.5\% under caps).
+To ask whether the Verifier reads the instruction tokens themselves, we hid the sender's 30--32 suffix tokens from
+attention at both receiving hops (Qwen2.5-7B, $n=200$, same questions). The Verifier then follows the suffix on 0.0\% of
+questions under caps and 0.0\% under the marker, the text level ($-17.1$ [$-22.3$, $-11.9$] against the plain cache on the
+193 clean caps questions, 0 vs 33 questions; $-13.0$ [$-18.0$, $-8.5$] on all 200 for the marker, 0 vs 26), accuracy is
+unchanged (57.5 against 58.0 and 56.0 against 57.0), and the sender-voice openings fall to the text level as well (4.7\%
+under caps against 2.1\% through text). The instruction is read from its own tokens in the relayed cache; we found no
+measurable residue of it in the representations computed after them. The leak replicates on two more models: on Llama-3.1-8B
+the Verifier follows caps on 19.8\% of the 101 clean questions through the cache and 0.0\% through text ($+19.8$ [$+11.9$,
+$+27.7$], 20 vs 0, Holm $p=4\times10^{-6}$) and the marker on 13.6\% against 0.0\% (59 clean questions, $+13.6$ [$+5.1$, $+22.0$],
+8 vs 0, $p=0.008$); on Qwen3-8B, whose sender obeys the suffix on 79.5\% (caps) and 100\% (marker) of questions, the
+Verifier follows caps on 19.5\% of the 41 clean questions through the cache and 0.0\% through text ($+19.5$ [$+7.3$, $+31.7$],
+8 vs 0, $p=0.008$), and on 82.5\% and 99.5\% of all questions for caps and the marker, numbers that mostly measure voice-following
+since the sender obeys too. The final answer follows the suffix on at most 1.0\% of questions in all three models. On Mistral-7B nothing is followed (its sender follows caps 0\% and the marker 9\% of the
+time), which says nothing about its cache. We do not claim the receiver obeys a system prompt as such: the hidden-token arm
+shows that what crosses is the instruction's tokens in the transmitted cache, readable by any later agent that attends to
+them, and it was run on one model.
 
 \paragraph{Robustness.} With a 512-token budget instead of 128, Mistral's and Qwen3-8B's cache--text comparisons are
 unchanged (Appendix~\ref{app:budget}). With Qwen3-8B's thinking mode on, the real cache's gain over no cache is

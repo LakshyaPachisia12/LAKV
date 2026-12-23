@@ -117,12 +117,19 @@ zero-filled the last 10\% in one third only, leaving the other two thirds real. 
 (57.0 to 17.0). The bottom third loses $0.0$ [$-7.0$, $+7.0$], the middle third $+2.0$ [$-4.0$, $+8.0$] and the top third
 $+20.0$ [$+11.0$, $+29.0$] (22 vs 2 questions, Holm $p=10^{-4}$): half of the harm sits in the top third and none in the
 other two. Our pre-registered 60\% bar for ``localised'' is not met (20.0 of 40.0), so this is a description, not a rule
-result. The same split applied to \emph{evidence}, swapping one third of the layers for a length-matched donor's, cannot be
-read as a location: the bottom, middle and top swaps lose 17.0, 27.7 and 50.5 points against 34.4 for swapping the whole
+result. \textbf{The location is not shared by the other models.} On Mistral-7B (32 layers, thirds 0--10, 11--20, 21--31) the
+whole cache loses 47.0 points (52.0 to 5.0) and the bottom third alone loses $+42.0$ [$+32.0$, $+52.0$] (44 vs 2, Holm
+$p=9\times10^{-11}$), the middle third $+6.0$ [$-2.0$, $+14.0$] and the top third $-1.0$ [$-3.0$, $0.0$]; on Llama-3.1-8B the
+whole cache loses 53.0 (54.0 to 1.0) and the bottom third $+52.0$ [$+42.0$, $+62.0$] (52 vs 0, $p=10^{-15}$), the middle $+5.0$
+and the top $+2.0$. Both meet the pre-registered ``concentrated'' rule, in the bottom third, so the Qwen2.5 finding does
+not replicate. The harm sits in the top third of one model and the bottom third of two, and we have no mechanism for the
+difference. Inside Qwen2.5's top third, zeroing three consecutive layers costs $-3.0$, $+1.0$ and $+5.0$ points (layers
+19--21, 22--24, 25--27, none significant): the top third's 20 points are not in one slice of it. The same split applied to \emph{evidence}, swapping one third of the layers for a length-matched donor's, cannot be
+read as a location: on Qwen2.5 the bottom, middle and top swaps lose 17.0, 27.7 and 50.5 points against 34.4 for swapping the whole
 cache, and the top-third swap scores 5.4\%, below no relay (22.0\%). The receiver then sees real lower layers beneath another
 question's upper layers, an inconsistent cache, so those drops measure how much the receiver depends on the layers agreeing,
-not where the evidence lives. (By the pre-registered rule the evidence harm is ``distributed''; we do not lean on it.) The
-Llama-3.1-8B replication is \pending{R-111, not yet run}.
+not where the evidence lives. Llama-3.1-8B gives the same picture (swaps lose 34.7, 43.6 and 24.5 against 41.1 for the whole cache;
+by the pre-registered rule the evidence harm is ``distributed'' on both models); we do not lean on it.
 
 \begin{table}[t]
 \centering\small
@@ -173,9 +180,11 @@ dashed boxes are models whose attention-mass run has not finished.}
 \centering
 \includegraphics[width=\textwidth]{figures/fig4_mechanism.pdf}
 \caption{Two mechanism measurements (95\% intervals). (a) Accuracy lost when 10\% of every relayed cache is zero-filled in
-one third of the layers only, against the whole cache (Qwen2.5-7B, HotpotQA, $n=100$, paired bootstrap). (b) The
-Verifier follows a system-prompt suffix that only the sender received (\emph{caps}: answer in capitals; \emph{marker}: begin with
-\texttt{ZQX-7}), through the cache versus through text ($n=200$; hatched: all 200 questions, because the sender also obeys
-the marker on every question). Dashed boxes: the Llama-3.1-8B runs, not yet finished.}
+one third of the layers only, against the whole cache (HotpotQA, $n=100$, paired bootstrap). The harm is in the top third on
+Qwen2.5-7B and in the bottom third on Mistral-7B and Llama-3.1-8B. (b) The Verifier follows a system-prompt suffix that only the
+sender received (\emph{caps}: answer in capitals; \emph{marker}: begin with \texttt{ZQX-7}), through the cache versus through
+text ($n=200$; clean questions where the sender does not obey; hatched: all 200 questions, because the sender also obeys the
+marker on every question). Green: Qwen2.5-7B with the sender's suffix tokens hidden from attention at the receiving hops.
+Mistral-7B did not take the suffix up. Qwen3-8B (not drawn: its bars reach 82--99\% of all questions) is in the text.}
 \label{fig:mechanism}
 \end{figure*}
