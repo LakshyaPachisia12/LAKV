@@ -94,3 +94,12 @@ def test_full_text_cell_checks_the_receivers_stream():
     drift = dict(good, b1_relay={"1": {"cache_len": 31, "text_len": 29}})              # the decode/encode round trip changed it
     assert v.check_rows(cell, "real@text", [drift])
     assert v.check_rows(cell, "real@text", [row(0, cache=(0, 0))])                      # no b1_relay record at all
+
+
+def test_none_arm_receivers_hold_no_cache():
+    cell = {"id": "n", "overrides": {"depth": 2}}
+    dropped = [{"agent_idx": 1, "mode": "dropped"}, {"agent_idx": 2, "mode": "dropped"}]
+    assert v.check_rows(cell, "none", [row(0, cache=(0, 0), audit=dropped)]) == []
+    assert v.check_rows(cell, "none", [row(0, cache=(30, 40), audit=dropped)])      # a cache was relayed
+    assert v.check_rows(cell, "none", [row(0, cache=(0, 0))])                        # no dropped entries
+    assert v.check_rows(cell, "real", [row(0, cache=(30, 40))]) == []                # the check is for the none arm only

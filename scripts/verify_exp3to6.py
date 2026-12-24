@@ -49,6 +49,13 @@ def check_rows(cell: dict, arm: str, rows: list) -> list:
         if len(agents) != n_hops + 1:
             problems.append(f"q{q}: {len(agents)} agents, want {n_hops + 1}")
             continue
+        if arm == "none":
+            # the no-cache arm (R-128): every receiver starts from nothing, and the audit says the cache was dropped
+            if any(x["relayed_cache_len"] != 0 for x in agents[1:]):
+                problems.append(f"q{q}: arm none but a receiver holds a relayed cache {[x['relayed_cache_len'] for x in agents[1:]]}")
+            dropped = [e for e in r.get("audit_logs", []) if e.get("mode") == "dropped"]
+            if [e.get("agent_idx") for e in dropped] != list(range(1, n_hops + 1)):
+                problems.append(f"q{q}: arm none, dropped entries at {[e.get('agent_idx') for e in dropped]}, want agents 1..{n_hops}")
         if "sender_tokens" in ov:
             cap = ov["sender_tokens"]
             if agents[0]["gen_tokens"] > cap:

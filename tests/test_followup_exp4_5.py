@@ -421,3 +421,20 @@ def test_rows_for_does_not_mix_models_that_share_a_config_name(tmp_path):
             "overrides": {"band": "top", "band_op": "zero10"}}
     assert [r["layers"] for r in v.rows_for(cell, "real", tmp_path)] == [[21, 22]]
     assert [r["layers"] for r in v.rows_for(dict(cell, model="qwen25"), "real", tmp_path)] == [[19, 20]]
+
+
+def test_last_two_cells_are_defined_and_plan():
+    """R-127 (Llama mask arm, Modal) and R-128 (MuSiQue no-cache arm, 4090)."""
+    cells = {c["id"]: c for c in yaml.safe_load((ROOT / "configs" / "matrix.yaml").read_text(encoding="utf-8"))["cells"]}
+    for kind in ("caps", "marker"):
+        c = cells[f"rc_llama31_{kind}_masksys_n200"]
+        assert c["model"] == "llama31" and c["arms"] == ["real"] and c["n"] == 200 and c["dataset"] == "hotpotqa"
+        assert c["overrides"] == {"sender_system": kind, "mask_sender_sys": True}
+        ref = cells[f"rc_llama31_{kind}_n200"]                       # same settings as the plain Llama cell it is compared with
+        assert ref["overrides"] == {"sender_system": kind} and ref["n"] == c["n"] and ref["model"] == c["model"]
+    m = cells["sd_none_qwen25_musique_h2_n200"]
+    r = cells["sd_qwen25_musique_h2_n200"]                           # R-117's H = 2 cell: the none arm must share its questions and settings
+    assert m["arms"] == ["none"] and m["n"] == r["n"] == 200 and m["dataset"] == r["dataset"] == "musique"
+    assert m["model"] == r["model"] and m["overrides"] == r["overrides"] == {"depth": 2}
+    llama = params(model="meta-llama/Llama-3.1-8B-Instruct", max_new_tokens=512, sender_system="caps", mask_sender_sys=True)
+    assert dict(make_plan(llama).pipe_overrides)                      # a Llama masked plan builds
