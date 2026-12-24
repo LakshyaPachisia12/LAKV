@@ -8,7 +8,7 @@ appended after the relayed tokens, at the positions that follow them, and it att
 the next agent instead receives the previous agent's output as text and must encode it itself (prefill). All agents in a
 pipeline are the same model, so a relayed cache is one the receiver could in principle have computed.
 
-\paragraph{Topologies.} We study three (Figure~\ref{fig:overview}).
+\paragraph{Topologies.} We study three.
 \textbf{Chain:} a Reasoner reads the question and its passages, a Verifier checks the Reasoner's work and a Finalizer
 writes the answer; each receives the whole cache of the agents before it.
 \textbf{Fan-in:} two children each read half of the passages (assigned round-robin) and an aggregator receives both

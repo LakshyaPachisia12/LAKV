@@ -21,6 +21,44 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-128 Pre-registration (24 Dec): does the cache beat no cache on MuSiQue? The H = 2 no-cache arm for R-117 (Qwen2.5-7B, 4090, n = 200)
+
+**Status: pre-registered 2026-12-24, before any run.** Branch `exp/novelty-wave`, commit `744a538`. Cell `sd_none_qwen25_musique_h2_n200` (arm `none`, override `depth: 2`), launcher `scripts\run_r128_musique_none.ps1`. Gate: `scripts\verify_exp3to6.py` now also checks, for every `none` row, that both receivers start from an empty relayed cache and that the audit log has a `dropped` entry at agents 1 and 2 (new test `test_none_arm_receivers_hold_no_cache`). CPU: `tests/test_followup_exp4_5.py::test_last_two_cells_are_defined_and_plan` pins that the cell has the same model, dataset, questions (0-199), `depth: 2` and frozen settings (v2_neutral_c, 448 tokens) as `sd_qwen25_musique_h2_n200`; dry run prints the same params apart from `arm: none`.
+
+**Why.** R-117 ran real (23.5%) and real@text (19.5%) at H = 2 on MuSiQue but no `none` arm, so "the cache helps at all on MuSiQue" is not established. Section 4 carries a `\pending` slot for exactly this sentence. The slot said n = 300; R-117 used **n = 200** (questions 0-199), so the slot now says n = 200, H = 2 and the comparison is against R-117's H = 2 cell.
+**Design.** One arm, `none`: the Verifier and Finalizer receive no relayed cache and, as in every `none` arm of this project, no passages; only the question and their own prompt. 200 questions, 4090, about 1 GPU hour. Reference rows: the existing `sd_qwen25_musique_h2_n200` real and real@text rows, same questions.
+**Primary comparison (one test).** real - none, exact McNemar, 95% bootstrap CI (10,000 resamples, seed 0). Secondary (Holm over the two): real@text - none.
+**Predictions.**
+- P1. real - none is at least 5 points with McNemar p < 0.05: 85%.
+- P2. none accuracy is under 12%: 70% (MuSiQue's multi-hop questions need the passages, and the receivers get none; this is a guess from the benchmark, not from a measurement of this model).
+- P3. real@text - none is positive with p < 0.05: 70%.
+**Reading rules.** *Cache helps on MuSiQue:* P1 as stated. *Not established:* real - none below 5 points or CI including 0; the paper sentence is then replaced by "on MuSiQue we could not show that the cache beats no cache at n = 200", with the numbers. *Floor:* if none is within 3 points of real, MuSiQue is read as a floor for this model at this budget and the sentence is dropped, not softened.
+**Integrity checks.** `verify_exp3to6.py` on the cell (200 rows, 3 agents, empty receiver caches, dropped entries); no question skipped; the `none` rows of the other datasets are not mixed in (dataset is part of the row match); I read five random raw outputs before interpreting.
+**Does not show:** other models or depths on MuSiQue (R-117's H = 3, 4 have no none arm and do not get one: the none arm does not depend on depth in any way that matters for this sentence; the receivers hold nothing at any H); anything about the KIVI arms.
+**Paper use:** the one remaining `\pending` in section 4's robustness paragraph.
+
+---
+
+## R-127 Pre-registration (24 Dec): is the Llama-3.1-8B role leak the sender's suffix tokens? Hiding the suffix from attention (Llama-3.1-8B, Modal L40S, n = 200)
+
+**Status: pre-registered 2026-12-24, before any run.** Branch `exp/novelty-wave`, commit `744a538`. Cells `rc_llama31_{caps,marker}_masksys_n200` (arm `real`, overrides `sender_system` plus `mask_sender_sys: true`), same code path as R-118 (`PipelineConfig.mask_region = "sender_suffix"`, `lakv/regions.py::sender_suffix_span`). Analysis `scripts/analyze_exp4.py --model_dir Llama-3.1-8B` (the masked section, unchanged since R-124). Launch: `scripts\launch_modal_smoke_then_full.ps1` (10-question smoke through `modal_runner.check_smoke` and `verify_exp3to6.py --smoke`, then the full cells detached). Both cells are L40S (`modal_runner.group_by_gpu` checked), and `rc_` cells are gated by `verify_command`.
+**Why.** R-124 showed on Qwen2.5 that hiding the 30-32 suffix tokens removes the leak (marker 13.0% to 0.0%, caps 17.1% to 0.0%). R-123 found the same leak on Llama (caps +19.8, marker +13.6 on the clean subsets) but the mechanism was run on one model only, and R-125 on Qwen3-8B does not have a mask arm either. This run tests whether the token reading holds on a second family with a different template and tokenizer. Qwen3-8B is not run (the clean subset is 41 and the sender follows the marker on 100%), nor are layer sub-bands: the paper keeps those as stated limitations.
+**Design.** As R-118: HotpotQA questions 0-199, frozen Llama settings (v2_neutral_c, 512 tokens), cache relay, arm `real` only; at both receiving hops the whole tokens of the sender's system-prompt suffix are masked in the attention mask (position ids unchanged); the sender's own pass is unchanged; the text reference is the existing `rc_llama31_*_n200` text arm and the plain cache reference is its cache arm (R-123). **Tokenizer check done on CPU:** the Llama-3.1 tokenizer is gated on this machine, so I ran `sender_suffix_span` with the ungated byte-identical mirror `NousResearch/Meta-Llama-3.1-8B-Instruct` and the real chat template: caps 30 tokens (positions 11-41), marker 32 tokens (11-43) on a toy prompt, both inside the verifier's 15-80 range. The Modal smoke is the check against the real checkpoint's tokenizer; a span error would stop the run at the smoke, before any full cell.
+**Subsets.** *Clean:* the sender follows the suffix in none of the arms (cache, text, masked). R-123 gives clean n = 101 (caps) and 59 (marker), both above 50, so **clean is primary for both suffixes** (stated now; all-200 is reported alongside). The masked sender is the same computation as the plain cache sender, so the masked arm should not change the clean set; if it does (greedy decoding on the Modal GPU is not guaranteed bit-identical to the earlier Modal run) the clean set is recomputed over all three arms and both versions are reported.
+**Primary family.** M - C and M - T at the Verifier (agent 1), caps and marker: four tests, exact McNemar, 95% bootstrap CI, Holm over the four.
+**Predictions.** (The priors come from Qwen2.5's R-124; Llama's tokenizer and template differ, which is why this is a test and not a formality.)
+- P1. M - C at most -10 on caps: 70%; on marker: 65%.
+- P2. M within 5 points of T (text is 0.0% on both): caps 60%, marker 60%.
+- P3. Masked accuracy within 5 points of the plain cache arm (57.0% on both suffixes): 85% per suffix.
+- P4. Masked echo at least 5 points above the text arm's: 35% (it failed on Qwen2.5, where the echo fell to the text level).
+**Reading rules (per suffix, as R-118).** *Direct token leakage:* M - C <= -10 with Holm p < 0.05 and M - T <= +5. *Downstream entanglement or imitation persists:* M - C >= -5 and M - T >= +10 with Holm p < 0.05. *Partial:* M - C between -10 and -5, or M - T between +5 and +10. *Anything else:* inconclusive. *Mask is not free:* masked accuracy more than 5 points from the plain cache arm qualifies the leakage reading.
+**Integrity checks (fixed now).** `verify_exp3to6.py` on both cells: the sender prompt holds the suffix, both receiving hops log a `region` entry `sender_suffix` with one range of 15-80 tokens and `mask_n_hidden` equal to its length, no other region entries. Sender (agent 0) outputs compared with R-123's cache-arm sender outputs question by question (reported, not a gate). Five random questions per suffix read raw before interpreting. Detector false-positive rate on the standard rows stays the 0.0% of R-123.
+**Cost.** About 0.8 L40S hours per cell (est_hours 0.8, one arm, 200 questions), 1.6 hours plus model load and the smoke: roughly $3-4 of the $100 cap. No further Llama or Modal runs are planned after this one (experiments are frozen once R-127 and R-128 land).
+**Does not show:** a mask on Qwen3-8B; sub-layer or sub-band localisation of the leak; longer or more authoritative instructions; that Mistral's cache cannot carry a role (it did not take the suffix up).
+**Paper use:** the one remaining place in section 4's role paragraph that says the hidden-token arm "was run on one model".
+
+---
+
 ## R-126 Result of R-120 (Experiment 5 follow-ups): the zero-key harm is in the bottom third on Mistral-7B, not the top third as on Qwen2.5, and no third of Qwen2.5's top third carries it alone (4090, n = 100)
 
 **Run.** Queue steps B and S of `scripts/run_exp4_5_followup.ps1`, 22 Dec. Cells `bp_ref_mistral_n100`, `bp_ref_zero10_mistral_n100`, `bp_zero10_{bottom,middle,top}_mistral_n100`, `bp_zero10_top_{a,b,c}_qwen25_n100`, HotpotQA 0-99, 100 rows each. All eight band cells PASS `verify_exp3to6.py` (both hops carry `band_zero10` with exactly the layers of the band for the model's depth: Mistral 0-10 / 11-20 / 21-31; Qwen2.5 sub-bands 19-21 / 22-24 / 25-27).

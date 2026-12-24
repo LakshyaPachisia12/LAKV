@@ -38,7 +38,7 @@ through text). Real beats wrong by about 12--47 points through either channel (a
 MMLU-Pro, where a wrong donor's answer options differ from the question's), and by nearly the same amount in both (the two
 channels' gaps differ by at most 2.7 points). On the tuned settings the receiver gives the same
 final answer in about 96\% of questions, while re-reading 13--22$\times$ fewer tokens
-(Figure~\ref{fig:pareto}): with the cache, the receiver's prefill is its own prompt (177--228 tokens); with the same
+(timing in Appendix~\ref{app:timing}): with the cache, the receiver's prefill is its own prompt (177--228 tokens); with the same
 content as text it is the whole stream (3{,}043--3{,}963 tokens). The equivalence margin was fixed after the first
 four cells had run; the seven cells run after it (Mistral and Qwen3-8B on 2Wiki, Llama-3.1-8B, Qwen2.5-14B, Mistral-7B on GSM8K, and Llama-3.1-8B on
 GSM8K and MMLU-Pro, the last two registered before the run) are the confirmatory test, and all seven pass.
@@ -98,7 +98,7 @@ them, and it was run on one model.
 \paragraph{Robustness.} With a 512-token budget instead of 128, Mistral's and Qwen3-8B's cache--text comparisons are
 unchanged (Appendix~\ref{app:budget}). With Qwen3-8B's thinking mode on, the real cache's gain over no cache is
 39 points (67\% vs 28\%, $n=100$), against 44 points with thinking off on the same questions. On MuSiQue, a harder
-benchmark, the cache still beats no cache (\pending{n=300}).
+benchmark, the cache still beats no cache (\pending{n=200, H=2}).
 
 \begin{table*}[t]
 \centering\small
