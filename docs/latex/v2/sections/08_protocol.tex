@@ -13,13 +13,62 @@ repaired at the softmax, by masking or by re-positioning, with no recomputation.
 error: attention can find it, but what it reads there was computed in another context, and only the missing context
 (64\% $=$ text) or text repairs it.
 
-This gives three training-free rules for relaying caches between agents:
+A fourth failure is in neither term. The receiver reads exactly what it was sent, and what it was sent includes tokens the
+sender wrote for itself: a sender-only system-prompt suffix is followed by the next reader through the cache and not
+through text (\S\ref{sec:relay}), and hiding those tokens from attention removes it.
+
+This gives four training-free rules for relaying caches between agents:
 \begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
   \item \textbf{Absent is not zero.} Mask every slot or layer that is not sent; never fill it. Audit relays against a
         masked (or dropped) control, not a zeroed one.
   \item \textbf{Align the ends.} When several caches arrive, re-position them so that they end at the same position;
         how far that is from the receiver matters little, but a block that ends earlier than another is under-read.
+        This is complete for two children; beyond two, re-encode the children's conclusions or relay text.
   \item \textbf{Send context or send text.} A span relayed without the context it was computed in should carry that
         context, or, if it is short, be relayed as text.
+  \item \textbf{A relayed cache is not private.} Every token in it can be read by every later agent. Hide
+        sender-only instructions from attention at the receiver, or relay text.
 \end{enumerate}
-\pending{Table: naive relay vs these rules vs text, per topology.}
+Table~\ref{tab:rules} applies each rule where it was tested.
+
+% Every cell traces to RESULTS_LOG (docs/reassessment). Exact match (%) on HotpotQA with Qwen2.5-7B-Instruct unless stated.
+%  Chain row: zero-filled and masked = the last 10% of every relayed cache, questions 0-99, R-030 (17, 55; intact 57, none 18.3);
+%    text = content-matched text relay, questions 0-299, R-011 (56.3; its cache arm is 56.7 on those questions). Different question
+%    sets, so the text column is a reference level, not a paired comparison with the first two.
+%  Fan-in rows: concat, right-aligned and text_ids (the same token stream read jointly as text) from R-087 (K=2: n=300, 35.3 / 48.7
+%    / 50.3; K=4: n=400, 21.0 / 29.5 / 40.2). Conclusions-only text, the paper's usual text arm, is 48.7 (K=2) and 47.8 (K=4), same
+%    table. The K=2 right-aligned fix is R-016/R-087; K=4 re-encoding (44.3 against right-aligned 27.0 on 300 further questions)
+%    is R-085 and is in the text of \S\ref{sec:fanin}, not in this table.
+%  Delegation row: answer-only cache 47.0, with the sub-agent's context 64.0 (R-026, n=100), labelled-text arm 64.0 (R-020); bare
+%    text 61.0 (R-026). None 21.0 (R-020).
+%  Role rows: Verifier follows the sender-only suffix (%), then exact match in brackets. Qwen2.5 caps: clean n=193, plain cache 17.1
+%    [58.0], text 1.0 [54.0] (R-116), suffix masked 0.0 [57.5] (R-124). Qwen2.5 marker: all 200, 13.0 [57.0], 1.5 [50.5],
+%    masked 0.0 [56.0] (R-116, R-124). Llama-3.1-8B caps: clean n=101, cache 19.8 [57.0], text 0.0 [43.5] (R-123); masked = R-127,
+%    pending. Marker on Llama (clean n=59: cache 13.6 [57.0], text 0.0 [47.5], R-123) likewise.
+\begin{table*}[t]
+\centering\small
+\begin{tabular}{@{}llcccl@{}}
+\toprule
+Topology (setting) & Rule & Naive relay & Rule applied & Text & Reading \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{Exact match (\%), higher is better}} \\
+Chain (last 10\% of the cache damaged) & 1 & 17.0 zero-filled & 55.0 masked & 56.3$^a$ & masking restores the cache \\
+Fan-in, $K=2$ children & 2 & 35.3 concatenated & 48.7 right-aligned & 50.3$^b$ & complete: not distinguishable from text \\
+Fan-in, $K=4$ children & 2 & 21.0 concatenated & 29.5 right-aligned & 40.2$^b$ & not enough: 10.7 points short of text \\
+Delegation (answer returned) & 3 & 47.0 answer only & 64.0 with context & 64.0$^c$ & context restores text level \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{Sender-only suffix followed by the Verifier (\%), lower is better; exact match in brackets}} \\
+Role, Qwen2.5-7B, caps (clean $n=193$) & 4 & 17.1 [58.0] plain cache & 0.0 [57.5] suffix masked & 1.0 [54.0] & the suffix tokens are the channel \\
+Role, Qwen2.5-7B, marker (all 200) & 4 & 13.0 [57.0] plain cache & 0.0 [56.0] suffix masked & 1.5 [50.5] & the same \\
+Role, Llama-3.1-8B, caps (clean $n=101$) & 4 & 19.8 [57.0] plain cache & \pending{R-127} & 0.0 [43.5] & \pending{R-127} \\
+Role, Llama-3.1-8B, marker (clean $n=59$) & 4 & 13.6 [57.0] plain cache & \pending{R-127} & 0.0 [47.5] & \pending{R-127} \\
+\bottomrule
+\end{tabular}
+\caption{The four rules where each was tested (Qwen2.5-7B-Instruct, HotpotQA, greedy decoding; each row is one comparison, with
+its own questions and $n$: chain 100, fan-in 300 and 400, delegation 100). Text is the content-matched control of the row's
+topology. $^a$Content-matched text relay, 300 other questions (its cache arm scores 56.7 there, 57.0 on the 100 questions of the
+first two columns). $^b$The same token stream read jointly as ordinary input; the children's conclusions as text score 48.7
+and 47.8. $^c$Text with the same labelling as the cache arm; unlabelled text scores 61.0. Sources: RESULTS_LOG R-030, R-011,
+R-087, R-020, R-026, R-116, R-123, R-124.}
+\label{tab:rules}
+\end{table*}

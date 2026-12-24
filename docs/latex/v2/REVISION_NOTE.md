@@ -129,3 +129,5 @@ All of these are in the paper source; the numbers are from the logs named in bra
 
 - `verify_exp3to6.py` did not match the model, so Qwen2.5 band rows replaced Mistral and Llama rows of the same question ids and every 32-layer band cell reported problems. Fixed; all 8 local and 10 Llama cells PASS. The result files were never affected.
 - Mistral's real and whole-cache zero10 (52.0, 5.0) reproduce the earlier dose grid to the digit.
+
+**24 December:** section 8 now has four rules (the fourth: a relayed cache is not private; hide sender-only instructions) and Table `tab:rules` (one row per topology: chain, fan-in K=2 and K=4, delegation, role on Qwen2.5 and Llama). Every cell is traced to its R-entry in the comment above the table. The Llama masked cells wait for R-127 (`\pending{R-127}` x 4). The chain row's text column is a different question set from its first two columns (stated in the caption).

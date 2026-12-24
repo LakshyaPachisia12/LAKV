@@ -12,5 +12,5 @@ cache. Masking is the exact fix. In fan-in, the
 aggregator under-reads whichever child's cache ends earlier, regardless of distance to the query, and reports the
 information as missing; aligning the children's ends recovers 13 points without recomputation, while aligning their
 starts does not. In delegation, an answer relayed without its context is misread (17 points below text), and relaying
-that context closes the gap. We distil these into three training-free rules for
+that context closes the gap. We distil these into four training-free rules for
 reliable KV relay.
