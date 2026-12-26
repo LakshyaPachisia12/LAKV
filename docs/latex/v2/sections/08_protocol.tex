@@ -15,7 +15,8 @@ error: attention can find it, but what it reads there was computed in another co
 
 A fourth failure is in neither term. The receiver reads exactly what it was sent, and what it was sent includes tokens the
 sender wrote for itself: a sender-only system-prompt suffix is followed by the next reader through the cache and not
-through text (\S\ref{sec:relay}), and hiding those tokens from attention removes it.
+through text (\S\ref{sec:relay}), and hiding those tokens from attention removes it on Qwen2.5-7B and for one of two
+suffixes on Llama-3.1-8B, and halves it for the other.
 
 This gives four training-free rules for relaying caches between agents:
 \begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
@@ -27,7 +28,8 @@ This gives four training-free rules for relaying caches between agents:
   \item \textbf{Send context or send text.} A span relayed without the context it was computed in should carry that
         context, or, if it is short, be relayed as text.
   \item \textbf{A relayed cache is not private.} Every token in it can be read by every later agent. Hide
-        sender-only instructions from attention at the receiver, or relay text.
+        sender-only instructions from attention at the receiver, which removed the leak in three of four settings
+        and halved it in the fourth, or relay text, which left at most 1.5\% in all four.
 \end{enumerate}
 Table~\ref{tab:rules} applies each rule where it was tested.
 
@@ -43,8 +45,10 @@ Table~\ref{tab:rules} applies each rule where it was tested.
 %    text 61.0 (R-026). None 21.0 (R-020).
 %  Role rows: Verifier follows the sender-only suffix (%), then exact match in brackets. Qwen2.5 caps: clean n=193, plain cache 17.1
 %    [58.0], text 1.0 [54.0] (R-116), suffix masked 0.0 [57.5] (R-124). Qwen2.5 marker: all 200, 13.0 [57.0], 1.5 [50.5],
-%    masked 0.0 [56.0] (R-116, R-124). Llama-3.1-8B caps: clean n=101, cache 19.8 [57.0], text 0.0 [43.5] (R-123); masked = R-127,
-%    pending. Marker on Llama (clean n=59: cache 13.6 [57.0], text 0.0 [47.5], R-123) likewise.
+%    masked 0.0 [56.0] (R-116, R-124). Llama-3.1-8B caps: clean n=101, cache 19.8 [57.0], text 0.0 [43.5] (R-123); masked 9.9 [54.5]
+%    (R-129: M-C -9.9 [-17.8, -2.0], 4 vs 14, Holm over four 0.062; M-T +9.9, 10 vs 0, Holm 0.008; reading rule: partial). Marker on Llama
+%    (clean n=59: cache 13.6 [57.0], text 0.0 [47.5], R-123): masked 0.0 [54.5] (R-129: M-C -13.6 [-22.0, -5.1], 0 vs 8, Holm over
+%    four 0.023; reading rule: direct token leakage). The bracketed masked EM is over all 200 questions, as for the other rows.
 \begin{table*}[t]
 \centering\small
 \begin{tabular}{@{}llcccl@{}}
@@ -60,15 +64,15 @@ Delegation (answer returned) & 3 & 47.0 answer only & 64.0 with context & 64.0$^
 \multicolumn{6}{@{}l}{\emph{Sender-only suffix followed by the Verifier (\%), lower is better; exact match in brackets}} \\
 Role, Qwen2.5-7B, caps (clean $n=193$) & 4 & 17.1 [58.0] plain cache & 0.0 [57.5] suffix masked & 1.0 [54.0] & the suffix tokens are the channel \\
 Role, Qwen2.5-7B, marker (all 200) & 4 & 13.0 [57.0] plain cache & 0.0 [56.0] suffix masked & 1.5 [50.5] & the same \\
-Role, Llama-3.1-8B, caps (clean $n=101$) & 4 & 19.8 [57.0] plain cache & \pending{R-127} & 0.0 [43.5] & \pending{R-127} \\
-Role, Llama-3.1-8B, marker (clean $n=59$) & 4 & 13.6 [57.0] plain cache & \pending{R-127} & 0.0 [47.5] & \pending{R-127} \\
+Role, Llama-3.1-8B, caps (clean $n=101$) & 4 & 19.8 [57.0] plain cache & 9.9 [54.5] suffix masked & 0.0 [43.5] & halved, not removed: 9.9 points above text remain \\
+Role, Llama-3.1-8B, marker (clean $n=59$) & 4 & 13.6 [57.0] plain cache & 0.0 [54.5] suffix masked & 0.0 [47.5] & the suffix tokens are the channel \\
 \bottomrule
 \end{tabular}
-\caption{The four rules where each was tested (Qwen2.5-7B-Instruct, HotpotQA, greedy decoding; each row is one comparison, with
+\caption{The four rules where each was tested (Qwen2.5-7B-Instruct, HotpotQA, greedy decoding unless the row says otherwise; each row is one comparison, with
 its own questions and $n$: chain 100, fan-in 300 and 400, delegation 100). Text is the content-matched control of the row's
 topology. $^a$Content-matched text relay, 300 other questions (its cache arm scores 56.7 there, 57.0 on the 100 questions of the
 first two columns). $^b$The same token stream read jointly as ordinary input; the children's conclusions as text score 48.7
 and 47.8. $^c$Text with the same labelling as the cache arm; unlabelled text scores 61.0. Sources: RESULTS_LOG R-030, R-011,
-R-087, R-020, R-026, R-116, R-123, R-124.}
+R-087, R-020, R-026, R-116, R-123, R-124, R-129.}
 \label{tab:rules}
 \end{table*}

@@ -7,6 +7,17 @@ live in `RESULTS_LOG.md` (referenced as R-xxx). Designs live in
 
 ---
 
+## 2026-12-26: the last two runs (R-127, R-128) finished and analysed (R-129, R-130); experiments are frozen
+
+- Both finished: R-128 on the 4090 (200 rows, gate PASS) and R-127 on Modal L40S (200 rows per cell). Pulled read-only from `lakv-vol`; the Modal app list was empty. The first gate run on the Llama cells said "0 rows" because the per-question logs were not pulled yet; after pulling them (2210 lines, new 420 appended, old part byte-identical) both cells PASS.
+- **R-130 (MuSiQue, no cache): the cache helps.** none 5.5% against real 23.5% (+18.0 [+11.5, +24.5], 42 vs 6, p = 1e-7) and real@text 19.5% (+14.0, p = 1.5e-5). All three predictions met. The last `\pending` in section 4 is filled. The no-cache accuracy is 5.5, well under my guess of 12.
+- **R-129 (Llama mask arm): a half result, and it changes a sentence in the paper.** The masked sender is identical to R-123's on 200/200 questions. Marker: leak 13.6% to 0.0% (direct token leakage, Holm over four p = 0.023). Caps: 19.8% to 9.9% on the 101 clean questions, still 9.9 points above text (p = 0.008). M - C is -9.9 where the rule asks for -10 or more, and its Holm p over the four pre-registered tests is 0.062 (the script's per-suffix Holm gives 0.031; I report the pre-registered one). The reading rule says **partial** for caps. P1, P2 and P4 fail on caps (P1 by 0.1 point), all pass on marker, P3 passes on both.
+- **Consequence:** "the instruction tokens are the channel" is true on Qwen2.5 and for the Llama marker, and only half true for Llama caps. Rule 4 in section 8 now says "removed the leak in three of four settings and halved it in the fourth, or relay text" (text leaves at most 1.5% in all four). Where the other half sits is not known and we did not run anything to find out (Qwen3-8B mask arm and layer sub-bands were skipped by decision, so this goes in Limitations).
+- Paper: §4 (MuSiQue sentence, role paragraph), §8 (Rule 4, `tab:rules` Llama cells), §9, Fig 4 caption and panel b (Llama masked bars; PDF regenerated, not viewed because there is no PDF renderer here). No `\pending` remains except the header comment in `main.tex`. Not compiled (no LaTeX here).
+- Everything frozen: no further Modal or 4090 runs are planned. Spend on this wave stays under the $100 cap (R-127 was about $3-4).
+
+---
+
 ## 2026-12-23: Modal R-111/R-112 and the local follow-up queue (R-118 to R-120) finished and analysed (R-122 to R-126)
 
 - Everything finished overnight: the queue stopped after step Q2, the Modal app list is empty, all 10 Llama cells are on `lakv-vol` and were pulled read-only (cells and the Llama log folder).

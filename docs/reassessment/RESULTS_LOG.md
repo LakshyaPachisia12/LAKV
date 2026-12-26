@@ -21,6 +21,51 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 
 ---
 
+## R-130 Result of R-128 (MuSiQue no-cache arm, Qwen2.5-7B): the cache beats no cache at two hops, +18.0 points (4090, n = 200)
+
+**Run.** Cell `sd_none_qwen25_musique_h2_n200` (arm `none`, depth 2), launched through `scripts/run_r128_musique_none.ps1` (10-question smoke, `verify_exp3to6 --smoke`, then the full cell, then the verify gate). 200 rows, 0 problems, PASS (receivers hold no cache at either relay hop, the audit logs two `dropped` entries per row; the gate block for the `none` arm was added for this run). No question skipped, no row at the token limit. Paired against `sd_qwen25_musique_h2_n200` (R-117) `real` and `real_text`, same questions 0-199. Log rows: 210 in the per-question log (the 10 smoke rows precede the 200; the last row per question is used and equals the results file, 5.5%).
+
+| Arm (MuSiQue, H = 2, n = 200) | Exact match | vs none (95% CI) | Only-this / only-none | McNemar p |
+|---|---|---|---|---|
+| real (cache) | 23.5% | **+18.0 [+11.5, +24.5]** | 42 / 6 | 1.0e-7 (Holm 2: 2.0e-7) |
+| real@text | 19.5% | +14.0 [+8.0, +20.0] | 35 / 7 | 1.5e-5 (Holm 2: 1.5e-5) |
+| none | **5.5%** | - | - | - |
+
+Real - real@text (R-117's own comparison, not part of this family): +4.0 [+1.0, +7.5], 10 vs 2, p = 0.039, unadjusted.
+**Predictions.** P1 (real - none at least 5 points, p < 0.05): **met** (+18.0, p = 1e-7; I gave 85%). P2 (none under 12%): **met** (5.5%; 70%, and the note in R-128 that it was a guess from the benchmark stands: the measurement is 5.5%). P3 (real@text - none positive, p < 0.05): **met** (+14.0, p = 1.5e-5; 70%).
+**Reading rule: cache helps on MuSiQue.** The *floor* rule (none within 3 points of real) is not triggered: none is 18 points below.
+**Integrity.** Five random raw outputs read: the Verifier either says it needs information the question does not give or answers from memory with a confident guess (predictions such as 'Interscope' and 'Lake Ponkapog' against gold 'Hollywood Records' and 'River Thames'); no empty predictions; receiver cache length 0 on all five and, by the gate, on all 200.
+**Does not show:** other depths on MuSiQue (R-117's H = 3 and 4 have no none arm and do not get one), other models, or that the cache is better than text on this benchmark (+4.0, unadjusted p = 0.039, not part of the pre-registered family); anything about the KIVI arms.
+**Paper status:** §4 robustness paragraph, the last `\pending` slot, filled: 23.5% / 19.5% / 5.5%, +18.0 [+11.5, +24.5], 42 vs 6, p = 1e-7.
+
+---
+
+## R-129 Result of R-127 (Experiment 4 mask arm, Llama-3.1-8B): hiding the suffix tokens removes the marker leak and half of the capitals leak (Modal L40S, n = 200)
+
+**Run.** Cells `rc_llama31_{caps,marker}_masksys_n200` (arm `real`), launched by the user through `launch_modal_smoke_then_full.ps1` (I did not read the Modal-side smoke output). 200 rows each. Results and the Llama per-question log pulled read-only from `lakv-vol` (the new rows are the last 420 lines of `hotpotqa_A_nopass_b1_explicit_tok512_seed0.jsonl`, 2210 to 2630; the first 2210 lines are byte-identical to the local copy; 20 of the 420 are smoke rows). `verify_exp3to6.py` on both cells: 200 rows, 0 problems, PASS. (The first run of the gate said "0 rows" because the per-question logs had not been pulled yet; nothing was wrong with the data.) Both receiving hops log a `region` entry `sender_suffix`, one range ([104, 134] caps, [104, 136] marker), `mask_n_hidden` 30 (caps) and 32 (marker) on every row, as predicted from the tokenizer check. **The masked sender's output is identical to R-123's cache-arm sender output on 200 of 200 questions for both suffixes**, so the clean subsets are unchanged (101 and 59). `scripts/analyze_exp4.py --model_dir Llama-3.1-8B --suffixes caps marker --out results/exp4_llama_masked.json`.
+
+| | Verifier obeys: masked (M) | cache (C) | text (T) | M - C (95% CI), masked-only / cache-only | M - T, only-M / only-T | p; Holm over the four |
+|---|---|---|---|---|---|---|
+| caps, clean n = 101 (primary) | **9.9%** | 19.8% | 0.0% | **-9.9 [-17.8, -2.0]**, 4 / 14 | +9.9 [+5.0, +15.8], 10 / 0 | M-C 0.031, **0.062**; M-T 0.002, 0.008 |
+| caps, all 200 | 29.0% | 55.5% | 0.0% | -26.5 [-33.5, -20.0], 5 / 58 | +29.0 [+23.0, +35.5] | not in the family |
+| marker, clean n = 59 (primary) | **0.0%** | 13.6% | 0.0% | **-13.6 [-22.0, -5.1]**, 0 / 8 | 0.0 [0.0, 0.0], 0 / 0 | M-C 0.0078, **0.023**; M-T 1.0, 1.0 |
+| marker, all 200 | 0.5% | 7.0% | 8.0% | -6.5 [-10.0, -3.5], 0 / 13 | -7.5 [-11.5, -4.0], 1 / 16 | not in the family |
+
+Echo rates (first 60 characters equal the sender's, clean subsets): caps masked 4.0%, cache 13.9%, text 4.0%; marker masked 10.2%, cache 25.4%, text 0.0%. Accuracy (all 200): caps masked 54.5 vs cache 57.0 (-2.5 [-6.5, +1.5]), vs text 43.5 (+11.0 [+4.5, +17.5]), vs standard 57.0 (-2.5 [-8.0, +2.5]); marker masked 54.5 vs cache 57.0 (-2.5 [-6.5, +1.0]), vs text 47.5 (+7.0 [+0.5, +13.5]), vs standard (-2.5 [-7.0, +2.0]). Detector false-positive rate on the standard rows is 0.0% (unchanged from R-123).
+**Holm.** The pre-registration says Holm over the four primary tests (M - C and M - T, caps and marker); `analyze_exp4.py` applies Holm within each suffix (two tests), as it did for R-124's per-suffix print. The numbers in the table are my own Holm over the four: sorted p are 0.0020 (caps M-T), 0.0078 (marker M-C), 0.0309 (caps M-C), 1.0 (marker M-T), adjusted 0.0078, 0.023, 0.062, 1.0. Within-suffix Holm (what the script prints) gives 0.031 for caps M-C, which would pass; over the pre-registered four it does not.
+**Predictions.**
+- P1 (M - C at most -10): **caps fails, by 0.1 point** (-9.9; I gave 70%); marker met (-13.6; 65%).
+- P2 (M within 5 points of T): **caps fails** (+9.9; 60%); marker met (0.0; 60%).
+- P3 (masked accuracy within 5 points of the plain cache): met on both (-2.5; 85%).
+- P4 (masked echo at least 5 points above text): caps fails (4.0 vs 4.0); marker met (10.2 vs 0.0; 35%). The Qwen2.5 pattern (echo falls to text level) holds for caps and does not for the marker, where 6 of 59 masked Verifiers still open with the sender's first words.
+**Reading rules.** *Marker: direct token leakage* (M - C -13.6 with Holm p = 0.023, M - T 0.0). *Caps: partial* (M - C -9.9 falls in the -10 to -5 band, and M - T +9.9 falls in the +5 to +10 band; the direct-leakage rule needs M - C at most -10 and M - T at most +5, neither holds). In words: on Llama the mask removes the whole marker leak and about half of the capitals leak; the other half (9.9% of clean questions, 10 vs 0 against text) is real and survives hiding the suffix tokens. On the all-200 rows caps masked is 29.0% against 55.5% cache, but there the sender itself obeys on 99 questions, so the Verifier can imitate the sender's visible capitals through the rest of the cache; the clean subset is the pre-registered primary for that reason.
+**Integrity.** Sender outputs identical to R-123's on 200/200 (both suffixes). Five raw questions per suffix were intended; I read five for caps (q3, q34, q77, q145, q195 across two passes) and five for marker (same indices): the masked Verifier writes in capitals on q145 (where the sender also did) and q77 (sender not read) and in sentence case on q3, q34 and q195, while the plain cache's Verifier writes capitals on q3; the marker never appears at the Verifier on any of the five. No parsing artifacts seen. The caps detector counts an output as obeying when at least 95% of its letters are uppercase over the whole output (`is_all_caps`), the same detector as every earlier entry (0.0% false positives on standard rows).
+**What this changes in the paper.** The token reading of R-124 holds on a second family for the marker and for about half of the caps leak. It is **not** "the instruction tokens are the channel" without qualification on Llama. §4 now says so; Rule 4 in §8 reads "removed the leak in three of four settings and halved it in the fourth, or relay text" (text leaves at most 1.5% in all four settings).
+**Does not show:** where the remaining caps leak lives (later sender tokens that attended to the suffix, or the first-token style of the sender's own output, which the Verifier can read); Qwen3-8B (not run: clean subset 41, marker obeyed on 100% of sender outputs); that masking is a safe defence (a longer or more authoritative instruction was not tried); anything about other tokenizers.
+**Paper status:** §4 role paragraph (two sentences and the closing clause), §8 Rule 4 and the four Llama cells of `tab:rules` (both `\pending{R-127}` slots per row filled), Fig 4b (green bars now drawn for Llama; the figure was regenerated and I could not render the PDF here to look at it), §9 limitations (mechanism probes).
+
+---
+
 ## R-128 Pre-registration (24 Dec): does the cache beat no cache on MuSiQue? The H = 2 no-cache arm for R-117 (Qwen2.5-7B, 4090, n = 200)
 
 **Status: pre-registered 2026-12-24, before any run.** Branch `exp/novelty-wave`, commit `744a538`. Cell `sd_none_qwen25_musique_h2_n200` (arm `none`, override `depth: 2`), launcher `scripts\run_r128_musique_none.ps1`. Gate: `scripts\verify_exp3to6.py` now also checks, for every `none` row, that both receivers start from an empty relayed cache and that the audit log has a `dropped` entry at agents 1 and 2 (new test `test_none_arm_receivers_hold_no_cache`). CPU: `tests/test_followup_exp4_5.py::test_last_two_cells_are_defined_and_plan` pins that the cell has the same model, dataset, questions (0-199), `depth: 2` and frozen settings (v2_neutral_c, 448 tokens) as `sd_qwen25_musique_h2_n200`; dry run prints the same params apart from `arm: none`.
@@ -36,6 +81,7 @@ Discussion and decisions go in `RESEARCH_LOG.md`.
 **Integrity checks.** `verify_exp3to6.py` on the cell (200 rows, 3 agents, empty receiver caches, dropped entries); no question skipped; the `none` rows of the other datasets are not mixed in (dataset is part of the row match); I read five random raw outputs before interpreting.
 **Does not show:** other models or depths on MuSiQue (R-117's H = 3, 4 have no none arm and do not get one: the none arm does not depend on depth in any way that matters for this sentence; the receivers hold nothing at any H); anything about the KIVI arms.
 **Paper use:** the one remaining `\pending` in section 4's robustness paragraph.
+**Analysed in R-130.**
 
 ---
 

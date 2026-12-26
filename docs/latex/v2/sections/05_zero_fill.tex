@@ -184,7 +184,7 @@ one third of the layers only, against the whole cache (HotpotQA, $n=100$, paired
 Qwen2.5-7B and in the bottom third on Mistral-7B and Llama-3.1-8B. (b) The Verifier follows a system-prompt suffix that only the
 sender received (\emph{caps}: answer in capitals; \emph{marker}: begin with \texttt{ZQX-7}), through the cache versus through
 text ($n=200$; clean questions where the sender does not obey; hatched: all 200 questions, because the sender also obeys the
-marker on every question). Green: Qwen2.5-7B with the sender's suffix tokens hidden from attention at the receiving hops.
+marker on every question). Green: Qwen2.5-7B and Llama-3.1-8B with the sender's suffix tokens hidden from attention at the receiving hops.
 Mistral-7B did not take the suffix up. Qwen3-8B (not drawn: its bars reach 82--99\% of all questions) is in the text.}
 \label{fig:mechanism}
 \end{figure*}

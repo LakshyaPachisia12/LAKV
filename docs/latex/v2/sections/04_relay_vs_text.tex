@@ -83,22 +83,30 @@ attention at both receiving hops (Qwen2.5-7B, $n=200$, same questions). The Veri
 questions under caps and 0.0\% under the marker, the text level ($-17.1$ [$-22.3$, $-11.9$] against the plain cache on the
 193 clean caps questions, 0 vs 33 questions; $-13.0$ [$-18.0$, $-8.5$] on all 200 for the marker, 0 vs 26), accuracy is
 unchanged (57.5 against 58.0 and 56.0 against 57.0), and the sender-voice openings fall to the text level as well (4.7\%
-under caps against 2.1\% through text). The instruction is read from its own tokens in the relayed cache; we found no
+under caps against 2.1\% through text). On Qwen2.5-7B the instruction is read from its own tokens in the relayed cache, and we found no
 measurable residue of it in the representations computed after them. The leak replicates on two more models: on Llama-3.1-8B
 the Verifier follows caps on 19.8\% of the 101 clean questions through the cache and 0.0\% through text ($+19.8$ [$+11.9$,
 $+27.7$], 20 vs 0, Holm $p=4\times10^{-6}$) and the marker on 13.6\% against 0.0\% (59 clean questions, $+13.6$ [$+5.1$, $+22.0$],
-8 vs 0, $p=0.008$); on Qwen3-8B, whose sender obeys the suffix on 79.5\% (caps) and 100\% (marker) of questions, the
+8 vs 0, $p=0.008$). The hidden-token arm on Llama removes the marker leak (13.6\% to 0.0\% on the 59 clean questions, $-13.6$
+[$-22.0$, $-5.1$], 0 vs 8, Holm over four $p=0.023$) but only halves the capitals leak: 19.8\% to 9.9\% on the 101 clean questions
+($-9.9$ [$-17.8$, $-2.0$], 4 vs 14; Holm over four $p=0.06$), still 9.9 points above text (10 vs 0, $p=0.008$). Accuracy is
+54.5\% in both masked cells against 57.0\% for the plain cache ($-2.5$ [$-6.5$, $+1.5$]). On Llama the suffix tokens carry the
+marker's leak and about half of the capitals leak; the rest of the capitals leak survives the mask and we have not located it.
+On Qwen3-8B, whose sender obeys the suffix on 79.5\% (caps) and 100\% (marker) of questions, the
 Verifier follows caps on 19.5\% of the 41 clean questions through the cache and 0.0\% through text ($+19.5$ [$+7.3$, $+31.7$],
 8 vs 0, $p=0.008$), and on 82.5\% and 99.5\% of all questions for caps and the marker, numbers that mostly measure voice-following
 since the sender obeys too. The final answer follows the suffix on at most 1.0\% of questions in all three models. On Mistral-7B nothing is followed (its sender follows caps 0\% and the marker 9\% of the
 time), which says nothing about its cache. We do not claim the receiver obeys a system prompt as such: the hidden-token arm
 shows that what crosses is the instruction's tokens in the transmitted cache, readable by any later agent that attends to
-them, and it was run on one model.
+them (on Qwen2.5-7B and for the Llama marker; Llama's capitals leak is only half removed), and the hidden-token arm was run on two
+models, not on Qwen3-8B.
 
 \paragraph{Robustness.} With a 512-token budget instead of 128, Mistral's and Qwen3-8B's cache--text comparisons are
 unchanged (Appendix~\ref{app:budget}). With Qwen3-8B's thinking mode on, the real cache's gain over no cache is
 39 points (67\% vs 28\%, $n=100$), against 44 points with thinking off on the same questions. On MuSiQue, a harder
-benchmark, the cache still beats no cache (\pending{n=200, H=2}).
+benchmark, the cache still beats no cache: at two hops (Qwen2.5-7B, $n=200$) the cache scores 23.5\%, text 19.5\% and no
+cache 5.5\% ($+18.0$ [$+11.5$, $+24.5$] for the cache over no cache, 42 vs 6 questions, $p=10^{-7}$; $+14.0$ for text over no
+cache, $p=2\times10^{-5}$).
 
 \begin{table*}[t]
 \centering\small

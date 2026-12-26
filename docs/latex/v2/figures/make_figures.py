@@ -431,7 +431,7 @@ def fig4(log_root: Path):
             continue
         pc, pt, n, hatched, vc, vt = res
         bars = [(-0.17, vc, OI["red"]), (0.17, vt, OI["sky"])]
-        if model == "Qwen2.5-7B":   # R-118: the sender's suffix tokens hidden from attention at the receiving hops
+        if model in ("Qwen2.5-7B", "Llama-3.1-8B"):   # R-118 / R-127: the sender's suffix tokens hidden from attention at the receiving hops
             masked = a4.pick_masked(rows, kind, qids)
             if len(masked) >= 150:
                 vm = np.array([int(a4.obeys(masked[q], kind, 1)) for q in use if q in masked], float)
