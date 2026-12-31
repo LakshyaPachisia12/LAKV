@@ -21,14 +21,14 @@ import json
 import os
 import random
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 
 import torch
 
 from harness.arm_parity import HopIds
-from harness.condition_plan import ConditionPlan, make_plan
+from harness.condition_plan import CACHE_ARM_SUFFIX, ConditionPlan, make_plan
 from harness.determinism import determinism_settings, enable_deterministic
 from harness.thinking import text_to_score
 from lakv.anchor_table import question_key
@@ -183,11 +183,14 @@ def run_plan(plan: ConditionPlan, params: Dict[str, object], question_ids: Seque
     apply_plan_overrides(pipe, plan, context.model)   # the scored pipeline only: donor chains stay standard
     recorder = install_hop_recorder(pipe)
     real_cell = load_b1_real_cell(plan, question_ids, seed, context)
+    filler_lengths = load_filler_lengths(plan, question_ids, seed, context)
     run_info = collect_run_info(context.model, switches, pipe)
 
     log_path = condition_log_path(plan, seed, context.log_root)
     results = []
     for qid in question_ids:
+        if plan.needs_filler_lengths:
+            pipe.filler_lengths = filler_lengths[qid]
         row = run_question(evaluator, pipe, recorder, plan, context, qid, seed, donor_sources, real_cell)
         row.update(params=params, seed=seed, model=plan.model, **run_info)
         append_log(log_path, row)
@@ -408,6 +411,24 @@ def load_b1_real_cell(plan: ConditionPlan, question_ids: Sequence[int], seed: in
         lengths = logged[qid].get("b1_relay") if logged[qid]["skip_reason"] is None else None
         per_sample.append({"idx": qid, "b1_relay": lengths})
     return {real_config: {"per_sample": per_sample}}
+
+
+def load_filler_lengths(plan: ConditionPlan, question_ids: Sequence[int], seed: int, context: RunContext) -> dict:
+    """none_filler arm: {qid: the real arm's cache length per agent}, from the real arm's log of the same settings.
+
+    Raises if the real arm has not run on a question, so the arms can never run in the wrong order unnoticed."""
+    if not plan.needs_filler_lengths:
+        return {}
+    real_config = plan.config_name[: -len(CACHE_ARM_SUFFIX["none_filler"])]
+    path = condition_log_path(replace(plan, config_name=real_config), seed, context.log_root)
+    logged = {row["qid"]: row for row in read_log(path)}
+    lengths = {}
+    for qid in question_ids:
+        if qid not in logged or not logged[qid].get("relay_cache_lens"):
+            raise RuntimeError(f"run the real cache arm first, with the same settings: {path} has no cache lengths "
+                               f"for question {qid}")
+        lengths[qid] = logged[qid]["relay_cache_lens"]
+    return lengths
 
 
 # ── logging ─────────────────────────────────────────────────────────────────

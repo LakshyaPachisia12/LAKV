@@ -32,6 +32,8 @@ CACHE_ARM_SUFFIX = {
     "wrong": "_audit_length_matched",
     "zeroed": "_audit_zeroed",
     "random": "_audit_random",
+    # decision D2 (lakv/filler.py): a cache of neutral filler text as long as the real arm's cache. Run real first.
+    "none_filler": "_audit_filler_a",
 }
 
 DELEGATION_LAYOUTS = ("delegation", "delegation_v2")   # delegation_v2: docs/rlm_v2_plan.md
@@ -70,6 +72,10 @@ class ConditionPlan:
     # Keys are PipelineConfig / TextAgentPipelineConfig field names. Empty = the old behaviour.
     pipe_overrides: tuple = ()         # a tuple of (name, value) pairs, so the plan stays hashable
     depth: int = 2                     # relay hops of the chain (agents = depth + 1); 2 is the standard chain
+
+    @property
+    def needs_filler_lengths(self) -> bool:
+        return self.config_name.endswith(CACHE_ARM_SUFFIX["none_filler"])
 
     @property
     def needs_donor_pool(self) -> bool:
@@ -322,6 +328,8 @@ def receiver_view_name(params: Dict[str, object]) -> str:
     hidden = params.get("hidden_gold", "all_passages")
     if hidden == "all_passages":
         return "A_nopass"
+    if params["arm"] == "none_filler":
+        raise NotImplementedError("arm none_filler is defined only when the receivers see no passages")
     if hidden == 0:
         return "A"
     if hidden not in (1, 2):

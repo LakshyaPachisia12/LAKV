@@ -31,6 +31,9 @@ models:
   llama31: {name: meta-llama/Llama-3.1-8B-Instruct, machine: C}   # moved from A on 11 Dec: nothing had been run
   qwen25_14b: {name: Qwen/Qwen2.5-14B-Instruct, machine: C}
   olmo2: {name: allenai/OLMo-2-1124-7B-Instruct, machine: C}   # R-095: an independent QK-norm family (no Qwen lineage); max context 4096
+  # The January controls run on Modal because the 4090 cannot be reached. Every arm they compare is rerun there, so no
+  # comparison mixes GPUs. Use this key only for the janctl_* cells.
+  qwen25_cloud: {name: Qwen/Qwen2.5-7B-Instruct, machine: C}
   mistral: {name: mistralai/Mistral-7B-Instruct-v0.3, machine: B}
   qwen3_4b: {name: Qwen/Qwen3-4B, machine: A}
   qwen3_8b: {name: Qwen/Qwen3-8B, machine: B}
@@ -202,6 +205,12 @@ cells:
   - {id: zk_masked10_llama31_n100, tier: 4, model: llama31, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.4, overrides: {frac_zeroed: 0.1, mask_damaged: true}}
   - {id: zk_zeroed10_qwen25_14b_n100, tier: 4, model: qwen25_14b, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.6, overrides: {frac_zeroed: 0.1}}
   - {id: zk_masked10_qwen25_14b_n100, tier: 4, model: qwen25_14b, layout: chain, dataset: hotpotqa, n: 100, optional: true, arms: [real], est_hours: 0.6, overrides: {frac_zeroed: 0.1, mask_damaged: true}}
+
+  # ---------- January 2027 controls (AC and reviewer ityn), on Modal ----------
+  # Hidden passages: real, none and a same-length neutral filler. real must come first (none_filler reads its cache lengths).
+  - {id: janctl_hidden_qwen25, tier: 4, model: qwen25_cloud, layout: chain, dataset: hotpotqa, n: 300, optional: true, arms: [real, none, none_filler], est_hours: 3.5}
+  # Visible passages: every receiver also reads the passages itself.
+  - {id: janctl_visible_qwen25, tier: 4, model: qwen25_cloud, layout: chain, dataset: hotpotqa, n: 300, optional: true, arms: [real, none], est_hours: 2.5, overrides: {hidden_gold: 0}}
 
   # ---------- Wave A (RESULTS_LOG.md R-064): prune each child before the fan-in merge. Queue: scripts/run_acl_wave_a.ps1 ----------
   # real first in every cell: the merge arms replay its children. All optional: they run only when named with --cell.

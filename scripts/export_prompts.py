@@ -45,7 +45,7 @@ FLAG_MARK = "NOT TRUE IN SOME ARM"
 # Matrix arm -> the arm of harness/prompt_truth.ARM_FACTS it is checked as. Where an arm is only partly like one of them
 # the stricter reading is used (one child dropped or wrong is checked as none or wrong, so a sentence that is false there is
 # not missed).
-FACTS_KEY = {"real": "real", "none": "none", "wrong": "wrong", "zeroed": "zeroed", "random": "random",
+FACTS_KEY = {"real": "real", "none": "none", "none_filler": "filler_a", "wrong": "wrong", "zeroed": "zeroed", "random": "random",
              "real@text": "text_real", "wrong@text": "text_wrong",
              "one_child_wrong_c0": "wrong", "one_child_wrong_c1": "wrong",
              "one_child_none_c0": "none", "one_child_none_c1": "none",
@@ -75,6 +75,7 @@ CACHE_RELAY = {
     "real": "the real KV cache of the earlier agents' whole stream (their system prompts, user messages and generated "
             "text, each turn ended by its stop token)",
     "none": "nothing: the cache is dropped and the receiver starts from its own prompt",
+    "none_filler": "a cache of one neutral sentence repeated, as long as the real cache at that hop",
     "wrong": "the cache of a donor question for the same hop, within 5% of the real cache's length (donors are questions "
              "300 to 399)",
     "zeroed": "a cache of the same shape and length as the real one, all zeros",
